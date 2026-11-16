@@ -49,6 +49,27 @@ namespace SeeWho.Client
         private static readonly Color ButtonColor = new Color(0.24f, 0.70f, 0.45f);
         private static readonly Color ButtonGray = new Color(0.25f, 0.28f, 0.34f, 0.9f);
 
+        /// <summary>底部横向车道的底边高度，锚在屏幕下边</summary>
+        private const float LaneBottom = 670f;
+
+        /// <summary>底部横向车道的高度</summary>
+        private const float LaneHeight = 90f;
+
+        /// <summary>车位区节点在屏幕上的底边高度</summary>
+        private const float BusRootBottom = 250f;
+
+        /// <summary>车位上两辆车的纵向间距。最前面那辆排在最上面，紧挨着跑道</summary>
+        private const float BusSpacing = 128f;
+
+        /// <summary>车身高度</summary>
+        private const float BusHeight = 114f;
+
+        /// <summary>发车时车往下开这一段的时长</summary>
+        private const float DispatchDriveTime = 1.35f;
+
+        /// <summary>发车时车从车道驶出的时长</summary>
+        private const float DispatchExitTime = 0.35f;
+
         private Font mFont;
         private Sprite[] mPeople = new Sprite[0];
         private Sprite mCircleSprite;
@@ -79,12 +100,12 @@ namespace SeeWho.Client
         private Text mHomeLevelText;
         private Text mHomeButtonLabel;
         private RectTransform mRoot;
-        private RectTransform mRoadRoot;
         private Text mRoadBadgeText;
         private int mStartLevel = 1;
 
         private float mToastTimer;
         private float mCellSize = 60f;
+        private float mRunwayWidth = 140f;
         private Vector2 mBoardOrigin;
         private GameObject[,] mBallObjects = new GameObject[0, 0];
         private List<GameObject>[] mBusCards = new List<GameObject>[0];
@@ -186,8 +207,8 @@ namespace SeeWho.Client
                 return;
             }
 
-            // 动画万一被打断，别把输入一直锁着
-            if (mAnimating && Time.time - mAnimatingSince > 2f)
+            // 动画万一被打断，别把输入一直锁着（正常发车动画不到 2 秒）
+            if (mAnimating && Time.time - mAnimatingSince > 4f)
             {
                 mAnimating = false;
                 Refresh();
@@ -327,9 +348,6 @@ namespace SeeWho.Client
 
             BuildRoad(root);
 
-            mRoadRoot = UiKit.CreateNode(root, "RoadRoot");
-            UiKit.Stretch(mRoadRoot);
-
             // 上路车辆数：N/6
             var badge = UiKit.CreateImage(root, "RoadBadge", mRoundSprite, new Color(1f, 0.86f, 0.48f, 1f));
             UiKit.Place(badge.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
@@ -346,7 +364,7 @@ namespace SeeWho.Client
 
             mBusRoot = UiKit.CreateNode(root, "Buses");
             UiKit.Place(mBusRoot, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 250f), new Vector2(1060f, 420f));
+                new Vector2(0f, BusRootBottom), new Vector2(1060f, 420f));
 
             var hintButton = UiKit.CreateButton(root, "Hint", "提示", 40, new Color(0.28f, 0.66f, 0.36f, 1f),
                 mRoundSprite, TextColor, mFont, OnHintClicked);
@@ -368,7 +386,7 @@ namespace SeeWho.Client
         }
 
         /// <summary>
-        /// 底部横向车道，车从车位开上来先走这条
+        /// 底部横向车道，车沿跑道下来后从这条车道驶出
         /// </summary>
         private void BuildRoad(RectTransform root)
         {
@@ -377,41 +395,48 @@ namespace SeeWho.Client
 
             var laneEdge = UiKit.CreateImage(root, "LaneEdge", mRoundSprite, roadEdge);
             UiKit.Place(laneEdge.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 670f), new Vector2(1060f, 90f));
+                new Vector2(0f, LaneBottom), new Vector2(1060f, LaneHeight));
 
             var lane = UiKit.CreateImage(laneEdge.transform, "LaneFill", mRoundSprite, roadFill);
             UiKit.Place(lane.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(1042f, 78f));
+                Vector2.zero, new Vector2(1042f, LaneHeight - 12f));
         }
 
         /// <summary>
-        /// 竖着的跑道，一直穿进球坑中间。宽度按球坑挖掉的车道列数算。
+        /// 竖着的跑道：从球坑顶上一路通到底下的横向车道，发车时车就是沿这条跑道开下来的。
+        /// 画在球坑底图和球人之间，所以人还是压在跑道上。
         /// </summary>
-        private void RefreshRoad()
+        /// <param name="bottom">跑道底部（球坑板子本地坐标）</param>
+        /// <param name="top">跑道顶部（球坑板子本地坐标）</param>
+        /// <param name="width">跑道宽度</param>
+        private void BuildRunway(float bottom, float top, float width)
         {
-            UiKit.Clear(mRoadRoot);
-
             var roadFill = new Color(0.74f, 0.90f, 0.98f, 1f);
             var roadEdge = new Color(0.40f, 0.72f, 0.88f, 1f);
 
-            var lanes = Mathf.Max(2, mLevel.Width / 8);
-            var roadWidth = mCellSize * lanes + 18f;
-            const float roadHeight = 300f;
+            var center = (top + bottom) * 0.5f;
+            var runwayHeight = top - bottom;
 
-            var edge = UiKit.CreateImage(mRoadRoot, "RoadEdge", mRoundSprite, roadEdge);
-            UiKit.Place(edge.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 760f), new Vector2(roadWidth, roadHeight));
+            var edge = UiKit.CreateImage(mBoardRoot, "RunwayEdge", mRoundSprite, roadEdge);
+            UiKit.Place(edge.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, center), new Vector2(width, runwayHeight));
 
-            var fill = UiKit.CreateImage(edge.transform, "RoadFill", mRoundSprite, roadFill);
+            var fill = UiKit.CreateImage(edge.transform, "RunwayFill", mRoundSprite, roadFill);
             UiKit.Place(fill.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(roadWidth - 18f, roadHeight - 18f));
+                Vector2.zero, new Vector2(width - 18f, runwayHeight - 18f));
 
-            for (var i = 0; i < 5; i++)
+            // 中间的白虚线，跟横向车道一个风格
+            var fillHeight = runwayHeight - 18f;
+            var count = Mathf.Max(3, Mathf.RoundToInt((fillHeight - 120f) / 130f));
+            var step = count > 1 ? (fillHeight - 120f) / (count - 1) : 0f;
+
+            for (var i = 0; i < count; i++)
             {
                 var dash = UiKit.CreateImage(fill.transform, "Dash" + i, mSmallRoundSprite,
                     new Color(1f, 1f, 1f, 0.9f));
+                var y = fillHeight * 0.5f - 60f - i * step;
                 UiKit.Place(dash.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                    new Vector2(0f, -300f + i * 130f), new Vector2(22f, 46f));
+                    new Vector2(0f, y), new Vector2(22f, 46f));
             }
         }
 
@@ -590,6 +615,15 @@ namespace SeeWho.Client
                     origin, new Vector2(width + 16f, height + 16f));
             }
 
+            // 竖直跑道：从球坑顶一直通到下面的横向车道。画在球人之前，人压在跑道上
+            var laneCenterCanvas = LaneBottom + LaneHeight * 0.5f;
+            var boardBottomCanvas = CanvasHeight + mBoardRoot.anchoredPosition.y - mBoardRoot.rect.height;
+            var boardCenterCanvas = boardBottomCanvas + mBoardRoot.rect.height * 0.5f;
+            var runwayBottom = laneCenterCanvas - boardCenterCanvas;
+
+            mRunwayWidth = mCellSize * Mathf.Max(2, mLevel.Width / 8) + 18f;
+            BuildRunway(runwayBottom, mBoardRoot.rect.height * 0.5f, mRunwayWidth);
+
             mBallObjects = new GameObject[mLevel.Width, mLevel.Height];
 
             for (var y = 0; y < mLevel.Height; y++)
@@ -617,12 +651,10 @@ namespace SeeWho.Client
                     mBallObjects[x, y] = ball.gameObject;
                 }
             }
-
-            RefreshRoad();
         }
 
         /// <summary>
-        /// 画四列巴士
+        /// 画四列巴士：最前面那辆排在最上面（紧挨着跑道），后面的依次往下排
         /// </summary>
         private void RefreshBuses()
         {
@@ -630,6 +662,7 @@ namespace SeeWho.Client
 
             var columns = mLevel.Columns;
             var spacing = 1060f / columns;
+            var slots = Mathf.Max(1, mLevel.Visible);
             mBusCards = new List<GameObject>[columns];
             mColumnHits.Clear();
 
@@ -663,35 +696,58 @@ namespace SeeWho.Client
 
                     var color = Palette[card.Color % Palette.Length];
 
+                    // 下标 0（最前面那辆）占最上面的车位，发走后后面的车往上补
+                    var slotY = (slots - 1 - i) * BusSpacing + 8f;
+
                     if (isFront)
                     {
                         var ring = UiKit.CreateImage(mBusRoot, "Ring" + column, mRoundSprite,
                             new Color(1f, 1f, 1f, 0.95f));
                         UiKit.Place(ring.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                            new Vector2(centerX, i * 128f + 4f), new Vector2(spacing - 12f, 126f));
+                            new Vector2(centerX, slotY - 4f), new Vector2(spacing - 12f, 126f));
                     }
 
-                    var bus = UiKit.CreateImage(mBusRoot, "Bus" + column + "_" + i, mRoundSprite,
-                        WithAlpha(color, isFront ? 1f : 0.85f));
-                    UiKit.Place(bus.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                        new Vector2(centerX, i * 128f + 8f), new Vector2(spacing - 26f, 114f));
-                    mBusCards[column].Add(bus.gameObject);
-
-                    var label = UiKit.CreateText(bus.transform, "Label", card.Points.ToString(), 48,
-                        new Color(1f, 1f, 1f, isFront ? 1f : 0.75f), TextAnchor.MiddleCenter, mFont);
-                    UiKit.Place(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                        new Vector2(0f, 8f), new Vector2(160f, 80f));
-
-                    // 车头两扇小窗
-                    for (var w = 0; w < 2; w++)
-                    {
-                        var window = UiKit.CreateImage(bus.transform, "Window" + w, mSmallRoundSprite,
-                            new Color(1f, 1f, 1f, isFront ? 0.92f : 0.5f));
-                        UiKit.Place(window.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                            new Vector2(w == 0 ? -32f : 32f, 12f), new Vector2(46f, 20f));
-                    }
+                    var bus = CreateBusBody(mBusRoot, "Bus" + column + "_" + i, color, card.Points,
+                        centerX, slotY, spacing - 26f, BusHeight, isFront ? 1f : 0.85f);
+                    mBusCards[column].Add(bus);
                 }
             }
+        }
+
+        /// <summary>
+        /// 造一辆车：圆角车身 + 容量数字 + 车头两扇小窗。车位和发车动画共用。
+        /// </summary>
+        /// <param name="parent">父节点</param>
+        /// <param name="name">名字</param>
+        /// <param name="color">车身颜色</param>
+        /// <param name="points">车身数字</param>
+        /// <param name="x">锚点坐标 x（父节点底部居中锚点）</param>
+        /// <param name="y">锚点坐标 y</param>
+        /// <param name="width">宽</param>
+        /// <param name="height">高</param>
+        /// <param name="alpha">整体透明度</param>
+        /// <returns>车</returns>
+        private GameObject CreateBusBody(Transform parent, string name, Color color, int points,
+            float x, float y, float width, float height, float alpha)
+        {
+            var bus = UiKit.CreateImage(parent, name, mRoundSprite, WithAlpha(color, alpha));
+            UiKit.Place(bus.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(x, y), new Vector2(width, height));
+
+            var label = UiKit.CreateText(bus.transform, "Label", points.ToString(),
+                Mathf.RoundToInt(height * 0.42f), new Color(1f, 1f, 1f, alpha), TextAnchor.MiddleCenter, mFont);
+            UiKit.Place(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 8f), new Vector2(160f, 80f));
+
+            for (var w = 0; w < 2; w++)
+            {
+                var window = UiKit.CreateImage(bus.transform, "Window" + w, mSmallRoundSprite,
+                    new Color(1f, 1f, 1f, alpha * 0.92f));
+                UiKit.Place(window.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                    new Vector2(w == 0 ? -32f : 32f, 12f), new Vector2(46f, 20f));
+            }
+
+            return bus.gameObject;
         }
 
         /// <summary>
@@ -715,8 +771,9 @@ namespace SeeWho.Client
             }
 
             var oldCells = (int[])mGame.Cells.Clone();
+            var front = mGame.Front(column);
             var absorbed = mGame.Dispatch(column);
-            if (absorbed < 0)
+            if (absorbed < 0 || !front.HasValue)
             {
                 return;
             }
@@ -727,16 +784,17 @@ namespace SeeWho.Client
 
             mAnimating = true;
             mAnimatingSince = Time.time;
-            StartCoroutine(AnimateDispatch(column, oldCells, absorbed));
+            StartCoroutine(AnimateDispatch(column, oldCells, front.Value));
         }
 
         /// <summary>
-        /// 发车动画：车滑走淡出，吸掉的球缩小消失，剩下的球往下落
+        /// 发车动画：车从屏幕上方沿跑道开下来，路上把同色的人吸进车里，
+        /// 开到下面的横向车道后驶出。剩下的球往下落。
         /// </summary>
         /// <param name="column">发的哪一列</param>
         /// <param name="oldCells">发车前的盘面</param>
-        /// <param name="absorbed">吸走几个</param>
-        private IEnumerator AnimateDispatch(int column, int[] oldCells, int absorbed)
+        /// <param name="card">发出去的那辆车</param>
+        private IEnumerator AnimateDispatch(int column, int[] oldCells, BusCard card)
         {
             var moves = new List<RectTransform>();
             var from = new List<Vector2>();
@@ -797,10 +855,6 @@ namespace SeeWho.Client
                 }
             }
 
-            var busCard = column < mBusCards.Length && mBusCards[column].Count > 0 ? mBusCards[column][0] : null;
-            var busRect = busCard != null ? (RectTransform)busCard.transform : null;
-            var busFrom = busRect != null ? busRect.anchoredPosition : Vector2.zero;
-
             // 被吸走的人飞进车里
             var fliers = new List<RectTransform>();
             var flierFrom = new List<Vector2>();
@@ -822,35 +876,48 @@ namespace SeeWho.Client
                 flierColors.Add(image != null ? image.color : Color.white);
             }
 
-            // 车身上的数字随吸人递减
-            var busLabel = busCard != null ? busCard.GetComponentInChildren<Text>() : null;
-            var startPoints = 0;
-            if (busLabel != null)
+            // 车位上的这辆车要上跑道了，先把车位那张藏起来，换成从顶上开下来的那辆
+            if (column < mBusCards.Length && mBusCards[column].Count > 0 && mBusCards[column][0] != null)
             {
-                int.TryParse(busLabel.text, out startPoints);
+                mBusCards[column][0].SetActive(false);
             }
 
-            var busImage = busCard != null ? busCard.GetComponent<Image>() : null;
-            var busColor = busImage != null ? busImage.color : Color.white;
+            var busWidth = 1060f / mLevel.Columns - 26f;
+            var bus = CreateBusBody(mBusRoot, "DispatchBus", Palette[card.Color % Palette.Length],
+                card.Points, 0f, 0f, busWidth, BusHeight, 1f);
+            var busRect = (RectTransform)bus.transform;
+            var busLabel = bus.GetComponentInChildren<Text>();
+            var group = bus.AddComponent<CanvasGroup>();
 
-            // 路线：车位 → 车道 → 开进球坑 → 开回车道 → 驶出
+            // 车按跑道宽度缩一下，正好卡在跑道里
+            var driveScale = Mathf.Clamp(mRunwayWidth * 0.92f / Mathf.Max(1f, busWidth), 0.4f, 1f);
+            busRect.localScale = new Vector3(driveScale, driveScale, 1f);
+
+            // 横向车道中心在 mBusRoot 本地坐标里的高度
+            var laneY = LaneBottom + LaneHeight * 0.5f - BusRootBottom;
+
+            // 从球坑板子顶上再往上 340，基本在屏幕外，车从那里开进来
+            var boardTopCanvas = CanvasHeight + mBoardRoot.anchoredPosition.y;
+            var entryY = boardTopCanvas + 340f - BusRootBottom;
+
+            // 路线：屏幕上方 → 沿跑道一路开下来 → 到车道后驶出
             var points = new[]
             {
-                busFrom,
-                new Vector2(0f, 465f),
-                new Vector2(0f, 680f),
-                new Vector2(0f, 465f),
-                new Vector2(660f, 465f),
+                new Vector2(0f, entryY),
+                new Vector2(0f, laneY),
+                new Vector2(660f, laneY),
             };
-            var durations = new[] { 0.22f, 0.5f, 0.5f, 0.3f };
-
-            var roadWidth = mCellSize * Mathf.Max(2, mLevel.Width / 8) + 18f;
-            var driveScale = Mathf.Clamp(roadWidth / Mathf.Max(1f, busRect != null ? busRect.rect.width : 1f),
-                0.4f, 1f);
+            var durations = new[] { DispatchDriveTime, DispatchExitTime };
 
             const float fallTime = 0.52f;
-            const float flyStart = 0.22f;
-            const float flyTime = 0.4f;
+            const float flyStart = 0.28f;
+            const float flyTime = 0.45f;
+
+            // 一辆车可能吸几十个人，起飞的间隔要摊一下，保证车开到车道前人都飞完
+            var flyStagger = fliers.Count > 0
+                ? Mathf.Min(0.02f, Mathf.Max(0f, (DispatchDriveTime - flyStart - flyTime) / fliers.Count))
+                : 0f;
+
             var clock = 0f;
 
             for (var seg = 0; seg < durations.Length; seg++)
@@ -866,36 +933,81 @@ namespace SeeWho.Client
                     clock += Time.deltaTime;
 
                     var t = Mathf.Clamp01(elapsed / durations[seg]);
-                    var ease = t * t * (3f - 2f * t);
 
-                    if (busRect != null)
+                    // 入场这段先快后慢（一进场就到球坑），驶出那段照旧缓动
+                    var ease = isLast ? t * t * (3f - 2f * t) : t * (2f - t);
+
+                    busRect.anchoredPosition = Vector2.Lerp(segFrom, segTo, ease);
+
+                    if (isLast)
                     {
-                        busRect.anchoredPosition = Vector2.Lerp(segFrom, segTo, ease);
-                        var scale = Mathf.Lerp(1f, driveScale, Mathf.Clamp01(clock / 0.25f));
-                        busRect.localScale = new Vector3(scale, scale, 1f);
+                        group.alpha = 1f - ease;
                     }
 
-                    if (isLast && busImage != null)
-                    {
-                        busImage.color = WithAlpha(busColor, 1f - ease);
-                    }
-
-                    ApplyFall(moves, from, to, Mathf.Clamp01(clock / fallTime));
+                    ApplyFall(moves, from, to, Mathf.Clamp01((clock - flyStart) / fallTime));
 
                     var arrived = UpdateFliers(fliers, flierFrom, flierImages, flierColors, busRect,
-                        clock, flyStart, flyTime);
+                        clock, flyStart, flyTime, flyStagger);
 
                     if (busLabel != null)
                     {
-                        busLabel.text = Mathf.Max(0, startPoints - arrived * 10).ToString();
+                        busLabel.text = Mathf.Max(0, card.Points - arrived * 10).ToString();
                     }
 
                     yield return null;
                 }
             }
 
+            // 后面的车往上补一格
+            yield return ShiftColumnUp(column, BusSpacing, 0.18f);
+
             mAnimating = false;
             Refresh();
+        }
+
+        /// <summary>
+        /// 让某列剩下的车整体往上挪一格，模拟后面排队的车补位
+        /// </summary>
+        /// <param name="column">列</param>
+        /// <param name="offset">往上挪多少</param>
+        /// <param name="duration">时长</param>
+        private IEnumerator ShiftColumnUp(int column, float offset, float duration)
+        {
+            if (column < 0 || column >= mBusCards.Length || mBusCards[column].Count <= 1)
+            {
+                yield break;
+            }
+
+            var rects = new List<RectTransform>();
+            var from = new List<Vector2>();
+
+            for (var i = 1; i < mBusCards[column].Count; i++)
+            {
+                var card = mBusCards[column][i];
+                if (card == null || !card.activeSelf)
+                {
+                    continue;
+                }
+
+                var rect = (RectTransform)card.transform;
+                rects.Add(rect);
+                from.Add(rect.anchoredPosition);
+            }
+
+            var elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                var t = Mathf.Clamp01(elapsed / duration);
+                var ease = t * t * (3f - 2f * t);
+
+                for (var i = 0; i < rects.Count; i++)
+                {
+                    rects[i].anchoredPosition = from[i] + new Vector2(0f, offset * ease);
+                }
+
+                yield return null;
+            }
         }
 
         /// <summary>
@@ -903,17 +1015,23 @@ namespace SeeWho.Client
         /// </summary>
         /// <returns>已经飞进车里的数量</returns>
         private int UpdateFliers(List<RectTransform> fliers, List<Vector2> flierFrom, List<Image> images,
-            List<Color> colors, RectTransform bus, float clock, float flyStart, float flyTime)
+            List<Color> colors, RectTransform bus, float clock, float flyStart, float flyTime, float flyStagger)
         {
             var arrived = 0;
 
-            var busLocal = bus != null
-                ? (Vector2)mBoardRoot.InverseTransformPoint(bus.position)
-                : Vector2.zero;
+            // 车的中心点换算成球坑板子里“锚点居中”的坐标。
+            // 板子的轴心在上边，所以先取板子本地坐标，再补半个板子高度。
+            var busTarget = Vector2.zero;
+            if (bus != null)
+            {
+                var center = bus.TransformPoint(new Vector3(0f, bus.rect.height * 0.5f, 0f));
+                busTarget = (Vector2)mBoardRoot.InverseTransformPoint(center) +
+                            new Vector2(0f, mBoardRoot.rect.height * 0.5f);
+            }
 
             for (var k = 0; k < fliers.Count; k++)
             {
-                var start = flyStart + k * 0.02f;
+                var start = flyStart + k * flyStagger;
                 var local = Mathf.Clamp01((clock - start) / flyTime);
 
                 if (local >= 1f)
@@ -931,7 +1049,7 @@ namespace SeeWho.Client
                 var ease = local * local * (3f - 2f * local);
                 var arc = Mathf.Sin(ease * Mathf.PI) * 60f;
 
-                fliers[k].anchoredPosition = Vector2.Lerp(flierFrom[k], busLocal, ease) + new Vector2(0f, arc);
+                fliers[k].anchoredPosition = Vector2.Lerp(flierFrom[k], busTarget, ease) + new Vector2(0f, arc);
                 var scale = Mathf.Lerp(1f, 0.4f, ease);
                 fliers[k].localScale = new Vector3(scale, scale, 1f);
 
@@ -947,50 +1065,6 @@ namespace SeeWho.Client
         }
 
         /// <summary>
-        /// 让一辆车从 from 开到 to
-        /// </summary>
-        /// <param name="rect">车的矩形</param>
-        /// <param name="from">起点</param>
-        /// <param name="to">终点</param>
-        /// <param name="duration">时长</param>
-        /// <param name="fade">是否顺便淡出</param>
-        /// <returns>协程</returns>
-        private static IEnumerator MoveBus(RectTransform rect, Vector2 from, Vector2 to, float duration,
-            bool fade = false, float endScale = 1f)
-        {
-            if (rect == null)
-            {
-                yield break;
-            }
-
-            var image = rect.GetComponent<Image>();
-            var color = image != null ? image.color : Color.white;
-            var startScale = rect.localScale.x;
-            var elapsed = 0f;
-
-            while (elapsed < duration)
-            {
-                elapsed += Time.deltaTime;
-                var t = Mathf.Clamp01(elapsed / duration);
-                var ease = t * t * (3f - 2f * t);
-
-                rect.anchoredPosition = Vector2.Lerp(from, to, ease);
-                var scale = Mathf.Lerp(startScale, endScale, ease);
-                rect.localScale = new Vector3(scale, scale, 1f);
-
-                if (fade && image != null)
-                {
-                    image.color = WithAlpha(color, 1f - ease);
-                }
-
-                yield return null;
-            }
-
-            rect.anchoredPosition = to;
-            rect.localScale = new Vector3(endScale, endScale, 1f);
-        }
-
-        /// <summary>
         /// 把一批矩形从旧位置缓动到新位置
         /// </summary>
         /// <param name="rects">矩形</param>
@@ -1003,6 +1077,18 @@ namespace SeeWho.Client
             for (var i = 0; i < rects.Count; i++)
             {
                 rects[i].anchoredPosition = Vector2.Lerp(from[i], to[i], ease);
+            }
+        }
+
+        /// <summary>
+        /// 画布高度。界面刚搭好的那一帧可能还量不到，退回设计稿的 1920
+        /// </summary>
+        private float CanvasHeight
+        {
+            get
+            {
+                var height = mRoot != null ? mRoot.rect.height : 0f;
+                return height > 1f ? height : 1920f;
             }
         }
 

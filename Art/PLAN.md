@@ -19,9 +19,10 @@
 | 关卡生成器（色块 + 车队 + 贪心验关） | `Common/Balls/BallGenerator.cs` |
 | 真实关卡（1001–1100，含 initial/refill 拆分） | `Assets/Res/SeeWho/Levels` |
 | 关卡加载走 libra `ResMgr` | `Client/Game/LevelLoader.cs` |
-| uGUI 界面（主页 / 球坑 / 道路 / 四列车位 / 浮层） | `Client/Game/GameView.cs` |
+| uGUI 界面（主页 / 球坑 / 竖直跑道 / 横向车道 / 四列车位 / 浮层） | `Client/Game/GameView.cs` |
 | 美术：主页背景、大巴士、18 色小人、9 张 pixelMap 底图 | `Resources/SeeWho/Art` |
-| 发车动画：开到车道 → 进球坑 → 边开边吸 → 开回 → 驶出 | `GameView.AnimateDispatch` |
+| 发车动画：车从屏幕上方沿跑道开下来 → 吸人 → 车道驶出 | `GameView.AnimateDispatch` |
+| 车队队列：车头排在最上面（挨着跑道），发走后往上补位 | `GameView.RefreshBuses` / `ShiftColumnUp` |
 | 车身数字随吸人递减 | `AnimateDispatch` |
 | 点击输入（整列矩形判定，不依赖 Button 射线） | `GameView.Update` |
 | 离线自检（dotnet） | `Tools/LevelLab` |
