@@ -7,6 +7,7 @@
 
 using System.Collections;
 using System.Collections.Generic;
+using SeeWho.Common;
 using SeeWho.Common.Balls;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -144,6 +145,10 @@ namespace SeeWho.Client
         private RectTransform mRoot;
         private Text mRoadBadgeText;
         private int mStartLevel = 1;
+        private Energy mEnergy;
+        private Text mEnergyText;
+        private float mEnergyTick;
+        private int mEnergyShown = -1;
 
         private float mToastTimer;
         private float mCellSize = 60f;
@@ -178,6 +183,8 @@ namespace SeeWho.Client
         private void Awake()
         {
             LoadAssets();
+            mEnergy = LoadEnergy();
+            mEnergyShown = mEnergy.Value;
             BuildUi();
         }
 
@@ -290,6 +297,15 @@ namespace SeeWho.Client
                 var color = mToastText.color;
                 color.a = Mathf.Clamp01(mToastTimer / 0.5f);
                 mToastText.color = color;
+            }
+
+            // 体力每秒刷一次倒计时；Home 界面也照常回复
+            mEnergyTick -= Time.deltaTime;
+            if (mEnergyTick <= 0f)
+            {
+                mEnergyTick = 1f;
+                mEnergy?.Refresh(Now);
+                UpdateEnergyText();
             }
 
             UpdateSlides();
@@ -506,13 +522,30 @@ namespace SeeWho.Client
             UiKit.Place(restartButton.transform as RectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
                 new Vector2(160f, 95f), new Vector2(240f, 96f));
 
+            BuildOverlay(root);
+            BuildHome(root);
+            BuildEnergy(root);
+
+            // 提示放在最后：主页和浮层显示的时候也能看见
             mToastText = UiKit.CreateText(root, "Toast", string.Empty, 38, new Color(1f, 0.95f, 0.6f, 0f),
                 TextAnchor.MiddleCenter, mFont);
             UiKit.Place(mToastText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 60f), new Vector2(900f, 80f));
+        }
 
-            BuildOverlay(root);
-            BuildHome(root);
+        /// <summary>
+        /// 左上角体力：显示当前体力 / 下一点倒计时，点一下当看广告补满
+        /// </summary>
+        /// <param name="root">画布根</param>
+        private void BuildEnergy(RectTransform root)
+        {
+            var pill = UiKit.CreateButton(root, "Energy", "体力 " + Energy.Max + "/" + Energy.Max, 28,
+                new Color(0.12f, 0.20f, 0.32f, 0.82f), mRoundSprite, TextColor, mFont, OnEnergyClicked);
+            UiKit.Place(pill.transform as RectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(20f, -168f), new Vector2(300f, 64f));
+            mEnergyText = pill.GetComponentInChildren<Text>();
+
+            UpdateEnergyText();
         }
 
         /// <summary>
@@ -723,6 +756,11 @@ namespace SeeWho.Client
         /// </summary>
         private void OnStartClicked()
         {
+            if (!TryEnterLevel(mStartLevel))
+            {
+                return;
+            }
+
             if (mHome != null)
             {
                 mHome.SetActive(false);
@@ -1929,6 +1967,108 @@ namespace SeeWho.Client
         }
 
         /// <summary>
+        /// 当前时间戳（Unix 秒）
+        /// </summary>
+        private static long Now => System.DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+        /// <summary>
+        /// 从本地存档读体力
+        /// </summary>
+        /// <returns>补过离线回复的体力</returns>
+        private static Energy LoadEnergy()
+        {
+            var value = PlayerPrefs.GetInt("seewho.energy", Energy.Max);
+            var next = 0L;
+            long.TryParse(PlayerPrefs.GetString("seewho.energy.next", "0"), out next);
+            return Energy.FromSave(value, next, Now);
+        }
+
+        /// <summary>
+        /// 存体力
+        /// </summary>
+        private void SaveEnergy()
+        {
+            if (mEnergy == null)
+            {
+                return;
+            }
+
+            PlayerPrefs.SetInt("seewho.energy", mEnergy.Value);
+            PlayerPrefs.SetString("seewho.energy.next", mEnergy.NextAt.ToString());
+            PlayerPrefs.Save();
+            mEnergyShown = mEnergy.Value;
+        }
+
+        /// <summary>
+        /// 刷新左上角的体力和倒计时；体力变了顺手存档
+        /// </summary>
+        private void UpdateEnergyText()
+        {
+            if (mEnergy == null || mEnergyText == null)
+            {
+                return;
+            }
+
+            if (mEnergy.Value >= Energy.Max)
+            {
+                mEnergyText.text = "体力 " + mEnergy.Value + "/" + Energy.Max;
+            }
+            else
+            {
+                var seconds = mEnergy.SecondsToNext(Now);
+                mEnergyText.text = "体力 " + mEnergy.Value + "/" + Energy.Max +
+                                   "  " + (seconds / 60).ToString("00") + ":" + (seconds % 60).ToString("00");
+            }
+
+            if (mEnergy.Value != mEnergyShown)
+            {
+                SaveEnergy();
+            }
+        }
+
+        /// <summary>
+        /// 点体力：原作是看激励视频 +5，这里先直接给
+        /// </summary>
+        private void OnEnergyClicked()
+        {
+            if (mEnergy == null)
+            {
+                return;
+            }
+
+            mEnergy.Refresh(Now);
+            mEnergy.Add(Energy.AdReward);
+            SaveEnergy();
+            UpdateEnergyText();
+            ShowToast("看广告 +" + Energy.AdReward + " 体力（广告还没接）");
+        }
+
+        /// <summary>
+        /// 进关前扣体力：第 1 关免费，体力不够就提示
+        /// </summary>
+        /// <param name="number">要进的关</param>
+        /// <returns>扣成功（或这关免费）返回 true</returns>
+        private bool TryEnterLevel(int number)
+        {
+            if (mEnergy == null)
+            {
+                return true;
+            }
+
+            mEnergy.Refresh(Now);
+            if (!mEnergy.Spend(number, Now))
+            {
+                UpdateEnergyText();
+                ShowToast("体力不够了，点左上角看广告补充");
+                return false;
+            }
+
+            SaveEnergy();
+            UpdateEnergyText();
+            return true;
+        }
+
+        /// <summary>
         /// 提示：直接走贪心认为最好的一列
         /// </summary>
         private void OnHintClicked()
@@ -1968,6 +2108,11 @@ namespace SeeWho.Client
 
             if (mGame.IsWin)
             {
+                if (!TryEnterLevel(mNumber + 1))
+                {
+                    return;
+                }
+
                 PlayerPrefs.SetInt("seewho.level", mNumber + 1);
                 PlayerPrefs.Save();
                 StartGame(mNumber + 1);

@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using SeeWho.Common;
 using SeeWho.Common.Balls;
 using SeeWho.Common.Level;
 
@@ -36,6 +37,7 @@ namespace LevelLab
 
             TestBallAbsorbAndDrop();
             TestBallRoadDropAndRefill();
+            TestEnergy();
             TestBallGeneration();
             PrintBallSample();
 
@@ -429,6 +431,56 @@ namespace LevelLab
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// 体力：上限、扣费、离线回复、看广告补
+        /// </summary>
+        private static void TestEnergy()
+        {
+            const long now = 1700000000;
+
+            var energy = Energy.FromSave(Energy.Max, 0, now);
+            Check("体力：满体力 5", energy.Value == Energy.Max);
+            Check("体力：第 1 关不扣", !Energy.CostsEnergy(1));
+            Check("体力：第 2 关要扣", Energy.CostsEnergy(2));
+            Check("体力：0 体力也能开第 1 关", Energy.FromSave(0, 0, now).CanPlay(1));
+            Check("体力：0 体力不能开第 2 关", !Energy.FromSave(0, now + 900, now).CanPlay(2));
+
+            Check("体力：扣 1 点", energy.Spend(2, now) && energy.Value == 4);
+            Check("体力：从满体力扣的时候开始计时", energy.NextAt == now + Energy.RegenSeconds);
+            Check("体力：差 1 秒不回复", RunRefresh(energy, now + Energy.RegenSeconds - 1) == 4);
+            Check("体力：到点回 1 点", RunRefresh(energy, now + Energy.RegenSeconds) == 5);
+            Check("体力：回满后不再计时", energy.NextAt == 0);
+
+            var offline = Energy.FromSave(0, now, now + Energy.RegenSeconds * 3);
+            Check("体力：离线 3 轮回 4 点（到点那一刻也算）", offline.Value == 4);
+            Check("体力：回复后接着计时", offline.NextAt == now + Energy.RegenSeconds * 4);
+
+            var capped = Energy.FromSave(4, now + Energy.RegenSeconds, now + Energy.RegenSeconds * 10);
+            Check("体力：不会回超过上限", capped.Value == Energy.Max && capped.NextAt == 0);
+
+            var empty = Energy.FromSave(0, now + Energy.RegenSeconds, now);
+            Check("体力：0 体力扣不动", !empty.Spend(2, now) && empty.Value == 0);
+            Check("体力：第 1 关 0 体力也扣得动", empty.Spend(1, now) && empty.Value == 0);
+
+            empty.Add(Energy.AdReward);
+            Check("体力：看广告补满", empty.Value == Energy.Max && empty.NextAt == 0);
+            Check("体力：满体力倒计时是 0", empty.SecondsToNext(now) == 0);
+
+            energy.Add(1);
+            Check("体力：加体力会截断", energy.Value == Energy.Max);
+            Check("体力：不满时倒计时正确",
+                Energy.FromSave(3, now + 600, now).SecondsToNext(now + 300) == 300);
+        }
+
+        /// <summary>
+        /// 按时间刷新一下体力，返回新的体力值
+        /// </summary>
+        private static int RunRefresh(Energy energy, long now)
+        {
+            energy.Refresh(now);
+            return energy.Value;
         }
 
         /// <summary>

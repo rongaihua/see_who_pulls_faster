@@ -149,6 +149,13 @@ Unity.exe -batchmode -quit -projectPath <工程路径> -executeMethod SeeWho.Edi
 再用 `BuildBoardRoad` 铺成 1 格宽的道路块（深色路肩 + 浅色路面），画在 PitMap 之后、小人之前。
 没有 `roadPath` 的老关卡（程序生成的）继续用盘外的圆角环（`BuildLoop`）。
 
+## 体力
+
+- 上限 5，**15 分钟回 1**，离线也照常回（存 `seewho.energy` / `seewho.energy.next` 两个 PlayerPrefs，读的时候按时间补）；
+- **第 1 关免费**，第 2 关起每进一关扣 1；「重开」不扣；
+- 左上角随时显示 `体力 5/5` 或 `体力 3/5  12:34`，点一下相当于看广告 **+5**（微信激励视频还没接，先直接给）；
+- 纯逻辑在 `Assets/Scripts/Game/Common/Energy.cs`，`Tools/LevelLab` 里有离线用例（扣费、离线回复、封顶）。
+
 ## 第一版排队规则（`Common/Level`）
 
 最早的版本：队伍先进先出，队头能上就上、上不了就去候车区，车满发车。现在客户端没接它，但规则、求解器（BFS 最少步数）和生成器都还能用，离线自检里也还在跑。
