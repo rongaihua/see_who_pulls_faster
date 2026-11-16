@@ -126,6 +126,57 @@ namespace SeeWho.Client
         }
 
         /// <summary>
+        /// 生成一条跑道环的贴图：圆角矩形中间挖空，只留一圈路。
+        /// 用来画循环跑道，一个 Image 就够，不用拼接。
+        /// </summary>
+        /// <param name="width">跑道外沿宽</param>
+        /// <param name="height">跑道外沿高</param>
+        /// <param name="thickness">路宽</param>
+        /// <param name="radius">外沿圆角半径</param>
+        /// <returns>Sprite</returns>
+        public static Sprite CreateRingSprite(int width, int height, float thickness, float radius)
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+            };
+
+            var pixels = new Color32[width * height];
+            var hw = width * 0.5f;
+            var hh = height * 0.5f;
+            var half = thickness * 0.5f;
+            var innerHw = hw - half;
+            var innerHh = hh - half;
+            var circle = Mathf.Max(1f, radius - half);
+            var straightX = innerHw - circle;
+            var straightY = innerHh - circle;
+
+            for (var y = 0; y < height; y++)
+            {
+                for (var x = 0; x < width; x++)
+                {
+                    var dx = Mathf.Abs(x + 0.5f - hw) - straightX;
+                    var dy = Mathf.Abs(y + 0.5f - hh) - straightY;
+                    var outside = Mathf.Sqrt(Mathf.Max(dx, 0f) * Mathf.Max(dx, 0f) +
+                                             Mathf.Max(dy, 0f) * Mathf.Max(dy, 0f));
+                    var inside = Mathf.Min(Mathf.Max(dx, dy), 0f);
+
+                    // 到中线圆角矩形的距离，再和半路宽比，落在带子里就是路面
+                    var distance = Mathf.Abs(outside + inside - circle) - half;
+                    var alpha = Mathf.Clamp01(0.5f - distance);
+                    pixels[y * width + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
+                }
+            }
+
+            texture.SetPixels32(pixels);
+            texture.Apply();
+
+            return Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), 100f, 0,
+                SpriteMeshType.FullRect);
+        }
+
+        /// <summary>
         /// 建一个文字
         /// </summary>
         /// <param name="parent">父节点</param>

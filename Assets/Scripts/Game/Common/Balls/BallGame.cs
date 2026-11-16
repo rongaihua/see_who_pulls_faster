@@ -190,6 +190,51 @@ namespace SeeWho.Common.Balls
         }
 
         /// <summary>
+        /// 把某列最前面的车发出去，但不吸人（新玩法：车在跑道上一边开一边拉人）
+        /// </summary>
+        /// <param name="column">列</param>
+        /// <returns>发出去的车，没车返回空</returns>
+        public BusCard? PopBus(int column)
+        {
+            if (column < 0 || column >= Stacks.Length || Stacks[column].Count == 0)
+            {
+                return null;
+            }
+
+            var bus = Stacks[column][0];
+            Stacks[column].RemoveAt(0);
+            Dispatched++;
+            PushNextBus(column);
+            return bus;
+        }
+
+        /// <summary>
+        /// 把某个格子的人拉走一个，剩下的往下落，再从掉落队列补人
+        /// </summary>
+        /// <param name="x">列</param>
+        /// <param name="y">行</param>
+        /// <returns>格子上有人并且拉走返回 true</returns>
+        public bool Take(int x, int y)
+        {
+            if (x < 0 || x >= Level.Width || y < 0 || y >= Level.Height)
+            {
+                return false;
+            }
+
+            var index = Level.Index(x, y);
+            if (Cells[index] < 0)
+            {
+                return false;
+            }
+
+            Cells[index] = -1;
+            Drop();
+            PullRefill();
+            Cleared++;
+            return true;
+        }
+
+        /// <summary>
         /// 通关：球盘空了
         /// </summary>
         public bool IsWin => Remaining() == 0;

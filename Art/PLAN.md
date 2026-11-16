@@ -19,11 +19,13 @@
 | 关卡生成器（色块 + 车队 + 贪心验关） | `Common/Balls/BallGenerator.cs` |
 | 真实关卡（1001–1100，含 initial/refill 拆分） | `Assets/Res/SeeWho/Levels` |
 | 关卡加载走 libra `ResMgr` | `Client/Game/LevelLoader.cs` |
-| uGUI 界面（主页 / 球坑 / 竖直跑道 / 横向车道 / 四列车位 / 浮层） | `Client/Game/GameView.cs` |
+| uGUI 界面（主页 / 球坑 / 循环跑道 / 四列车位 / 浮层） | `Client/Game/GameView.cs` |
 | 美术：主页背景、大巴士、18 色小人、9 张 pixelMap 底图 | `Resources/SeeWho/Art` |
-| 发车动画：车从屏幕上方沿跑道开下来 → 吸人 → 车道驶出 | `GameView.AnimateDispatch` |
-| 车队队列：车头排在最上面（挨着跑道），发走后往上补位 | `GameView.RefreshBuses` / `ShiftColumnUp` |
-| 车身数字随吸人递减 | `AnimateDispatch` |
+| 循环跑道：球坑下面的闭环，车上跑道绕圈 | `GameView.BuildLoop` / `BuildLoopPath` |
+| 发车：车位上升 → 上跑道 → 边开边拉人 → 拉满开走 | `GameView.RunBus` |
+| 拉人规则：同色 + 离车 3 格内 + 最近优先，实时拉 | `GameView.TryPick` / `Pick` |
+| 拉不满绕一圈没人可拉 → 失败 | `RunBus` 里的圈数判定 |
+| 车队队列：车头排在最上面（挨着跑道），发走后往上补位 | `GameView.RefreshBuses` / `RunBus` |
 | 点击输入（整列矩形判定，不依赖 Button 射线） | `GameView.Update` |
 | 离线自检（dotnet） | `Tools/LevelLab` |
 | 拆图 / 导关卡 / 渲染盘面脚本 | `Tools/ArtExtract` |
@@ -34,9 +36,12 @@
 
 ### A. 玩法规则（最影响"像不像"）
 
-- [ ] **车必须坐满才开走**：现在吸不满也能发，原作是数字减到 0 才离开
+- [x] **车必须坐满才开走**：拉满才离场，没满就绕圈，绕一圈没人可拉判失败
+- [x] **边开边拉（实时）**：车在跑道上按“同色 + 3 格内 + 最近”一个人一个人地拉
+- [x] **掉落/补位动画**：拉走一个，上面的往下落、顶上补人，逐帧缓动
 - [ ] **同时最多 6 辆在路上**：现在一次只能发一辆（动画阻塞），`0/6` 只是装饰
-- [ ] **掉落动画**：refill 现在瞬间补位，没有"人从顶上掉下来"的过程
+- [ ] **每关跑道不同**：原作 `roadNCXHCfg` 有 16 种闭环（gate 格子 + loop_path_root），
+      现在所有关卡都用同一个圆角环，还没按 `level.road` 换形状
 - [ ] **地形格不可吸**：pixelMap 现在只是半透明底图，不是真正的"不可吸地形"
 - [ ] **连击 combo**：截图里的 `连击 x120`
 - [ ] **失败/复活**：卡死现在只能重开，原作可以看广告续

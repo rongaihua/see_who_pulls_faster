@@ -26,6 +26,8 @@ MIN_BLOB = 6
 MAX_BLOB = 24
 # 我们的调色板只支持 8 色，超过的先跳过
 MAX_COLORS = 8
+# 初始盘面最多铺多少格
+MAX_BOARD_CELLS = 140
 
 
 def largest_remap(counts):
@@ -123,48 +125,45 @@ def export_level(level_id, level, out_dir):
         return None
 
     mapping = largest_remap(counts)
-    counts = {mapping[c]: n for c, n in counts.items()}
 
+    # 车队决定了每种颜色一共要拉多少人
     deck = []
+    demand = {}
     for wave in level["bus"]:
         for entry in wave:
             color, capacity = parse_bus(entry)
             if color not in mapping:
                 continue
             deck.append({"color": int(mapping[color]), "capacity": int(capacity)})
+            demand[mapping[color]] = demand.get(mapping[color], 0) + capacity
 
     if not deck:
         return None
 
-    # 车能装的总人数 = 初始盘面 + 后续从顶部掉下来的人
-    capacity = sum(b["capacity"] for b in deck)
-    initial_count = max(0, capacity - len(colors))
+    total = sum(demand.values())
+    initial_count = min(total, MAX_BOARD_CELLS)
 
-    # 初始那批人按颜色比例从队列里抽，其余按原顺序排队掉下来
-    order = []
-    for c in colors:
-        c = mapping[c]
-        if c not in order:
-            order.append(c)
-
-    initial_counts = {}
+    # 初始盘面按各颜色的需求量铺，剩下的全部作为掉落队列（同色排在一起）
+    order = sorted(demand, key=lambda c: -demand[c])
+    initial_counts = {c: 0 for c in order}
     left = initial_count
     for c in order:
-        n = int(counts[c] * initial_count / len(colors))
+        n = int(demand[c] * initial_count / total) if total else 0
         initial_counts[c] = n
         left -= n
-    for c in order:
-        if left <= 0:
-            break
-        initial_counts[c] += 1
+
+    index = 0
+    while left > 0 and order:
+        initial_counts[order[index % len(order)]] += 1
         left -= 1
+        index += 1
 
     refill = []
     for c in order:
-        for _ in range(counts[c]):
+        for _ in range(demand[c] - initial_counts[c]):
             refill.append(int(c))
 
-    width, height = board_size(max(initial_count, 60))
+    width, height = board_size(initial_count)
     rng = random.Random(level_id * 7919)
     cells = fill_blobs(width, height, initial_counts, rng)
 
