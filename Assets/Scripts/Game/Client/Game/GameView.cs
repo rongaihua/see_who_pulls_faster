@@ -1072,6 +1072,66 @@ namespace SeeWho.Client
             RefreshRoadBadge();
 
             ShowToast(fromHint ? "提示：发第 " + (column + 1) + " 列" : "发车：第 " + (column + 1) + " 列");
+
+            TryMergeRoadBuses();
+        }
+
+        /// <summary>
+        /// 跑道上同色的车凑够 3 辆就合成一辆，容量相加（原作的合车规则）
+        /// </summary>
+        private void TryMergeRoadBuses()
+        {
+            var merged = true;
+            while (merged)
+            {
+                merged = false;
+
+                for (var i = 0; i < mRoadBuses.Count && !merged; i++)
+                {
+                    var color = mRoadBuses[i].Color;
+                    var same = new List<RoadBus>();
+                    for (var j = 0; j < mRoadBuses.Count; j++)
+                    {
+                        var other = mRoadBuses[j];
+                        if (other.Color == color && !other.Exiting)
+                        {
+                            same.Add(other);
+                        }
+                    }
+
+                    if (same.Count < 3)
+                    {
+                        continue;
+                    }
+
+                    // 留第一辆，另外两辆的剩余容量并进去
+                    var keep = same[0];
+                    for (var k = 1; k <= 2; k++)
+                    {
+                        keep.Remaining += same[k].Remaining;
+                        mRoadBuses.Remove(same[k]);
+                        if (same[k].Rect != null)
+                        {
+                            Object.Destroy(same[k].Rect.gameObject);
+                        }
+                    }
+
+                    // 合完重新算一圈
+                    keep.LapPicks = 0;
+                    keep.LapDistance = 0f;
+                    keep.Stalled = false;
+
+                    if (keep.Label != null)
+                    {
+                        keep.Label.text = Mathf.Max(0, keep.Remaining * 10).ToString();
+                    }
+
+                    ShowToast("3 辆同色车合成 1 辆，容量 " + (keep.Remaining * 10));
+                    merged = true;
+                }
+            }
+
+            RefreshRoadBadge();
         }
 
         /// <summary>
