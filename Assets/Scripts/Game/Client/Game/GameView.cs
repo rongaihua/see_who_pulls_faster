@@ -1044,6 +1044,11 @@ namespace SeeWho.Client
 
             while (remaining > 0 && mLoopLength > 0f)
             {
+                if (mGame.IsWin)
+                {
+                    break;
+                }
+
                 var dt = Time.deltaTime;
                 distance += RoadSpeed * dt;
                 lapDistance += RoadSpeed * dt;
