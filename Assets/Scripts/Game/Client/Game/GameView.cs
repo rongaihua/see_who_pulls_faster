@@ -62,8 +62,8 @@ namespace SeeWho.Client
         private const float LoopWidth = 1010f;
         private const float LoopHeight = 230f;
 
-        /// <summary>循环跑道外沿的顶部高度（画布坐标），紧贴球坑下沿</summary>
-        private const float LoopTop = 1028f;
+        /// <summary>循环跑道外沿的顶部高度（画布坐标）。由球坑下沿算出来，不能写死</summary>
+        private float mLoopTopCanvas = 1028f;
 
         /// <summary>路宽</summary>
         private const float RoadBand = 110f;
@@ -483,7 +483,7 @@ namespace SeeWho.Client
             var roadFill = new Color(0.74f, 0.90f, 0.98f, 1f);
             var roadEdge = new Color(0.40f, 0.72f, 0.88f, 1f);
 
-            var centerY = LoopTop - LoopHeight * 0.5f;
+            var centerY = mLoopTopCanvas - LoopHeight * 0.5f;
             mLoopCenter = new Vector2(0f, centerY - CanvasHeight * 0.5f);
 
             if (mRingEdgeSprite == null)
@@ -771,6 +771,12 @@ namespace SeeWho.Client
             var origin = new Vector2(0f, baseY);
             mBoardOrigin = origin;
 
+            // 球坑（绿框）下沿在画布上的高度。跑道要贴着这条边，所以必须现算，
+            // 不能写死——屏幕一高，盘面是锚在顶上往下走的。
+            var boardCenterCanvas = CanvasHeight + mBoardRoot.anchoredPosition.y -
+                                    mBoardRoot.rect.height * 0.5f;
+            mLoopTopCanvas = boardCenterCanvas + origin.y - (height + 32f) * 0.5f;
+
             var frame = UiKit.CreateImage(mBoardRoot, "PitFrame", mRoundSprite, GrassColor);
             UiKit.Place(frame.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 origin, new Vector2(width + 32f, height + 32f));
@@ -1027,7 +1033,7 @@ namespace SeeWho.Client
                 Remaining = front.Value.Capacity,
                 Rising = true,
                 RiseFrom = ToCanvasLocal(slotCanvas),
-                RiseTo = ToCanvasLocal(new Vector2(columnX, LoopTop - LoopHeight + RoadBand * 0.5f)),
+                RiseTo = ToCanvasLocal(new Vector2(columnX, mLoopTopCanvas - LoopHeight + RoadBand * 0.5f)),
             };
 
             mRoadBuses.Add(bus);
