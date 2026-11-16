@@ -169,6 +169,7 @@ def export_level(level_id, level, out_dir):
 
     data = {
         "id": int(level_id),
+        "road": int(level.get("road") or 0),
         "width": width,
         "height": height,
         "cells": [int(v) for v in cells],

@@ -59,7 +59,9 @@ namespace SeeWho.Client
         private const float BusHeight = 114f;
 
         /// <summary>循环跑道外沿尺寸（画布坐标）</summary>
-        private const float LoopWidth = 1010f;
+        private const float LoopWidthWide = 1010f;
+        private const float LoopWidthMid = 880f;
+        private const float LoopWidthNarrow = 740f;
         private const float LoopHeight = 230f;
 
         /// <summary>循环跑道外沿的顶部高度（画布坐标）。由球坑下沿算出来，不能写死</summary>
@@ -153,6 +155,8 @@ namespace SeeWho.Client
         private readonly List<float> mLoopStops = new List<float>();
         private float mLoopLength;
         private Vector2 mLoopCenter;
+        private float mLoopWidth = LoopWidthWide;
+        private float mRingWidth;
         private Sprite mRingEdgeSprite;
         private Sprite mRingFillSprite;
         private bool mFailed;
@@ -486,21 +490,25 @@ namespace SeeWho.Client
             var centerY = mLoopTopCanvas - LoopHeight * 0.5f;
             mLoopCenter = new Vector2(0f, centerY - CanvasHeight * 0.5f);
 
-            if (mRingEdgeSprite == null)
+            // 跑道宽度按关卡的 road id 分几种，至少让每关看起来不一样
+            mLoopWidth = LoopWidthForRoad(mLevel.RoadId);
+
+            if (mRingEdgeSprite == null || Mathf.Abs(mRingWidth - mLoopWidth) > 1f)
             {
-                mRingEdgeSprite = UiKit.CreateRingSprite((int)LoopWidth, (int)LoopHeight, RoadBand,
+                mRingWidth = mLoopWidth;
+                mRingEdgeSprite = UiKit.CreateRingSprite((int)mLoopWidth, (int)LoopHeight, RoadBand,
                     LoopHeight * 0.5f);
-                mRingFillSprite = UiKit.CreateRingSprite((int)LoopWidth, (int)LoopHeight, RoadBand - 18f,
+                mRingFillSprite = UiKit.CreateRingSprite((int)mLoopWidth, (int)LoopHeight, RoadBand - 18f,
                     LoopHeight * 0.5f);
             }
 
             var edge = UiKit.CreateImage(mLoopRoot, "LoopEdge", mRingEdgeSprite, roadEdge);
             UiKit.Place(edge.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                mLoopCenter, new Vector2(LoopWidth, LoopHeight));
+                mLoopCenter, new Vector2(mLoopWidth, LoopHeight));
 
             var fill = UiKit.CreateImage(mLoopRoot, "LoopFill", mRingFillSprite, roadFill);
             UiKit.Place(fill.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                mLoopCenter, new Vector2(LoopWidth, LoopHeight));
+                mLoopCenter, new Vector2(mLoopWidth, LoopHeight));
 
             // 中线采样 + 白色虚线
             BuildLoopPath();
@@ -516,6 +524,30 @@ namespace SeeWho.Client
         }
 
         /// <summary>
+        /// 按原作的 road id 给跑道分一档：原作 16 条环线形状不同，这里先按形态分宽/中/窄
+        /// </summary>
+        /// <param name="roadId">roadNCXHCfg 的 key</param>
+        /// <returns>环线宽度</returns>
+        private static float LoopWidthForRoad(int roadId)
+        {
+            switch (roadId)
+            {
+                case 8:
+                case 9:
+                case 13:
+                    return LoopWidthNarrow;
+                case 6:
+                case 7:
+                case 12:
+                case 31:
+                case 32:
+                    return LoopWidthMid;
+                default:
+                    return LoopWidthWide;
+            }
+        }
+
+        /// <summary>
         /// 把跑道的中心线采样成折线，算好每一段的累计长度
         /// </summary>
         private void BuildLoopPath()
@@ -524,7 +556,7 @@ namespace SeeWho.Client
             mLoopStops.Clear();
             mLoopLength = 0f;
 
-            var hw = (LoopWidth - RoadBand) * 0.5f;
+            var hw = (mLoopWidth - RoadBand) * 0.5f;
             var hh = (LoopHeight - RoadBand) * 0.5f;
             var radius = hh;
             var straight = Mathf.Max(1f, hw - radius);

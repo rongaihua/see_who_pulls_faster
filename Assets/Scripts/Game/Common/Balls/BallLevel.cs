@@ -61,6 +61,11 @@ namespace SeeWho.Common.Balls
         public string Id = string.Empty;
 
         /// <summary>
+        /// 原作跑道 id（roadNCXHCfg 的 key），决定用哪种环线
+        /// </summary>
+        public int RoadId;
+
+        /// <summary>
         /// 球盘宽（列数）
         /// </summary>
         public int Width = 12;

@@ -32,6 +32,11 @@ namespace SeeWho.Client
         public int height;
 
         /// <summary>
+        /// 原作跑道 id（roadNCXHCfg 的 key，1~32 共 16 种）
+        /// </summary>
+        public int road;
+
+        /// <summary>
         /// 每个格子的颜色，-1 是空
         /// </summary>
         public int[] cells;
@@ -179,6 +184,7 @@ namespace SeeWho.Client
             var result = new BallLevel
             {
                 Id = "real-" + id,
+                RoadId = data.road,
                 Width = data.width,
                 Height = data.height,
                 ColorCount = colorCount,
