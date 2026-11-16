@@ -21,11 +21,15 @@
 | 关卡加载走 libra `ResMgr` | `Client/Game/LevelLoader.cs` |
 | uGUI 界面（主页 / 球坑 / 循环跑道 / 四列车位 / 浮层） | `Client/Game/GameView.cs` |
 | 美术：主页背景、大巴士、18 色小人、9 张 pixelMap 底图 | `Resources/SeeWho/Art` |
-| 循环跑道：球坑下面的闭环，车上跑道绕圈 | `GameView.BuildLoop` / `BuildLoopPath` |
-| 发车：车位上升 → 上跑道 → 边开边拉人 → 拉满开走 | `GameView.RunBus` |
-| 拉人规则：同色 + 离车 3 格内 + 最近优先，实时拉 | `GameView.TryPick` / `Pick` |
-| 拉不满绕一圈没人可拉 → 失败 | `RunBus` 里的圈数判定 |
-| 车队队列：车头排在最上面（挨着跑道），发走后往上补位 | `GameView.RefreshBuses` / `RunBus` |
+| 循环跑道：球坑下面一条圆角环线，车上升后上去绕圈 | `GameView.BuildLoop` / `BuildLoopPath` |
+| 发车：车位上升 → 上跑道 → 边开边拉 → 拉满开走，可同时 6 辆 | `GameView.Dispatch` / `UpdateRoadBuses` |
+| 拉人规则：同色 + 离车 3 格内 + 最近优先，实时拉 | `GameView.TryPick` / `Pick` / `SyncColumn` |
+| 同色 3 辆合车：容量相加 | `GameView.TryMergeRoadBuses` |
+| 判负：跑道上 6 辆都绕完一圈拉不到人才算卡死（单车不再弹） | `UpdateRoadBuses` 末尾判定 |
+| 跑道顶边按球坑下沿现算（屏幕变高也不脱开） | `mLoopTopCanvas` |
+| 跑道按原作 `road` 分三档宽 | `LoopWidthForRoad` |
+| 关卡数据带 `road` + `gate`（40×40→20×20 跑道掩码） | `Tools/ArtExtract/export_levels.py` |
+| 车队队列：车头在最上面，发走后往上补位 | `GameView.RefreshBuses` |
 | 点击输入（整列矩形判定，不依赖 Button 射线） | `GameView.Update` |
 | 离线自检（dotnet） | `Tools/LevelLab` |
 | 拆图 / 导关卡 / 渲染盘面脚本 | `Tools/ArtExtract` |
@@ -36,12 +40,13 @@
 
 ### A. 玩法规则（最影响"像不像"）
 
-- [x] **车必须坐满才开走**：拉满才离场，没满就绕圈，绕一圈没人可拉判失败
+- [x] **车必须坐满才开走**：拉满才离场；没满继续绕，单辆拉不到人不判负
 - [x] **边开边拉（实时）**：车在跑道上按“同色 + 3 格内 + 最近”一个人一个人地拉
 - [x] **掉落/补位动画**：拉走一个，上面的往下落、顶上补人，逐帧缓动
-- [ ] **同时最多 6 辆在路上**：现在能同时跑 6 辆了，但环线只有一条车道，多辆车会叠在一起
-- [ ] **每关跑道不同**：原作 `roadNCXHCfg` 有 16 种闭环（gate 格子 + loop_path_root），
-      现在所有关卡都用同一个圆角环，还没按 `level.road` 换形状
+- [x] **同时最多 6 辆在路上**：可以连点几列同时发，跑道上限 6 辆
+- [x] **同色 3 辆合车**：容量相加
+- [ ] **盘内跑道（20×20）**：**下一块要做的活，见第六节**
+- [ ] **一条环线只有一车道**：多辆车会叠在一起，原作是宽路面/多车道
 - [ ] **地形格不可吸**：pixelMap 现在只是半透明底图，不是真正的"不可吸地形"
 - [ ] **连击 combo**：截图里的 `连击 x120`
 - [ ] **失败/复活**：卡死现在只能重开，原作可以看广告续
@@ -110,3 +115,70 @@
 2. `.wxapkg` 是 `V1MMWX` 加密的，代码解不出来，规则只能靠配置反推；
 3. 关卡 JSON 走 `Assets/Res` + libra `ResMgr`，编辑器可用，**真机需要资源包流程**；
 4. 单次会话上下文有限，每轮结束都会提交并同步本文件，方便换会话接着做。
+
+---
+
+## 六、下一步：盘内跑道（20×20）—— 新会话从这里开始
+
+**目标**：把跑道从“球坑外面一条环线”改成**原作那样画在盘面里面**：盘面 20×20 方格，
+跑道是 `gate` 那几十个格子（每关一种形状），人从盘底往上铺、**跳过跑道格**，车沿 gate 环线开，
+停车位在盘面下面。
+
+**为什么是 20×20**：原作是 40×40（`pixelMap` 800×800 = 40×40 点阵），手机上每格只有 25px 太小；
+两格并一格后每格 39px（盘高 780 / 20），小人看得清，跑道 1~2 格宽也够车走。
+
+### 6.1 数据（脚本侧）
+
+`Tools/ArtExtract/export_levels.py` 已经有 `GATE_SIZE = 20`、`roads` 参数和 gate 合并逻辑，
+但**还没做下面两件事**（做了要连 Unity 端一起提交，否则会出现“人堆只剩半盘、跑道还在盘外”的中间态）：
+
+1. 把 `width/height` 改成 `GATE_SIZE`，`cells` 改成 20×20；
+2. 人从盘底往上铺、跳过 `gate[i]==1` 的格子（`initial_counts` 展开成一个列表，洗牌后填非 gate 格）；
+3. **y 要翻一下**：`gate` 里 y=19 是画面**上面**（原作 y 向下），而 Unity 端 `BallPosition` 的 y=0 在**下面**
+   —— 导出时把 `cells` 和 `gate` 同时按 `GATE_SIZE-1-y` 翻转，两端就统一成“y=0 在下面”；
+4. 现有 `MAX_BOARD_CELLS = 140` 保持不变（20×20 去掉 gate 后仍有 360+ 格，够铺）。
+
+### 6.2 数据（Unity 侧）
+
+- `LevelData` 加 `public int[] gate; public int gateSize;`
+- `BallLevel` 加 `public int[] Road; public int RoadSize;`（0/1 掩码），`LevelLoader` 里读进去；
+- `BallLevel.IsValid` 里校验 `Road` 长度 `== RoadSize*RoadSize`（没有就允许为空，回退到现在的环线）。
+
+### 6.3 盘面与格子
+
+- `RefreshBoard`：`mCellSize = Mathf.Min(1000f / Width, 780f / Height)`（20×20 → 39px，铺满板高）；
+- 现在的 `mCellSize` 里有 `600f / Height` 的上限，20×20 会算出 30px，**要改成板高 780**；
+- 盘面还是 1040×780 的板子，20×20 的格子 780×780 居中。
+
+### 6.4 画跑道（盘内）
+
+- 在 `RefreshBoard` 里、**球人之前**（`PitMap` 之后）遍历 gate 格，用 `mRoundSprite` 铺道路块
+  （尺寸 `mCellSize * 1.08` 让相邻块连起来），颜色沿用 `roadFill (0.74,0.90,0.98)`；
+- 外沿可以再铺一圈稍大的深色块（`roadEdge (0.40,0.72,0.88)`）当路肩；
+- 原来的圆角环（`BuildLoop`/`BuildRingSprite`）保留给“没有 gate 数据的关卡”兜底。
+
+### 6.5 车的路径
+
+- 把 gate 格中心串成闭环：取所有 gate 格中心，从最下面偏左的一格开始，
+  **贪心最近邻**走完所有格再闭回起点；然后按 20px 左右重采样 + 3 点滑动平均平滑；
+- 路径点要在**画布居中坐标**里（和现在 `mLoopPath` 同一坐标系），直接替换 `mLoopPath`/`mLoopStops`；
+- 车尺寸改成约 `mCellSize * 2` × `mCellSize`（39 → 78×39），上升口放在盘底最下面那个 gate 格
+  （`Dispatch` 里的 `RiseTo` 改成“离上升点最近的 gate 格中心”）；
+- 拉人判定不用改：`TryPick` 用的是“车到人格子中心的距离 ≤ 3 格 + 半路宽”，gate 在哪都一样。
+
+### 6.6 验收（做完自己先验，别再交“人上不了车”的版本）
+
+1. 打印 1022/1005/1100 三关的 ASCII 盘面：人 **不占 gate 格**、人堆在盘底、跑道形状和 gate 掩码一致；
+2. 复算几何：盘面底行、gate 最低格、车位顶沿、车上升落点，确认车能从车位进到 gate 口；
+3. 复算拉人距离：车在 gate 最低段时，到最近人堆格的距离 ≤ `3*cell + 半路宽`；
+4. 编译 `csc` 全量（见 README 里的命令行）+ `Tools/LevelLab` 自检；
+5. 真进 Play 点两列车看：车在盘内跑、人从盘底被拉走、跑道上始终没人。
+
+### 6.7 已知坑
+
+- 球坑板子**锚在屏幕顶部**（`mBoardRoot` pos y=-260），所有“紧贴盘面”的位置都要用 `mBoardRoot` 现算，
+  不能写死画布 y（上一版就是写死导致屏幕一高就脱开，已修，别再犯）；
+- 画布高度不等于 1920（`CanvasHeight` 要带兜底），`ToCanvasLocal` 用 `mRoot.rect.size`；
+- ring 贴图是按宽度缓存的（`mRingWidth`），换 size 要重建；
+- gate 的 y 方向和 `BallPosition` 相反，见 6.1 第 3 条。
+
