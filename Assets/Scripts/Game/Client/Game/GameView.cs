@@ -59,11 +59,11 @@ namespace SeeWho.Client
         private const float BusHeight = 114f;
 
         /// <summary>循环跑道外沿尺寸（画布坐标）</summary>
-        private const float LoopWidth = 900f;
+        private const float LoopWidth = 1010f;
         private const float LoopHeight = 230f;
 
-        /// <summary>循环跑道外沿的顶部高度（画布坐标）</summary>
-        private const float LoopTop = 1024f;
+        /// <summary>循环跑道外沿的顶部高度（画布坐标），紧贴球坑下沿</summary>
+        private const float LoopTop = 1028f;
 
         /// <summary>路宽</summary>
         private const float RoadBand = 110f;
@@ -76,6 +76,34 @@ namespace SeeWho.Client
 
         /// <summary>两次拉人的间隔</summary>
         private const float PickInterval = 0.05f;
+
+        /// <summary>跑道上最多同时跑几辆车</summary>
+        private const int MaxRoadBuses = 6;
+
+        /// <summary>
+        /// 跑道上一辆车：位置、剩余容量、这一圈拉了几个
+        /// </summary>
+        private sealed class RoadBus
+        {
+            public RectTransform Rect;
+            public CanvasGroup Group;
+            public Text Label;
+            public int Color;
+            public int Remaining;
+            public float Distance;
+            public float LapDistance;
+            public int LapPicks;
+            public bool Stalled;
+            public float PickTimer;
+            public bool Rising;
+            public float RiseT;
+            public Vector2 RiseFrom;
+            public Vector2 RiseTo;
+            public bool Exiting;
+            public float ExitT;
+            public Vector2 ExitFrom;
+            public Vector2 ExitTo;
+        }
 
         private Font mFont;
         private Sprite[] mPeople = new Sprite[0];
@@ -130,8 +158,7 @@ namespace SeeWho.Client
         private bool mFailed;
         private List<GameObject>[] mBusCards = new List<GameObject>[0];
         private readonly List<RectTransform> mColumnHits = new List<RectTransform>();
-        private bool mAnimating;
-        private float mAnimatingSince;
+        private readonly List<RoadBus> mRoadBuses = new List<RoadBus>();
 
         /// <summary>
         /// 加载资源并搭界面
@@ -224,21 +251,21 @@ namespace SeeWho.Client
             }
 
             UpdateSlides();
+            UpdateRoadBuses();
 
-            if (mGame == null || mGame.IsWin || mFailed)
+            if (mGame == null)
             {
                 return;
             }
 
-            // 动画万一被打断，别把输入一直锁着
-            if (mAnimating && Time.time - mAnimatingSince > 30f)
+            // 通关 / 卡死：浮层只弹一次
+            if (mGame.IsWin || mFailed || (mGame.IsStuck && mRoadBuses.Count == 0))
             {
-                mAnimating = false;
-                Refresh();
-            }
+                if (mOverlay != null && !mOverlay.activeSelf)
+                {
+                    Refresh();
+                }
 
-            if (mAnimating)
-            {
                 return;
             }
 
@@ -700,10 +727,6 @@ namespace SeeWho.Client
             mTitleText.text = "第 " + mNumber + " 关";
             mTitleText.fontSize = 52;
             mRemainText.text = "剩余 " + mGame.Remaining() + " 个";
-            if (mRoadBadgeText != null)
-            {
-                mRoadBadgeText.text = (mAnimating ? 1 : 0) + "/6";
-            }
 
             RefreshBoard();
             RefreshBuses();
@@ -711,6 +734,8 @@ namespace SeeWho.Client
             // 上一辆跑道的车和还在飞的小人清掉
             UiKit.Clear(mFlierRoot);
             UiKit.Clear(mRoadBusRoot);
+            mRoadBuses.Clear();
+            RefreshRoadBadge();
 
             if (mGame.IsWin)
             {
@@ -718,9 +743,9 @@ namespace SeeWho.Client
             }
             else if (mFailed)
             {
-                ShowOverlay("卡住了", "这辆车绕了一圈也没人可拉", "重开");
+                ShowOverlay("卡住了", "跑道上 " + MaxRoadBuses + " 辆车都拉不到人", "重开");
             }
-            else if (mGame.IsStuck)
+            else if (mGame.IsStuck && mRoadBuses.Count == 0)
             {
                 ShowOverlay("卡住了", "没车了，还剩 " + mGame.Remaining() + " 个", "重开");
             }
@@ -952,14 +977,20 @@ namespace SeeWho.Client
         }
 
         /// <summary>
-        /// 发车：把最前面那辆车开上循环跑道，边绕边拉人
+        /// 发车：把最前面那辆车开上循环跑道，边绕边拉人。跑道上最多同时 6 辆
         /// </summary>
         /// <param name="column">列</param>
         /// <param name="fromHint">是不是提示按钮触发的</param>
         private void Dispatch(int column, bool fromHint)
         {
-            if (mGame == null || mGame.IsWin || mAnimating || mFailed)
+            if (mGame == null || mGame.IsWin || mFailed)
             {
+                return;
+            }
+
+            if (mRoadBuses.Count >= MaxRoadBuses)
+            {
+                ShowToast("跑道上已经有 " + MaxRoadBuses + " 辆车了");
                 return;
             }
 
@@ -969,29 +1000,8 @@ namespace SeeWho.Client
                 return;
             }
 
-            ShowToast(fromHint ? "提示：发第 " + (column + 1) + " 列" : "发车：第 " + (column + 1) + " 列");
-            if (mRoadBadgeText != null)
-            {
-                mRoadBadgeText.text = "1/6";
-            }
-
-            mAnimating = true;
-            mAnimatingSince = Time.time;
-            StartCoroutine(RunBus(column, front.Value));
-        }
-
-        /// <summary>
-        /// 车位 → 上升 → 上跑道绕圈拉人 → 拉满开走。拉不满又绕完一圈没人可拉就判失败。
-        /// </summary>
-        /// <param name="column">哪一列</param>
-        /// <param name="card">这辆车</param>
-        private IEnumerator RunBus(int column, BusCard card)
-        {
-            // 车位上的这辆车先藏起来
-            if (column < mBusCards.Length && mBusCards[column].Count > 0 && mBusCards[column][0] != null)
-            {
-                mBusCards[column][0].SetActive(false);
-            }
+            // 车位马上补位（只重建车位，不动跑道上的车）
+            RefreshBuses();
 
             var columns = mLevel.Columns;
             var spacing = 1060f / columns;
@@ -1002,127 +1012,198 @@ namespace SeeWho.Client
 
             const float busWidth = 130f;
             const float busHeight = 62f;
-            var bus = CreateBusBody(mRoadBusRoot, "RoadBus", Palette[card.Color % Palette.Length],
-                card.Points, 0f, 0f, busWidth, busHeight, 1f);
-            var busRect = (RectTransform)bus.transform;
-            UiKit.Place(busRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            var body = CreateBusBody(mRoadBusRoot, "RoadBus" + mRoadBuses.Count,
+                Palette[front.Value.Color % Palette.Length], front.Value.Points, 0f, 0f, busWidth, busHeight, 1f);
+            var rect = (RectTransform)body.transform;
+            UiKit.Place(rect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 ToCanvasLocal(slotCanvas), new Vector2(busWidth, busHeight));
 
-            var busLabel = bus.GetComponentInChildren<Text>();
-            var group = bus.AddComponent<CanvasGroup>();
-
-            // 从车位升上来，接到跑道底边
-            var riseFrom = busRect.anchoredPosition;
-            var riseTo = ToCanvasLocal(new Vector2(columnX, LoopTop - LoopHeight + RoadBand * 0.5f));
-            var climb = 0f;
-            while (climb < 0.5f)
+            var bus = new RoadBus
             {
-                climb += Time.deltaTime;
-                var t = Mathf.Clamp01(climb / 0.5f);
-                busRect.anchoredPosition = Vector2.Lerp(riseFrom, riseTo, t * t * (3f - 2f * t));
-                yield return null;
+                Rect = rect,
+                Group = body.AddComponent<CanvasGroup>(),
+                Label = body.GetComponentInChildren<Text>(),
+                Color = front.Value.Color,
+                Remaining = front.Value.Capacity,
+                Rising = true,
+                RiseFrom = ToCanvasLocal(slotCanvas),
+                RiseTo = ToCanvasLocal(new Vector2(columnX, LoopTop - LoopHeight + RoadBand * 0.5f)),
+            };
+
+            mRoadBuses.Add(bus);
+            RefreshRoadBadge();
+
+            ShowToast(fromHint ? "提示：发第 " + (column + 1) + " 列" : "发车：第 " + (column + 1) + " 列");
+        }
+
+        /// <summary>
+        /// 跑道上的车每帧推进：上升 → 绕圈拉人 → 拉满开走
+        /// </summary>
+        private void UpdateRoadBuses()
+        {
+            if (mRoadBuses.Count == 0)
+            {
+                return;
             }
 
-            // 找跑道上离落点最近的那一段，从那里开始绕
-            var startDistance = 0f;
-            var bestDistance = float.MaxValue;
-            for (var i = 0; i < mLoopPath.Count; i++)
+            var dt = Time.deltaTime;
+
+            for (var i = mRoadBuses.Count - 1; i >= 0; i--)
             {
-                var sqr = (mLoopPath[i] - riseTo).sqrMagnitude;
-                if (sqr < bestDistance)
+                var bus = mRoadBuses[i];
+                if (bus.Rect == null)
                 {
-                    bestDistance = sqr;
-                    startDistance = mLoopStops[i];
+                    mRoadBuses.RemoveAt(i);
+                    continue;
                 }
-            }
 
-            var remaining = card.Capacity;
-            var distance = startDistance;
-            var lapDistance = 0f;
-            var lapPicks = 0;
-            var pickTimer = 0f;
+                if (bus.Rising)
+                {
+                    bus.RiseT += dt;
+                    var t = Mathf.Clamp01(bus.RiseT / 0.5f);
+                    bus.Rect.anchoredPosition = Vector2.Lerp(bus.RiseFrom, bus.RiseTo, t * t * (3f - 2f * t));
+                    if (t >= 1f)
+                    {
+                        bus.Rising = false;
+                        bus.Distance = NearestDistance(bus.RiseTo);
+                    }
 
-            while (remaining > 0 && mLoopLength > 0f)
-            {
+                    continue;
+                }
+
+                if (bus.Exiting)
+                {
+                    bus.ExitT += dt;
+                    var t = Mathf.Clamp01(bus.ExitT / 0.55f);
+                    bus.Rect.anchoredPosition = Vector2.Lerp(bus.ExitFrom, bus.ExitTo, t * t * (3f - 2f * t));
+                    bus.Group.alpha = 1f - t;
+                    if (t >= 1f)
+                    {
+                        Object.Destroy(bus.Rect.gameObject);
+                        mRoadBuses.RemoveAt(i);
+                        RefreshRoadBadge();
+                    }
+
+                    continue;
+                }
+
+                // 盘面拉空了，直接收工
                 if (mGame.IsWin)
                 {
-                    break;
+                    StartExit(bus);
+                    continue;
                 }
 
-                var dt = Time.deltaTime;
-                distance += RoadSpeed * dt;
-                lapDistance += RoadSpeed * dt;
-                if (distance >= mLoopLength)
+                var step = RoadSpeed * dt;
+                bus.Distance += step;
+                bus.LapDistance += step;
+                if (bus.Distance >= mLoopLength)
                 {
-                    distance -= mLoopLength;
+                    bus.Distance -= mLoopLength;
                 }
 
-                busRect.anchoredPosition = PathPoint(distance);
+                bus.Rect.anchoredPosition = PathPoint(bus.Distance);
 
-                if (lapDistance >= mLoopLength)
+                if (bus.LapDistance >= mLoopLength)
                 {
-                    lapDistance -= mLoopLength;
-
-                    // 人拉完了就直接结束
-                    if (mGame.IsWin)
-                    {
-                        break;
-                    }
-
-                    // 绕完一整圈一个人都没拉到，又没满 —— 判失败
-                    if (lapPicks == 0)
-                    {
-                        mFailed = true;
-                        break;
-                    }
-
-                    lapPicks = 0;
+                    bus.LapDistance -= mLoopLength;
+                    bus.Stalled = bus.LapPicks == 0;
+                    bus.LapPicks = 0;
                 }
 
-                pickTimer -= dt;
-                if (pickTimer <= 0f && TryPick(card.Color, busRect.anchoredPosition, busRect))
+                bus.PickTimer -= dt;
+                if (bus.PickTimer <= 0f && bus.Remaining > 0 && TryPick(bus))
                 {
-                    remaining--;
-                    lapPicks++;
-                    pickTimer = PickInterval;
-                    if (busLabel != null)
+                    bus.Remaining--;
+                    bus.LapPicks++;
+                    bus.Stalled = false;
+                    bus.PickTimer = PickInterval;
+                    if (bus.Label != null)
                     {
-                        busLabel.text = Mathf.Max(0, remaining * 10).ToString();
+                        bus.Label.text = Mathf.Max(0, bus.Remaining * 10).ToString();
                     }
                 }
 
-                yield return null;
+                if (bus.Remaining <= 0)
+                {
+                    StartExit(bus);
+                }
             }
 
-            if (!mFailed)
+            // 跑道满员、而且每辆车都绕完一圈没拉到人 —— 这局是真卡住了
+            if (!mFailed && mRoadBuses.Count >= MaxRoadBuses)
             {
-                // 拉满了（或者盘面空了），往右开走并淡出
-                var exitFrom = busRect.anchoredPosition;
-                var exitTo = exitFrom + new Vector2(760f, 0f);
-                var exit = 0f;
-                while (exit < 0.55f)
+                var allStalled = true;
+                for (var i = 0; i < mRoadBuses.Count; i++)
                 {
-                    exit += Time.deltaTime;
-                    var t = Mathf.Clamp01(exit / 0.55f);
-                    busRect.anchoredPosition = Vector2.Lerp(exitFrom, exitTo, t * t * (3f - 2f * t));
-                    group.alpha = 1f - t;
-                    yield return null;
+                    if (!mRoadBuses[i].Stalled)
+                    {
+                        allStalled = false;
+                        break;
+                    }
+                }
+
+                if (allStalled)
+                {
+                    mFailed = true;
+                    Refresh();
+                }
+            }
+        }
+
+        /// <summary>
+        /// 让一辆车开走并淡出
+        /// </summary>
+        /// <param name="bus">车</param>
+        private static void StartExit(RoadBus bus)
+        {
+            bus.Exiting = true;
+            bus.ExitT = 0f;
+            bus.ExitFrom = bus.Rect.anchoredPosition;
+            bus.ExitTo = bus.ExitFrom + new Vector2(760f, 0f);
+        }
+
+        /// <summary>
+        /// 跑道上离某个点最近的弧长（车上升结束后从那里开始绕）
+        /// </summary>
+        /// <param name="point">跑道本地坐标</param>
+        /// <returns>弧长</returns>
+        private float NearestDistance(Vector2 point)
+        {
+            var best = 0f;
+            var bestSqr = float.MaxValue;
+            for (var i = 0; i < mLoopPath.Count; i++)
+            {
+                var sqr = (mLoopPath[i] - point).sqrMagnitude;
+                if (sqr < bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = mLoopStops[i];
                 }
             }
 
-            mAnimating = false;
-            Refresh();
+            return best;
+        }
+
+        /// <summary>
+        /// 刷新“几辆车在路上”的小牌子
+        /// </summary>
+        private void RefreshRoadBadge()
+        {
+            if (mRoadBadgeText != null)
+            {
+                mRoadBadgeText.text = mRoadBuses.Count + "/" + MaxRoadBuses;
+            }
         }
 
         /// <summary>
         /// 在车旁边找离得最近、同色、又没超过 3 格的人拉进来
         /// </summary>
-        /// <param name="color">车的颜色</param>
-        /// <param name="busLocal">车在跑道本地坐标里的位置</param>
-        /// <param name="bus">车的矩形</param>
+        /// <param name="bus">车</param>
         /// <returns>拉到了返回 true</returns>
-        private bool TryPick(int color, Vector2 busLocal, RectTransform bus)
+        private bool TryPick(RoadBus bus)
         {
+            var busLocal = bus.Rect.anchoredPosition;
             var reach = ReachCells * mCellSize + RoadBand * 0.5f;
             var bestX = -1;
             var bestY = -1;
@@ -1132,7 +1213,7 @@ namespace SeeWho.Client
             {
                 for (var y = 0; y < mLevel.Height; y++)
                 {
-                    if (mGame.Cells[mLevel.Index(x, y)] != color)
+                    if (mGame.Cells[mLevel.Index(x, y)] != bus.Color)
                     {
                         continue;
                     }
@@ -1155,9 +1236,9 @@ namespace SeeWho.Client
                 return false;
             }
 
-            Pick(bestX, bestY, bus);
-            return true;
+            return Pick(bestX, bestY, bus.Rect);
         }
+
 
         /// <summary>
         /// 把某格的人从盘面上取下来，做成飞向车的动画，再把这一列补位
@@ -1165,23 +1246,28 @@ namespace SeeWho.Client
         /// <param name="x">列</param>
         /// <param name="y">行</param>
         /// <param name="bus">飞向的车</param>
-        private void Pick(int x, int y, RectTransform bus)
+        /// <returns>拉到了返回 true</returns>
+        private bool Pick(int x, int y, RectTransform bus)
         {
             var index = mColumnYs[x].IndexOf(y);
             if (index < 0 || index >= mColumnViews[x].Count)
             {
                 mGame.Take(x, y);
                 SyncColumn(x);
-                return;
+                return false;
             }
 
             var go = mColumnViews[x][index];
+
+            // 模型先走一步（同帧可能被别的车抢走，抢走就不算）
+            if (!mGame.Take(x, y))
+            {
+                return false;
+            }
+
             mColumnViews[x].RemoveAt(index);
             mColumnYs[x].RemoveAt(index);
             mColumnColors[x].RemoveAt(index);
-
-            // 模型先走一步，再按新状态补位
-            mGame.Take(x, y);
 
             if (mRemainText != null)
             {
@@ -1199,6 +1285,7 @@ namespace SeeWho.Client
 
             SyncColumn(x);
             SyncOtherColumns(x);
+            return true;
         }
 
         /// <summary>
@@ -1391,7 +1478,7 @@ namespace SeeWho.Client
         /// </summary>
         private void OnHintClicked()
         {
-            if (mGame == null || mGame.IsWin || mAnimating)
+            if (mGame == null || mGame.IsWin || mFailed)
             {
                 return;
             }
@@ -1411,11 +1498,6 @@ namespace SeeWho.Client
         /// </summary>
         private void OnRestartClicked()
         {
-            if (mAnimating)
-            {
-                return;
-            }
-
             StartGame(mNumber);
         }
 
