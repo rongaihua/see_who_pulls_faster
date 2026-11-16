@@ -1395,7 +1395,7 @@ namespace SeeWho.Client
                     if (t >= 1f)
                     {
                         bus.Rising = false;
-                        bus.Distance = mLevel.HasRoad ? FindStartDistance() : NearestDistance(bus.RiseTo);
+                        bus.Distance = mLevel.HasRoad ? FindStartDistance(bus) : NearestDistance(bus.RiseTo);
                         bus.Angle = PathAngle(bus.Distance);
                         ApplyBusRotation(bus);
                     }
@@ -1541,8 +1541,9 @@ namespace SeeWho.Client
         /// <summary>
         /// 新车上路的位置：入口有空位就放在入口，否则退到入口前面那辆车后面排队
         /// </summary>
+        /// <param name="self">刚上路的这辆车（别把它自己算成前车）</param>
         /// <returns>弧长</returns>
-        private float FindStartDistance()
+        private float FindStartDistance(RoadBus self)
         {
             if (mLoopLength <= 0f)
             {
@@ -1553,7 +1554,7 @@ namespace SeeWho.Client
             for (var i = 0; i < mRoadBuses.Count; i++)
             {
                 var other = mRoadBuses[i];
-                if (other.Rising || other.Exiting || other.Rect == null)
+                if (other == self || other.Rising || other.Exiting || other.Rect == null)
                 {
                     continue;
                 }
