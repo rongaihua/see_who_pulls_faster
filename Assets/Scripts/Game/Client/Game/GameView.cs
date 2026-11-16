@@ -71,7 +71,10 @@ namespace SeeWho.Client
         private const float RoadBand = 110f;
 
         /// <summary>车沿跑道开的速度（像素/秒）</summary>
-        private const float RoadSpeed = 900f;
+        private const float RoadSpeed = 540f;
+
+        /// <summary>盘面没铺满时的兜底高度</summary>
+        private const float BoardHeightFallback = 780f;
 
         /// <summary>最多能拉几格以外的人</summary>
         private const float ReachCells = 3f;
@@ -143,6 +146,9 @@ namespace SeeWho.Client
         private float mToastTimer;
         private float mCellSize = 60f;
         private Vector2 mBoardOrigin;
+        private float mBoardCenterCanvasY;
+        private Vector2 mRoadMouthA;
+        private Vector2 mRoadMouthB;
         private List<GameObject>[] mColumnViews = new List<GameObject>[0];
         private List<int>[] mColumnYs = new List<int>[0];
         private List<int>[] mColumnColors = new List<int>[0];
@@ -239,6 +245,34 @@ namespace SeeWho.Client
             }
 
             Refresh();
+        }
+
+        /// <summary>
+        /// 预览工具用：发一辆车并直接把它摆到跑道上的指定弧长处（跳过上升动画）
+        /// </summary>
+        /// <param name="column">列</param>
+        /// <param name="distance">弧长（像素）</param>
+        public void DebugPlaceRoadBus(int column, float distance)
+        {
+            if (mGame == null || mLevel == null)
+            {
+                return;
+            }
+
+            Dispatch(column, false);
+            if (mRoadBuses.Count == 0)
+            {
+                return;
+            }
+
+            var bus = mRoadBuses[mRoadBuses.Count - 1];
+            bus.Rising = false;
+            bus.Distance = mLoopLength > 0f ? Mathf.Repeat(distance, mLoopLength) : 0f;
+            bus.LapDistance = 0f;
+            if (bus.Rect != null)
+            {
+                bus.Rect.anchoredPosition = PathPoint(bus.Distance);
+            }
         }
 
         /// <summary>
@@ -788,18 +822,21 @@ namespace SeeWho.Client
         }
 
         /// <summary>
-        /// 画球坑：外面一圈草绿边框，里面是沙地
+        /// 画球坑：外面一圈草绿边框，里面是沙地。有盘内跑道时，跑道也画在这里、垫在人下面
         /// </summary>
         private void RefreshBoard()
         {
             UiKit.Clear(mBoardRoot);
 
-            mCellSize = Mathf.Min(130f, 1000f / mLevel.Width, 600f / mLevel.Height);
+            var boardHeight = mBoardRoot.rect.height > 1f ? mBoardRoot.rect.height : BoardHeightFallback;
+            // 盘内跑道要铺满整个盘高（20x20 -> 39px）；老关卡沿用 600 的上限，给盘外的环线留位置
+            mCellSize = Mathf.Min(130f, 1000f / mLevel.Width,
+                (mLevel.HasRoad ? boardHeight : 600f) / mLevel.Height);
             var width = mCellSize * mLevel.Width;
             var height = mCellSize * mLevel.Height;
 
-            // 球坑贴着板子的顶边放，下面留给道路
-            var baseY = (mBoardRoot.rect.height - (height + 32f)) * 0.5f;
+            // 球坑贴着板子的顶边放
+            var baseY = (boardHeight - (height + 32f)) * 0.5f;
             var origin = new Vector2(0f, baseY);
             mBoardOrigin = origin;
 
@@ -807,6 +844,7 @@ namespace SeeWho.Client
             // 不能写死——屏幕一高，盘面是锚在顶上往下走的。
             var boardCenterCanvas = CanvasHeight + mBoardRoot.anchoredPosition.y -
                                     mBoardRoot.rect.height * 0.5f;
+            mBoardCenterCanvasY = boardCenterCanvas;
             mLoopTopCanvas = boardCenterCanvas + origin.y - (height + 32f) * 0.5f;
 
             var frame = UiKit.CreateImage(mBoardRoot, "PitFrame", mRoundSprite, GrassColor);
@@ -814,8 +852,9 @@ namespace SeeWho.Client
                 origin, new Vector2(width + 32f, height + 32f));
 
             var mapSprite = mPitMaps.Length > 0 ? mPitMaps[Mathf.Abs(mNumber) % mPitMaps.Length] : null;
+            var useMap = mapSprite != null && !mLevel.HasRoad;
 
-            if (mapSprite != null)
+            if (useMap)
             {
                 // 原作盘面是 40x40 的点阵画，这里铺一张当底
                 var map = UiKit.CreateImage(mBoardRoot, "PitMap", mapSprite, Color.white);
@@ -824,13 +863,25 @@ namespace SeeWho.Client
             }
             else
             {
+                // 盘内跑道关卡用干净的沙地：pixelMap 底图也是一格一个小人，
+                // 铺在 20x20 上会让人以为空位上站满了人
                 var sand = UiKit.CreateImage(mBoardRoot, "PitSand", mRoundSprite, SandColor);
                 UiKit.Place(sand.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                     origin, new Vector2(width + 16f, height + 16f));
             }
 
-            // 循环跑道画在球坑下面（球坑外面），所以跑道上不会有人
-            BuildLoop();
+            if (mLevel.HasRoad)
+            {
+                // 跑道画在盘面里面、球的下面；车沿 roadPath 开
+                UiKit.Clear(mLoopRoot);
+                BuildBoardRoad();
+                BuildRoadPath();
+            }
+            else
+            {
+                // 老关卡没有跑道数据，退回球坑下面那条圆角环
+                BuildLoop();
+            }
 
             mColumnViews = new List<GameObject>[mLevel.Width];
             mColumnYs = new List<int>[mLevel.Width];
@@ -856,6 +907,151 @@ namespace SeeWho.Client
                     mColumnYs[x].Add(y);
                     mColumnColors[x].Add(color);
                 }
+            }
+        }
+
+        /// <summary>
+        /// 把盘内跑道铺成道路块：先铺一圈深色路肩，再铺浅色路面。
+        /// 画在球坑底图之后、小人之前，所以人站在路两边，路上没人。
+        /// </summary>
+        private void BuildBoardRoad()
+        {
+            var roadFill = new Color(0.74f, 0.90f, 0.98f, 1f);
+            var roadEdge = new Color(0.40f, 0.72f, 0.88f, 1f);
+            var edgeSize = new Vector2(mCellSize * 1.16f, mCellSize * 1.16f);
+            var fillSize = new Vector2(mCellSize * 1.02f, mCellSize * 1.02f);
+
+            for (var pass = 0; pass < 2; pass++)
+            {
+                var color = pass == 0 ? roadEdge : roadFill;
+                var size = pass == 0 ? edgeSize : fillSize;
+                var prefix = pass == 0 ? "RoadEdge" : "Road";
+
+                for (var y = 0; y < mLevel.Height; y++)
+                {
+                    for (var x = 0; x < mLevel.Width; x++)
+                    {
+                        if (!mLevel.IsRoad(x, y))
+                        {
+                            continue;
+                        }
+
+                        // 方块路面（不用圆角图，免得相邻块之间露出沙地的圆点）
+                        var block = UiKit.CreateImage(mBoardRoot, prefix + x + "_" + y, null, color);
+                        UiKit.Place(block.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                            BallPosition(x, y), size);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// 把关卡的跑道折线换成画布坐标，并把两端从盘底外面接起来，闭成一条环。
+        /// 之后车的位置都按这条环的弧长算。
+        /// </summary>
+        private void BuildRoadPath()
+        {
+            mLoopPath.Clear();
+            mLoopStops.Clear();
+            mLoopLength = 0f;
+
+            var raw = new List<Vector2>(mLevel.RoadPath.Length + 3);
+            for (var i = 0; i < mLevel.RoadPath.Length; i++)
+            {
+                var point = mLevel.RoadPath[i];
+                raw.Add(RoadLocal(point.X, point.Y));
+            }
+
+            mRoadMouthA = raw[0];
+            mRoadMouthB = raw[raw.Count - 1];
+
+            // 两端都在盘底：从出口绕到入口，接成闭环（这一段画在盘面下面）
+            var bottom = Mathf.Min(mRoadMouthA.y, mRoadMouthB.y) - mCellSize * 1.2f;
+            raw.Add(new Vector2(mRoadMouthB.x, bottom));
+            raw.Add(new Vector2(mRoadMouthA.x, bottom));
+            raw.Add(mRoadMouthA);
+
+            var dense = Resample(raw, 16f);
+            Smooth(dense, 2);
+
+            for (var i = 0; i < dense.Count; i++)
+            {
+                AppendPoint(dense[i]);
+            }
+        }
+
+        /// <summary>
+        /// 跑道格坐标（x/y 是格子单位）换成跑道根节点的本地坐标。
+        /// 这里不能用 TransformPoint：编辑模式下画布还没排版，盘面的世界坐标是错的。
+        /// </summary>
+        /// <param name="x">列，可以是小数</param>
+        /// <param name="y">行，可以是小数</param>
+        /// <returns>本地坐标</returns>
+        private Vector2 RoadLocal(float x, float y)
+        {
+            var local = mBoardOrigin + new Vector2(
+                (x - (mLevel.Width - 1) * 0.5f) * mCellSize,
+                (y - (mLevel.Height - 1) * 0.5f) * mCellSize);
+
+            var size = mRoot != null ? mRoot.rect.size : Vector2.zero;
+            if (size.x < 1f || size.y < 1f)
+            {
+                size = new Vector2(1080f, 1920f);
+            }
+
+            return new Vector2(local.x, mBoardCenterCanvasY + local.y - size.y * 0.5f);
+        }
+
+        /// <summary>
+        /// 按固定间距重采样一条折线
+        /// </summary>
+        /// <param name="points">原始点</param>
+        /// <param name="step">间距（像素）</param>
+        /// <returns>重采样后的点</returns>
+        private static List<Vector2> Resample(List<Vector2> points, float step)
+        {
+            var result = new List<Vector2> { points[0] };
+            var carry = 0f;
+
+            for (var i = 1; i < points.Count; i++)
+            {
+                var a = points[i - 1];
+                var b = points[i];
+                var length = Vector2.Distance(a, b);
+                if (length < 0.001f)
+                {
+                    continue;
+                }
+
+                var t = carry;
+                while (t < length)
+                {
+                    result.Add(Vector2.Lerp(a, b, t / length));
+                    t += step;
+                }
+
+                carry = t - length;
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// 三点滑动平均，把折线的尖角磨圆
+        /// </summary>
+        /// <param name="points">点（原地改）</param>
+        /// <param name="passes">平滑几遍</param>
+        private static void Smooth(List<Vector2> points, int passes)
+        {
+            for (var pass = 0; pass < passes && points.Count > 2; pass++)
+            {
+                var copy = new List<Vector2>(points);
+                for (var i = 1; i < points.Count - 1; i++)
+                {
+                    points[i] = (copy[i - 1] + copy[i] + copy[i + 1]) / 3f;
+                }
+
+                points[points.Count - 1] = points[0];
             }
         }
 
@@ -1045,11 +1241,14 @@ namespace SeeWho.Client
             var spacing = 1060f / columns;
             var columnX = (column - (columns - 1) * 0.5f) * spacing;
             var slots = Mathf.Max(1, mLevel.Visible);
-            var slotCanvas = new Vector2(columnX,
+
+            // ToCanvasLocal 要的是画布坐标（原点在左下角），columnX 是相对屏幕中线的，得加回半个画布宽
+            var slotCanvas = new Vector2(CanvasWidth * 0.5f + columnX,
                 BusRootBottom + (slots - 1) * BusSpacing + 8f + BusHeight * 0.5f);
 
-            const float busWidth = 130f;
-            const float busHeight = 62f;
+            // 路上的车只有跑道一格宽、两格长，不然会盖住一整排人
+            var busWidth = mCellSize * 1.9f;
+            var busHeight = mCellSize * 1.05f;
             var body = CreateBusBody(mRoadBusRoot, "RoadBus" + mRoadBuses.Count,
                 Palette[front.Value.Color % Palette.Length], front.Value.Points, 0f, 0f, busWidth, busHeight, 1f);
             var rect = (RectTransform)body.transform;
@@ -1065,7 +1264,7 @@ namespace SeeWho.Client
                 Remaining = front.Value.Capacity,
                 Rising = true,
                 RiseFrom = ToCanvasLocal(slotCanvas),
-                RiseTo = ToCanvasLocal(new Vector2(columnX, mLoopTopCanvas - LoopHeight + RoadBand * 0.5f)),
+                RiseTo = RisePointFor(columnX),
             };
 
             mRoadBuses.Add(bus);
@@ -1074,6 +1273,22 @@ namespace SeeWho.Client
             ShowToast(fromHint ? "提示：发第 " + (column + 1) + " 列" : "发车：第 " + (column + 1) + " 列");
 
             TryMergeRoadBuses();
+        }
+
+        /// <summary>
+        /// 车从车位升上来之后落在跑道的哪里：固定落在折线起点（入口），
+        /// 这样车一上来就是沿路往前开，不会先去走盘底的回程段
+        /// </summary>
+        /// <param name="columnX">车位列的画布 x（只有老关卡的圆角环用得上）</param>
+        /// <returns>跑道本地坐标</returns>
+        private Vector2 RisePointFor(float columnX)
+        {
+            if (!mLevel.HasRoad || mLoopPath.Count == 0)
+            {
+                return ToCanvasLocal(new Vector2(columnX, mLoopTopCanvas - LoopHeight + RoadBand * 0.5f));
+            }
+
+            return mRoadMouthA;
         }
 
         /// <summary>
@@ -1302,7 +1517,7 @@ namespace SeeWho.Client
         private bool TryPick(RoadBus bus)
         {
             var busLocal = bus.Rect.anchoredPosition;
-            var reach = ReachCells * mCellSize + RoadBand * 0.5f;
+            var reach = ReachCells * mCellSize + mCellSize * 0.5f;
             var bestX = -1;
             var bestY = -1;
             var bestDistance = reach * reach;
@@ -1537,6 +1752,18 @@ namespace SeeWho.Client
             return canvas - size * 0.5f;
         }
 
+
+        /// <summary>
+        /// 画布宽度。界面刚搭好的那一帧可能还量不到，退回设计稿的 1080
+        /// </summary>
+        private float CanvasWidth
+        {
+            get
+            {
+                var width = mRoot != null ? mRoot.rect.width : 0f;
+                return width > 1f ? width : 1080f;
+            }
+        }
 
         /// <summary>
         /// 画布高度。界面刚搭好的那一帧可能还量不到，退回设计稿的 1920

@@ -54,13 +54,6 @@ namespace SeeWho.Editor
                     awake.Invoke(view, null);
                 }
 
-                view.StartGame(level);
-
-                if (playMoves)
-                {
-                    view.DebugAutoPlay(6);
-                }
-
                 var canvas = root.GetComponentInChildren<Canvas>(true);
                 if (canvas == null)
                 {
@@ -75,6 +68,8 @@ namespace SeeWho.Editor
                     scaler.scaleFactor = 1f;
                 }
 
+                // 先把相机和画布弄好，等画布尺寸稳定了再开一关：
+                // 跑道折线的坐标是按画布尺寸算的，先算再改尺寸的话车会跑到屏幕外面
                 var cameraObject = new GameObject("PreviewCamera");
                 camera = cameraObject.AddComponent<Camera>();
                 camera.orthographic = true;
@@ -87,11 +82,26 @@ namespace SeeWho.Editor
                 canvas.worldCamera = camera;
                 canvas.planeDistance = 5f;
 
-                Canvas.ForceUpdateCanvases();
-
+                // 先按目标分辨率渲染一帧，画布尺寸才会变成 1080x1920；
+                // 跑道折线是按画布尺寸算的，必须等尺寸定下来再开一关
                 target = new RenderTexture(1080, 1920, 24, RenderTextureFormat.ARGB32);
                 target.Create();
                 camera.targetTexture = target;
+                camera.Render();
+                Canvas.ForceUpdateCanvases();
+
+                view.StartGame(level);
+
+                if (playMoves)
+                {
+                    view.DebugAutoPlay(6);
+
+                    // 顺便把两辆车摆到盘内跑道上，检查车的大小和在路上的位置
+                    view.DebugPlaceRoadBus(0, 260f);
+                    view.DebugPlaceRoadBus(2, 900f);
+                }
+
+                Canvas.ForceUpdateCanvases();
                 camera.Render();
 
                 var texture = new Texture2D(1080, 1920, TextureFormat.RGBA32, false);

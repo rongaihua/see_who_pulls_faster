@@ -35,6 +35,7 @@ namespace LevelLab
             PrintSamples();
 
             TestBallAbsorbAndDrop();
+            TestBallRoadDropAndRefill();
             TestBallGeneration();
             PrintBallSample();
 
@@ -298,6 +299,136 @@ namespace LevelLab
             var bottomLeft = game.Cells[level.Index(0, 0)];
             var middleLeft = game.Cells[level.Index(0, 1)];
             Check("球堆：吸完会下落", bottomLeft == 1 && middleLeft == -1);
+        }
+
+        /// <summary>
+        /// 盘内跑道：跑道格永远不站人，取人之后按“跳过跑道格”的槽位下落、补位
+        /// </summary>
+        private static void TestBallRoadDropAndRefill()
+        {
+            // 3 宽 4 高，第 1 行是一条横穿每一列的跑道
+            // 行 3: 0 . .
+            // 行 2: 0 . .
+            // 行 1: # # #（跑道）
+            // 行 0: 0 1 .
+            var cells = new int[12];
+            for (var i = 0; i < cells.Length; i++)
+            {
+                cells[i] = -1;
+            }
+
+            cells[0] = 0;
+            cells[2 * 3 + 0] = 0;
+            cells[3 * 3 + 0] = 0;
+            cells[1] = 1;
+
+            var roadCells = new int[12];
+            for (var x = 0; x < 3; x++)
+            {
+                roadCells[1 * 3 + x] = 1;
+            }
+
+            var level = new BallLevel
+            {
+                Id = "ball-road",
+                Width = 3,
+                Height = 4,
+                ColorCount = 2,
+                Columns = 2,
+                Visible = 1,
+                Cells = cells,
+                Refill = new int[0],
+                Deck = new[] { new BusCard(0, 10), new BusCard(1, 10) },
+                RoadCells = roadCells,
+                RoadPath = new[] { new RoadPoint(0f, 0f), new RoadPoint(2f, 0f), new RoadPoint(2f, 0f) },
+            };
+
+            Check("盘内跑道：关卡数据自洽", level.IsValid(out var error), error);
+            Check("盘内跑道：一列 3 个槽位", level.SlotCount(0) == 3);
+            Check("盘内跑道：槽位跳过跑道格",
+                level.SlotY(0, 0) == 0 && level.SlotY(0, 1) == 2 && level.SlotY(0, 2) == 3);
+
+            var game = BallGame.Create(level);
+            Check("盘内跑道：开局路上没人", RoadEmpty(game));
+            Check("盘内跑道：开局 4 个人", CountPeople(game) == 4);
+
+            // 取掉第 0 列最上面那个，下面的人不动、也不会掉到跑道上
+            Check("盘内跑道：取人成功", game.Take(0, 3));
+            Check("盘内跑道：取完路上还是没人", RoadEmpty(game));
+            Check("盘内跑道：剩下的还在原位",
+                game.Cells[level.Index(0, 0)] == 0 && game.Cells[level.Index(0, 2)] == 0 &&
+                game.Cells[level.Index(0, 3)] == -1);
+            Check("盘内跑道：取完剩 3 个", CountPeople(game) == 3);
+
+            // 再取最下面那个：上面的人按槽位往下落一格，跨过跑道格
+            Check("盘内跑道：取最下面成功", game.Take(0, 0));
+            Check("盘内跑道：往下落并跳过跑道格",
+                game.Cells[level.Index(0, 0)] == 0 && game.Cells[level.Index(0, 1)] == -1 &&
+                game.Cells[level.Index(0, 2)] == -1 && game.Cells[level.Index(0, 3)] == -1);
+
+            // 补位：新来的人从这一列最上面进来
+            var refillLevel = new BallLevel
+            {
+                Id = "ball-road-refill",
+                Width = 3,
+                Height = 4,
+                ColorCount = 2,
+                Columns = 2,
+                Visible = 1,
+                Cells = (int[])cells.Clone(),
+                Refill = new[] { 1, 1 },
+                Deck = new[] { new BusCard(0, 10), new BusCard(1, 10) },
+                RoadCells = roadCells,
+                RoadPath = new[] { new RoadPoint(0f, 0f), new RoadPoint(2f, 0f), new RoadPoint(2f, 0f) },
+            };
+
+            var refillGame = BallGame.Create(refillLevel);
+            Check("盘内跑道：补位前路上没人", RoadEmpty(refillGame));
+            Check("盘内跑道：补位取人成功", refillGame.Take(0, 3));
+            Check("盘内跑道：补位落在最上面",
+                refillGame.Cells[refillLevel.Index(0, 3)] == 1 &&
+                refillGame.Cells[refillLevel.Index(0, 1)] == -1);
+            Check("盘内跑道：第二列也补一个",
+                refillGame.Cells[refillLevel.Index(1, 1)] == -1 &&
+                refillGame.Cells[refillLevel.Index(1, 2)] == 1);
+            Check("盘内跑道：补完路上还是没人", RoadEmpty(refillGame));
+        }
+
+        /// <summary>
+        /// 盘上现在几个人
+        /// </summary>
+        private static int CountPeople(BallGame game)
+        {
+            var count = 0;
+            for (var i = 0; i < game.Cells.Length; i++)
+            {
+                if (game.Cells[i] >= 0)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>
+        /// 跑道上有没有站人
+        /// </summary>
+        private static bool RoadEmpty(BallGame game)
+        {
+            var level = game.Level;
+            for (var x = 0; x < level.Width; x++)
+            {
+                for (var y = 0; y < level.Height; y++)
+                {
+                    if (level.IsRoad(x, y) && game.Cells[level.Index(x, y)] >= 0)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
         }
 
         /// <summary>

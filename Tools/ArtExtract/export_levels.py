@@ -9,27 +9,29 @@
     queue  : 这一关所有乘客的颜色（按颜色分组排列）
     bus    : 分波的车队，每个元素是 "颜色_数字" 或 "颜色_数字_特殊类型"，
              数字 / 10 就是这辆车能装几个人（100 -> 10 人，200 -> 20 人）
+    road   : 跑道 id，对应 roadNCXHCfg 里的一条环线
 
-导出的 JSON 给 BallLevel 用，球盘的排布是按颜色数量重新铺的色块（原作没存空间位置）。
+跑道的结构（roadNCXHCfg）：
+    gate           : 40x40 的跑道格（原作 y 向下）
+    loop_path_root : 车沿跑道开的折线，坐标是归一化过的（大体在 -4..4 之间）
+
+导出的盘面固定 20x20：原作 40x40 两格并一格，格子大小 39px 时小人看得清。
+跑道画在盘面里面：roadCells 是跑道路面，roadPath 是车的行驶路线；
+人都铺在非跑道格里（从盘底往上铺满），车沿 roadPath 边开边拉。
 """
 
 import json
+import math
 import os
 import random
 import sys
-from collections import deque
 
-# 球盘宽度，高度按球数算
-BOARD_WIDTH = 24
-# 一个色块的大小范围
-MIN_BLOB = 6
-MAX_BLOB = 24
+# 盘面格数：原作 40x40 并成 20x20
+GATE_SIZE = 20
+# 原作 gate 的边长
+SOURCE_SIZE = 40
 # 我们的调色板只支持 8 色，超过的先跳过
 MAX_COLORS = 8
-# 初始盘面最多铺多少格
-MAX_BOARD_CELLS = 140
-# 跑道（gate）导出成多大：原作 40x40，这里并成 GATE_SIZE x GATE_SIZE
-GATE_SIZE = 20
 
 
 def largest_remap(counts):
@@ -38,13 +40,109 @@ def largest_remap(counts):
     return {c: i for i, c in enumerate(colors)}
 
 
-def fill_blobs(width, height, counts, rng):
-    """按颜色数量把球铺成色块，返回 cells（-1 表示空）。"""
-    cells = [-1] * (width * height)
+def parse_bus(entry):
+    """把 "颜色_数字[_特殊]" 拆成 (颜色, 容量)。"""
+    parts = entry.split("_")
+    color = int(parts[0])
+    capacity = max(1, int(parts[1]) // 10)
+    return color, capacity
+
+
+def gate_cells(road_cfg):
+    """原作 40x40 的 gate 并成 20x20，并把 y 翻成“y=0 在最下面”。"""
+    cells = set()
+    for point in road_cfg.get("gate") or []:
+        x = int(point[0]) // 2
+        y = int(point[1]) // 2
+        x = max(0, min(GATE_SIZE - 1, x))
+        y = max(0, min(GATE_SIZE - 1, GATE_SIZE - 1 - y))
+        cells.add((x, y))
+    return cells
+
+
+def gate_bounds(cells):
+    xs = [p[0] for p in cells]
+    ys = [p[1] for p in cells]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def road_path(road_cfg, gate):
+    """把原作的 loop_path_root 映射到 gate 的范围内，得到盘面里的行车折线。
+
+    原作坐标大体是 x:-4..4、y:-4.5..4.5，y 向下；gate 是 20x20 的格子坐标、y 向上。
+    两边都按自己的包围盒拉满，路的口子（折线两端）就会落在盘面最下面那排。
+    """
+    raw = road_cfg.get("loop_path_root") or []
+    points = [(float(p[0]), float(p[1])) for p in raw if len(p) >= 2]
+    if len(points) < 3 or not gate:
+        return []
+
+    gx0, gy0, gx1, gy1 = gate_bounds(gate)
+    # 左右各留一格：路贴着盘边的话，车会有一半压在盘框外面
+    gx0 = max(1, gx0)
+    gx1 = min(GATE_SIZE - 2, gx1)
+    px = [p[0] for p in points]
+    py = [p[1] for p in points]
+    px0, px1 = min(px), max(px)
+    py0, py1 = min(py), max(py)
+    if px1 - px0 < 1e-6 or py1 - py0 < 1e-6:
+        return []
+
+    result = []
+    for x, y in points:
+        nx = (x - px0) / (px1 - px0)
+        ny = (py1 - y) / (py1 - py0)
+        result.append((
+            round(nx * (gx1 - gx0) + gx0, 3),
+            round(ny * (gy1 - gy0) + gy0, 3),
+        ))
+    return result
+
+
+def rasterize(points, size):
+    """把折线铺成格子，保证 4 邻接（斜着走的时候补一个拐角格）。"""
+    cells = []
+    seen = set()
+
+    def add(cell):
+        if cell not in seen and 0 <= cell[0] < size and 0 <= cell[1] < size:
+            seen.add(cell)
+            cells.append(cell)
+
+    previous = None
+    for i in range(len(points) - 1):
+        ax, ay = points[i]
+        bx, by = points[i + 1]
+        length = math.hypot(bx - ax, by - ay)
+        steps = max(1, int(math.ceil(length / 0.1)))
+        for k in range(steps + 1):
+            t = k / steps
+            x = ax + (bx - ax) * t
+            y = ay + (by - ay) * t
+            cell = (int(math.floor(x + 0.5)), int(math.floor(y + 0.5)))
+            if previous is not None and cell != previous:
+                if cell[0] != previous[0] and cell[1] != previous[1]:
+                    # 斜向跨格：补一个拐角，免得路面只靠角点相连
+                    add((previous[0], cell[1]))
+            add(cell)
+            previous = cell
+
+    return cells
+
+
+def fill_blobs(cells, counts, rng):
+    """把颜色铺成色块：随机挑种子，然后往四邻的空格长。
+
+    cells 是这一关能站人的格子（已经去掉跑道），数量正好等于人数。
+    """
+    order = list(cells)
+    rng.shuffle(order)
+    open_cells = set(cells)
+    colors = {}
     left = dict(counts)
     total_left = sum(left.values())
 
-    while total_left > 0:
+    while total_left > 0 and open_cells:
         # 按剩余数量加权挑颜色
         roll = rng.randrange(total_left)
         color = None
@@ -58,60 +156,54 @@ def fill_blobs(width, height, counts, rng):
         if color is None:
             break
 
-        # 随机找一个空格当种子
-        empties = [i for i, v in enumerate(cells) if v < 0]
-        if not empties:
+        seed = None
+        while order and seed is None:
+            candidate = order.pop()
+            if candidate in open_cells:
+                seed = candidate
+        if seed is None:
             break
-        seed = rng.choice(empties)
 
-        target = min(left[color], rng.randint(MIN_BLOB, MAX_BLOB))
-        cells[seed] = color
+        target = min(left[color], rng.randint(6, 24))
+        open_cells.discard(seed)
+        colors[seed] = color
         left[color] -= 1
         total_left -= 1
         placed = 1
 
-        queue = deque([seed])
-        while placed < target and queue:
-            cell = queue.popleft()
-            x, y = cell % width, cell // width
-            neighbors = []
-            if x + 1 < width:
-                neighbors.append(cell + 1)
-            if x > 0:
-                neighbors.append(cell - 1)
-            if y + 1 < height:
-                neighbors.append(cell + width)
-            if y > 0:
-                neighbors.append(cell - width)
-
-            for index in neighbors:
-                if cells[index] >= 0:
+        frontier = [seed]
+        while placed < target and frontier:
+            index = rng.randrange(len(frontier))
+            cell = frontier[index]
+            x, y = cell
+            neighbors = [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+            grown = False
+            for neighbor in neighbors:
+                if neighbor not in open_cells:
                     continue
-                cells[index] = color
+                open_cells.discard(neighbor)
+                colors[neighbor] = color
                 left[color] -= 1
                 total_left -= 1
                 placed += 1
-                queue.append(index)
+                frontier.append(neighbor)
+                grown = True
                 if placed >= target:
                     break
+            if not grown:
+                frontier.pop(index)
 
-    return cells
+    # 色块长不动时，剩下的颜色随便填空
+    leftover = [c for c, n in left.items() for _ in range(max(0, n)) if n > 0]
+    if leftover and open_cells:
+        rest = list(open_cells)
+        rng.shuffle(rest)
+        rng.shuffle(leftover)
+        for cell, color in zip(rest, leftover):
+            colors[cell] = color
+            open_cells.discard(cell)
 
-
-def parse_bus(entry):
-    """把 "颜色_数字[_特殊]" 拆成 (颜色, 容量)。"""
-    parts = entry.split("_")
-    color = int(parts[0])
-    capacity = max(1, int(parts[1]) // 10)
-    return color, capacity
-
-
-def board_size(count):
-    """按球数挑一个大致接近方形的球盘，太小或太扁都不好看。"""
-    width = int(round((count * 1.5) ** 0.5))
-    width = max(5, min(BOARD_WIDTH, width))
-    height = max(4, (count + width - 1) // width)
-    return width, height
+    return colors
 
 
 def export_level(level_id, level, out_dir, roads):
@@ -142,10 +234,40 @@ def export_level(level_id, level, out_dir, roads):
     if not deck:
         return None
 
-    total = sum(demand.values())
-    initial_count = min(total, MAX_BOARD_CELLS)
+    road_id = int(level.get("road") or 0)
+    road_cfg = roads.get(str(road_id)) or {}
+    gate = gate_cells(road_cfg)
+    path = road_path(road_cfg, gate)
+    path_cells = rasterize(path, GATE_SIZE) if path else []
 
-    # 初始盘面按各颜色的需求量铺，剩下的全部作为掉落队列（同色排在一起）
+    # 跑道格：优先用折线铺出来的路面（保证和车的路线一致），没有折线才退回 gate
+    if path_cells:
+        road_cells = set(path_cells)
+    else:
+        road_cells = set(gate)
+
+    free = [(x, y) for y in range(GATE_SIZE) for x in range(GATE_SIZE)
+            if (x, y) not in road_cells]
+    capacity = len(free)
+
+    total = sum(demand.values())
+    initial_count = min(total, capacity)
+
+    # 人从盘底往上铺：先铺最下面几排，按列也是从下往上
+    occupied = []
+    remaining = initial_count
+    for y in range(GATE_SIZE):
+        for x in range(GATE_SIZE):
+            if remaining <= 0:
+                break
+            if (x, y) in road_cells:
+                continue
+            occupied.append((x, y))
+            remaining -= 1
+        if remaining <= 0:
+            break
+
+    # 每种颜色铺多少人：按需求量的比例分，零头往需求大的颜色上补
     order = sorted(demand, key=lambda c: -demand[c])
     initial_counts = {c: 0 for c in order}
     left = initial_count
@@ -162,43 +284,64 @@ def export_level(level_id, level, out_dir, roads):
 
     refill = []
     for c in order:
-        for _ in range(demand[c] - initial_counts[c]):
+        for _ in range(max(0, demand[c] - initial_counts[c])):
             refill.append(int(c))
 
-    width, height = board_size(initial_count)
     rng = random.Random(level_id * 7919)
-    cells = fill_blobs(width, height, initial_counts, rng)
+    painted = fill_blobs(occupied, initial_counts, rng)
 
-    # 原作跑道：roadNCXHCfg[road].gate 是 40x40 的跑道格，按 2:1 并到 20x20
-    road_id = int(level.get("road") or 0)
-    gate = [0] * (GATE_SIZE * GATE_SIZE)
-    road_cfg = roads.get(str(road_id))
-    if road_cfg:
-        gate_cells = set((int(g[0]), int(g[1])) for g in road_cfg.get("gate") or [])
-        step = 40 // GATE_SIZE
-        for gy in range(GATE_SIZE):
-            for gx in range(GATE_SIZE):
-                for dy in range(step):
-                    for dx in range(step):
-                        if (gx * step + dx, gy * step + dy) in gate_cells:
-                            gate[gy * GATE_SIZE + gx] = 1
+    cells = [-1] * (GATE_SIZE * GATE_SIZE)
+    for (x, y), color in painted.items():
+        cells[y * GATE_SIZE + x] = int(color)
+
+    road_mask = [0] * (GATE_SIZE * GATE_SIZE)
+    for (x, y) in road_cells:
+        road_mask[y * GATE_SIZE + x] = 1
 
     data = {
         "id": int(level_id),
         "road": road_id,
-        "width": width,
-        "height": height,
-        "cells": [int(v) for v in cells],
+        "width": GATE_SIZE,
+        "height": GATE_SIZE,
+        "cells": cells,
+        "roadCells": road_mask,
+        # Unity 的 JsonUtility 不认 [[x,y]] 这种二元数组，折线点要写成对象
+        "roadPath": [{"x": round(x, 3), "y": round(y, 3)} for x, y in path],
         "refill": refill,
         "deck": deck,
-        "gate": gate,
-        "gateSize": GATE_SIZE,
     }
 
-    path = os.path.join(out_dir, "level_%d.json" % level_id)
-    with open(path, "w", encoding="utf-8") as handle:
+    path_file = os.path.join(out_dir, "level_%d.json" % level_id)
+    with open(path_file, "w", encoding="utf-8") as handle:
         json.dump(data, handle, ensure_ascii=False, separators=(",", ":"))
-    return len(deck), len(counts)
+
+    return len(deck), len(counts), len(road_cells), initial_count, len(refill)
+
+
+def describe(level_id, out_dir):
+    """把导出的某一关画成 ASCII，人用颜色号、跑道用 # 表示。"""
+    path_file = os.path.join(out_dir, "level_%d.json" % level_id)
+    if not os.path.exists(path_file):
+        print("没有 level_%d.json" % level_id)
+        return
+
+    data = json.load(open(path_file, encoding="utf-8"))
+    size = data["height"]
+    print("level %d：%dx%d，跑道 %d 格，剩余 %d 人" % (
+        level_id, data["width"], data["height"],
+        sum(data["roadCells"]), sum(1 for v in data["cells"] if v >= 0)))
+    print("    " + "".join(str(x % 10) for x in range(size)))
+    for y in range(size - 1, -1, -1):
+        line = []
+        for x in range(size):
+            index = y * size + x
+            if data["roadCells"][index]:
+                line.append("#")
+            elif data["cells"][index] >= 0:
+                line.append(str(data["cells"][index]))
+            else:
+                line.append(".")
+        print("%2d  %s" % (y, "".join(line)))
 
 
 def main():
@@ -221,6 +364,7 @@ def main():
 
     exported = 0
     skipped = 0
+    missing_road = 0
     for level_id in range(start, end + 1):
         level = levels.get(str(level_id))
         if not level:
@@ -230,8 +374,15 @@ def main():
             skipped += 1
             continue
         exported += 1
+        if result[2] == 0:
+            missing_road += 1
 
-    print("导出 %d 关，跳过 %d 关（颜色超过 %d 种或数据不全）" % (exported, skipped, MAX_COLORS))
+    print("导出 %d 关，跳过 %d 关（颜色超过 %d 种或数据不全），没跑到跑道的 %d 关" % (
+        exported, skipped, MAX_COLORS, missing_road))
+
+    for sample in (1001, 1005, 1022, 1100):
+        if start <= sample <= end:
+            describe(sample, out_dir)
     return 0
 
 

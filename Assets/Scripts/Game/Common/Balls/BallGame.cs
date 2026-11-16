@@ -53,6 +53,11 @@ namespace SeeWho.Common.Balls
         public int RefillIndex { get; private set; }
 
         /// <summary>
+        /// 下落时临时存一列的颜色，避免每次分配
+        /// </summary>
+        private readonly List<int> mColumnBuffer = new List<int>();
+
+        /// <summary>
         /// 造一局
         /// </summary>
         private BallGame()
@@ -287,30 +292,38 @@ namespace SeeWho.Common.Balls
         }
 
         /// <summary>
-        /// 下落：每列把剩下的球堆到底部
+        /// 下落：每列把剩下的球堆到底部。跑道格跳过，人不会停在跑道上。
         /// </summary>
         private void Drop()
         {
             for (var x = 0; x < Level.Width; x++)
             {
-                var write = 0;
+                mColumnBuffer.Clear();
                 for (var y = 0; y < Level.Height; y++)
                 {
-                    var index = Level.Index(x, y);
-                    var color = Cells[index];
-                    if (color < 0)
+                    if (Level.IsRoad(x, y))
                     {
                         continue;
                     }
 
-                    var target = Level.Index(x, write);
-                    if (target != index)
+                    var color = Cells[Level.Index(x, y)];
+                    if (color >= 0)
                     {
-                        Cells[target] = color;
-                        Cells[index] = -1;
+                        mColumnBuffer.Add(color);
                     }
+                }
 
-                    write++;
+                for (var y = 0; y < Level.Height; y++)
+                {
+                    if (!Level.IsRoad(x, y))
+                    {
+                        Cells[Level.Index(x, y)] = -1;
+                    }
+                }
+
+                for (var i = 0; i < mColumnBuffer.Count; i++)
+                {
+                    Cells[Level.Index(x, Level.SlotY(x, i))] = mColumnBuffer[i];
                 }
             }
         }
@@ -332,13 +345,14 @@ namespace SeeWho.Common.Balls
 
                 for (var x = 0; x < Level.Width && RefillIndex < Level.Refill.Length; x++)
                 {
-                    var count = ColumnCount(x);
-                    if (count >= Level.Height)
+                    var slot = FirstEmptySlot(x);
+                    if (slot >= Level.SlotCount(x))
                     {
                         continue;
                     }
 
-                    Cells[Level.Index(x, count)] = Level.Refill[RefillIndex];
+                    // 补在现有人的最上面一格；槽位跳过跑道格
+                    Cells[Level.Index(x, Level.SlotY(x, slot))] = Level.Refill[RefillIndex];
                     RefillIndex++;
                     placed = true;
                 }
@@ -346,20 +360,20 @@ namespace SeeWho.Common.Balls
         }
 
         /// <summary>
-        /// 某列现在堆了几个球
+        /// 某列从下往上第一个空槽。正常下落之后人总是占满前 N 个槽，就是 N。
         /// </summary>
-        private int ColumnCount(int x)
+        private int FirstEmptySlot(int x)
         {
-            var count = 0;
-            for (var y = 0; y < Level.Height; y++)
+            var slots = Level.SlotCount(x);
+            for (var slot = 0; slot < slots; slot++)
             {
-                if (Cells[Level.Index(x, y)] >= 0)
+                if (Cells[Level.Index(x, Level.SlotY(x, slot))] < 0)
                 {
-                    count++;
+                    return slot;
                 }
             }
 
-            return count;
+            return slots;
         }
 
         /// <summary>

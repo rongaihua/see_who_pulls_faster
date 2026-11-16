@@ -47,9 +47,36 @@ namespace SeeWho.Client
         public int[] refill;
 
         /// <summary>
+        /// 跑道路面，1 是跑道格、0 是能站人的格子（没有跑道数据时是 null）
+        /// </summary>
+        public int[] roadCells;
+
+        /// <summary>
+        /// 车沿跑道开的折线，两端在盘底
+        /// </summary>
+        public RoadPointEntry[] roadPath;
+
+        /// <summary>
         /// 车队
         /// </summary>
         public DeckEntry[] deck;
+    }
+
+    /// <summary>
+    /// 跑道折线点的序列化形式（格坐标，y 向上）
+    /// </summary>
+    [System.Serializable]
+    public sealed class RoadPointEntry
+    {
+        /// <summary>
+        /// 列
+        /// </summary>
+        public float x;
+
+        /// <summary>
+        /// 行
+        /// </summary>
+        public float y;
     }
 
     /// <summary>
@@ -136,42 +163,71 @@ namespace SeeWho.Client
                 deck[i] = new BusCard(data.deck[i].color, data.deck[i].capacity);
             }
 
-            // 导出时球是随机铺的，这里让每列先落到底，避免空位夹在中间
-            var cells = (int[])data.cells.Clone();
-            for (var x = 0; x < data.width; x++)
+            // 跑道数据：长度对不上就当没有，整关回退到程序生成
+            int[] roadCells = null;
+            RoadPoint[] roadPath = null;
+            if (data.roadCells != null && data.roadCells.Length == data.width * data.height)
             {
-                var write = 0;
-                for (var y = 0; y < data.height; y++)
+                roadCells = data.roadCells;
+
+                for (var i = 0; i < roadCells.Length; i++)
                 {
-                    var index = y * data.width + x;
-                    if (cells[index] < 0)
+                    if (roadCells[i] != 0 && data.cells[i] >= 0)
                     {
-                        continue;
+                        // 人站在跑道上，数据不对
+                        return false;
                     }
+                }
 
-                    var target = write * data.width + x;
-                    if (target != index)
+                if (data.roadPath != null && data.roadPath.Length >= 3)
+                {
+                    roadPath = new RoadPoint[data.roadPath.Length];
+                    for (var i = 0; i < roadPath.Length; i++)
                     {
-                        cells[target] = cells[index];
-                        cells[index] = -1;
+                        roadPath[i] = new RoadPoint(data.roadPath[i].x, data.roadPath[i].y);
                     }
-
-                    write++;
                 }
             }
 
+            var result = new BallLevel
+            {
+                Id = "real-" + id,
+                RoadId = data.road,
+                Width = data.width,
+                Height = data.height,
+                ColorCount = 2,
+                Columns = 4,
+                Visible = 3,
+                Cells = (int[])data.cells.Clone(),
+                Refill = data.refill ?? new int[0],
+                Deck = deck,
+                RoadCells = roadCells ?? new int[0],
+                RoadPath = roadPath ?? new RoadPoint[0],
+            };
+
+            // 导出时球是随机铺的，这里让每列先落到底（跳过跑道格），避免空位夹在中间
+            Compact(result);
+
             var colorCount = 2;
             var balls = 0;
-            for (var i = 0; i < cells.Length; i++)
+            for (var i = 0; i < result.Cells.Length; i++)
             {
-                if (cells[i] >= 0)
+                if (result.Cells[i] >= 0)
                 {
                     balls++;
                 }
 
-                if (cells[i] + 1 > colorCount)
+                if (result.Cells[i] + 1 > colorCount)
                 {
-                    colorCount = cells[i] + 1;
+                    colorCount = result.Cells[i] + 1;
+                }
+            }
+
+            for (var i = 0; i < deck.Length; i++)
+            {
+                if (deck[i].Color + 1 > colorCount)
+                {
+                    colorCount = deck[i].Color + 1;
                 }
             }
 
@@ -181,19 +237,7 @@ namespace SeeWho.Client
                 return false;
             }
 
-            var result = new BallLevel
-            {
-                Id = "real-" + id,
-                RoadId = data.road,
-                Width = data.width,
-                Height = data.height,
-                ColorCount = colorCount,
-                Columns = 4,
-                Visible = 3,
-                Cells = cells,
-                Refill = data.refill ?? new int[0],
-                Deck = deck,
-            };
+            result.ColorCount = colorCount;
 
             if (!result.IsValid(out _))
             {
@@ -202,6 +246,42 @@ namespace SeeWho.Client
 
             level = result;
             return true;
+        }
+
+        /// <summary>
+        /// 让每列的人落到底：从上往下读，跳过跑道格，再按槽位填回去
+        /// </summary>
+        /// <param name="level">关卡（原地改 Cells）</param>
+        private static void Compact(BallLevel level)
+        {
+            var cells = level.Cells;
+            var buffer = new System.Collections.Generic.List<int>();
+
+            for (var x = 0; x < level.Width; x++)
+            {
+                buffer.Clear();
+                for (var y = 0; y < level.Height; y++)
+                {
+                    var index = level.Index(x, y);
+                    if (!level.IsRoad(x, y) && cells[index] >= 0)
+                    {
+                        buffer.Add(cells[index]);
+                    }
+                }
+
+                for (var y = 0; y < level.Height; y++)
+                {
+                    if (!level.IsRoad(x, y))
+                    {
+                        cells[level.Index(x, y)] = -1;
+                    }
+                }
+
+                for (var i = 0; i < buffer.Count; i++)
+                {
+                    cells[level.Index(x, level.SlotY(x, i))] = buffer[i];
+                }
+            }
         }
 
         /// <summary>

@@ -51,6 +51,34 @@ namespace SeeWho.Common.Balls
     }
 
     /// <summary>
+    /// 跑道折线上的一个点，单位是格（x=0 是第 0 列的中心，y=0 是第 0 行的中心，y 向上）。
+    /// Common 不依赖 Unity，所以自己定义，不用 Vector2。
+    /// </summary>
+    public struct RoadPoint
+    {
+        /// <summary>
+        /// 列，允许小数（在格子中间）
+        /// </summary>
+        public float X;
+
+        /// <summary>
+        /// 行，y 向上
+        /// </summary>
+        public float Y;
+
+        /// <summary>
+        /// 造一个点
+        /// </summary>
+        /// <param name="x">列</param>
+        /// <param name="y">行</param>
+        public RoadPoint(float x, float y)
+        {
+            X = x;
+            Y = y;
+        }
+    }
+
+    /// <summary>
     /// 一关的静态数据：一个球盘加一副车队。
     /// </summary>
     public sealed class BallLevel
@@ -106,9 +134,92 @@ namespace SeeWho.Common.Balls
         public int[] Refill = Array.Empty<int>();
 
         /// <summary>
+        /// 跑道路面，长度 Width * Height，1 表示这格是路、不能站人
+        /// </summary>
+        public int[] RoadCells = Array.Empty<int>();
+
+        /// <summary>
+        /// 车沿跑道开的折线（格坐标，y 向上），两端是盘底的两个入口
+        /// </summary>
+        public RoadPoint[] RoadPath = Array.Empty<RoadPoint>();
+
+        /// <summary>
         /// 球格总数
         /// </summary>
         public int CellCount => Width * Height;
+
+        /// <summary>
+        /// 有没有盘内跑道数据。老关卡（程序生成的）没有，回退到盘外的圆角环
+        /// </summary>
+        public bool HasRoad => RoadCells != null && RoadCells.Length == CellCount &&
+                               RoadPath != null && RoadPath.Length >= 3;
+
+        /// <summary>
+        /// 这一格是不是跑道
+        /// </summary>
+        /// <param name="x">列</param>
+        /// <param name="y">行</param>
+        /// <returns>是跑道返回 true</returns>
+        public bool IsRoad(int x, int y)
+        {
+            return HasRoad && RoadCells[Index(x, y)] != 0;
+        }
+
+        /// <summary>
+        /// 这一列有几个能站人的格子（去掉跑道）
+        /// </summary>
+        /// <param name="x">列</param>
+        /// <returns>格子数</returns>
+        public int SlotCount(int x)
+        {
+            if (!HasRoad)
+            {
+                return Height;
+            }
+
+            var count = 0;
+            for (var y = 0; y < Height; y++)
+            {
+                if (!IsRoad(x, y))
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>
+        /// 这一列从下往上数第 slot 个能站人的格子的行号。
+        /// 人越过跑道格往下落，所以一列就是一条“槽”，跑道格只是跳过。
+        /// </summary>
+        /// <param name="x">列</param>
+        /// <param name="slot">第几个，0 是最下面</param>
+        /// <returns>行号</returns>
+        public int SlotY(int x, int slot)
+        {
+            if (!HasRoad)
+            {
+                return slot;
+            }
+
+            for (var y = 0; y < Height; y++)
+            {
+                if (IsRoad(x, y))
+                {
+                    continue;
+                }
+
+                if (slot <= 0)
+                {
+                    return y;
+                }
+
+                slot--;
+            }
+
+            return Height - 1;
+        }
 
         /// <summary>
         /// 把二维坐标转成下标，y 从下往上
@@ -153,6 +264,36 @@ namespace SeeWho.Common.Balls
                 if (Cells[i] < -1 || Cells[i] >= ColorCount)
                 {
                     error = "Cells[" + i + "] 颜色越界";
+                    return false;
+                }
+            }
+
+            if (RoadCells != null && RoadCells.Length > 0)
+            {
+                if (RoadCells.Length != CellCount)
+                {
+                    error = "RoadCells 长度和球盘尺寸对不上";
+                    return false;
+                }
+
+                for (var i = 0; i < RoadCells.Length; i++)
+                {
+                    if (RoadCells[i] != 0 && RoadCells[i] != 1)
+                    {
+                        error = "RoadCells[" + i + "] 只能是 0 或 1";
+                        return false;
+                    }
+
+                    if (RoadCells[i] != 0 && Cells[i] >= 0)
+                    {
+                        error = "Cells[" + i + "] 站到跑道上了";
+                        return false;
+                    }
+                }
+
+                if (RoadPath == null || RoadPath.Length < 3)
+                {
+                    error = "有跑道格但没有跑道折线";
                     return false;
                 }
             }
