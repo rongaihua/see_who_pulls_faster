@@ -108,6 +108,7 @@ namespace SeeWho.Client
             public float ExitT;
             public Vector2 ExitFrom;
             public Vector2 ExitTo;
+            public float Angle;
         }
 
         private Font mFont;
@@ -115,6 +116,7 @@ namespace SeeWho.Client
         private Sprite mCircleSprite;
         private Sprite mRoundSprite;
         private Sprite mSmallRoundSprite;
+        private Sprite mBusSprite;
         private Sprite mBgSprite;
         private Sprite mHomeBgSprite;
         private Sprite mHomeBusSprite;
@@ -269,6 +271,8 @@ namespace SeeWho.Client
             bus.Rising = false;
             bus.Distance = mLoopLength > 0f ? Mathf.Repeat(distance, mLoopLength) : 0f;
             bus.LapDistance = 0f;
+            bus.Angle = PathAngle(bus.Distance);
+            ApplyBusRotation(bus);
             if (bus.Rect != null)
             {
                 bus.Rect.anchoredPosition = PathPoint(bus.Distance);
@@ -373,6 +377,7 @@ namespace SeeWho.Client
             mCircleSprite = LoadSprite("SeeWho/UI/circle");
             mRoundSprite = UiKit.CreateRoundedSprite(96, 24);
             mSmallRoundSprite = UiKit.CreateRoundedSprite(32, 9);
+            mBusSprite = UiKit.CreateRoundedSprite(64, 6);
             mBgSprite = LoadSprite("SeeWho/Art/bg_level");
             mHomeBgSprite = LoadSprite("SeeWho/Art/bg_home");
             mHomeBusSprite = LoadSprite("SeeWho/Art/bus_home");
@@ -1178,25 +1183,36 @@ namespace SeeWho.Client
         /// <param name="width">宽</param>
         /// <param name="height">高</param>
         /// <param name="alpha">整体透明度</param>
+        /// <param name="sprite">车身用的圆角图；路上的小车用圆角更小的那张</param>
+        /// <param name="windows">要不要画两扇小窗（车位上的大车画，路上的小车不画，免得看不清数字）</param>
         /// <returns>车</returns>
         private GameObject CreateBusBody(Transform parent, string name, Color color, int points,
-            float x, float y, float width, float height, float alpha)
+            float x, float y, float width, float height, float alpha, Sprite sprite = null, bool windows = true)
         {
-            var bus = UiKit.CreateImage(parent, name, mRoundSprite, WithAlpha(color, alpha));
+            var bus = UiKit.CreateImage(parent, name, sprite != null ? sprite : mRoundSprite,
+                WithAlpha(color, alpha));
             UiKit.Place(bus.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
                 new Vector2(x, y), new Vector2(width, height));
 
+            // 数字和两扇窗按车位大车的比例缩：车位上是 1，路上的小车按高度缩
+            var scale = height / BusHeight;
             var label = UiKit.CreateText(bus.transform, "Label", points.ToString(),
                 Mathf.RoundToInt(height * 0.42f), new Color(1f, 1f, 1f, alpha), TextAnchor.MiddleCenter, mFont);
             UiKit.Place(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 8f), new Vector2(160f, 80f));
+                new Vector2(0f, windows ? 8f * scale : 0f), new Vector2(160f * scale, 80f * scale));
+
+            if (!windows)
+            {
+                return bus.gameObject;
+            }
 
             for (var w = 0; w < 2; w++)
             {
                 var window = UiKit.CreateImage(bus.transform, "Window" + w, mSmallRoundSprite,
                     new Color(1f, 1f, 1f, alpha * 0.92f));
                 UiKit.Place(window.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                    new Vector2(w == 0 ? -32f : 32f, 12f), new Vector2(46f, 20f));
+                    new Vector2((w == 0 ? -32f : 32f) * scale, 12f * scale),
+                    new Vector2(46f * scale, 20f * scale));
             }
 
             return bus.gameObject;
@@ -1250,7 +1266,8 @@ namespace SeeWho.Client
             var busWidth = mCellSize * 1.9f;
             var busHeight = mCellSize * 1.05f;
             var body = CreateBusBody(mRoadBusRoot, "RoadBus" + mRoadBuses.Count,
-                Palette[front.Value.Color % Palette.Length], front.Value.Points, 0f, 0f, busWidth, busHeight, 1f);
+                Palette[front.Value.Color % Palette.Length], front.Value.Points, 0f, 0f, busWidth, busHeight, 1f,
+                mBusSprite, false);
             var rect = (RectTransform)body.transform;
             UiKit.Place(rect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 ToCanvasLocal(slotCanvas), new Vector2(busWidth, busHeight));
@@ -1378,7 +1395,9 @@ namespace SeeWho.Client
                     if (t >= 1f)
                     {
                         bus.Rising = false;
-                        bus.Distance = NearestDistance(bus.RiseTo);
+                        bus.Distance = mLevel.HasRoad ? FindStartDistance() : NearestDistance(bus.RiseTo);
+                        bus.Angle = PathAngle(bus.Distance);
+                        ApplyBusRotation(bus);
                     }
 
                     continue;
@@ -1407,13 +1426,20 @@ namespace SeeWho.Client
                     continue;
                 }
 
+                // 前车太近就跟着走（保持车距），不要叠成一串
                 var step = RoadSpeed * dt;
-                bus.Distance += step;
-                bus.LapDistance += step;
-                if (bus.Distance >= mLoopLength)
+                var gap = GapAhead(bus);
+                if (gap < float.MaxValue)
                 {
-                    bus.Distance -= mLoopLength;
+                    step = Mathf.Min(step, Mathf.Max(0f, gap - BusGap));
                 }
+
+                bus.Distance = Mathf.Repeat(bus.Distance + step, mLoopLength);
+                bus.LapDistance += step;
+
+                var angle = PathAngle(bus.Distance);
+                bus.Angle = Mathf.LerpAngle(bus.Angle, angle, Mathf.Clamp01(dt * 8f));
+                ApplyBusRotation(bus);
 
                 bus.Rect.anchoredPosition = PathPoint(bus.Distance);
 
@@ -1477,7 +1503,110 @@ namespace SeeWho.Client
         }
 
         /// <summary>
-        /// 跑道上离某个点最近的弧长（车上升结束后从那里开始绕）
+        /// 跑道上两辆车之间至少留的距离（车长再多一点）
+        /// </summary>
+        private float BusGap => mCellSize * 2.2f;
+
+        /// <summary>
+        /// 这辆车前面最近那辆车还有多远（沿跑道方向）；前面没车返回无穷大
+        /// </summary>
+        /// <param name="bus">车</param>
+        /// <returns>距离（像素）</returns>
+        private float GapAhead(RoadBus bus)
+        {
+            if (mLoopLength <= 0f)
+            {
+                return float.MaxValue;
+            }
+
+            var gap = float.MaxValue;
+            for (var i = 0; i < mRoadBuses.Count; i++)
+            {
+                var other = mRoadBuses[i];
+                if (other == bus || other.Rising || other.Exiting || other.Rect == null)
+                {
+                    continue;
+                }
+
+                var ahead = Mathf.Repeat(other.Distance - bus.Distance, mLoopLength);
+                if (ahead > 0.01f && ahead < gap)
+                {
+                    gap = ahead;
+                }
+            }
+
+            return gap;
+        }
+
+        /// <summary>
+        /// 新车上路的位置：入口有空位就放在入口，否则退到入口前面那辆车后面排队
+        /// </summary>
+        /// <returns>弧长</returns>
+        private float FindStartDistance()
+        {
+            if (mLoopLength <= 0f)
+            {
+                return 0f;
+            }
+
+            var gap = mLoopLength;
+            for (var i = 0; i < mRoadBuses.Count; i++)
+            {
+                var other = mRoadBuses[i];
+                if (other.Rising || other.Exiting || other.Rect == null)
+                {
+                    continue;
+                }
+
+                var ahead = Mathf.Repeat(other.Distance, mLoopLength);
+                if (ahead < gap)
+                {
+                    gap = ahead;
+                }
+            }
+
+            // 入口附近有车：放到它后面（负数会绕到回程段上排队）
+            return gap >= BusGap ? 0f : Mathf.Repeat(gap - BusGap, mLoopLength);
+        }
+
+        /// <summary>
+        /// 跑道在某个弧长处的方向（角度，度）
+        /// </summary>
+        /// <param name="distance">弧长</param>
+        /// <returns>角度</returns>
+        private float PathAngle(float distance)
+        {
+            if (mLoopPath.Count < 2)
+            {
+                return 0f;
+            }
+
+            var direction = PathPoint(distance + 12f) - PathPoint(distance);
+            return direction.sqrMagnitude > 0.0001f
+                ? Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg
+                : 0f;
+        }
+
+        /// <summary>
+        /// 让车头朝行驶方向；车身跟着转，数字反着转回来，保持可读
+        /// </summary>
+        /// <param name="bus">车</param>
+        private static void ApplyBusRotation(RoadBus bus)
+        {
+            if (bus.Rect == null)
+            {
+                return;
+            }
+
+            bus.Rect.localRotation = Quaternion.Euler(0f, 0f, bus.Angle);
+            if (bus.Label != null)
+            {
+                bus.Label.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -bus.Angle);
+            }
+        }
+
+        /// <summary>
+        /// 跑道上离某个点最近的弧长（老关卡的圆角环用）
         /// </summary>
         /// <param name="point">跑道本地坐标</param>
         /// <returns>弧长</returns>
