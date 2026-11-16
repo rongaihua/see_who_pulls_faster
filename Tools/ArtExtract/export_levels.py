@@ -28,6 +28,8 @@ MAX_BLOB = 24
 MAX_COLORS = 8
 # 初始盘面最多铺多少格
 MAX_BOARD_CELLS = 140
+# 跑道（gate）导出成多大：原作 40x40，这里并成 GATE_SIZE x GATE_SIZE
+GATE_SIZE = 20
 
 
 def largest_remap(counts):
@@ -112,7 +114,7 @@ def board_size(count):
     return width, height
 
 
-def export_level(level_id, level, out_dir):
+def export_level(level_id, level, out_dir, roads):
     colors = [int(c) for c in level["queue"]]
     if not colors:
         return None
@@ -167,14 +169,30 @@ def export_level(level_id, level, out_dir):
     rng = random.Random(level_id * 7919)
     cells = fill_blobs(width, height, initial_counts, rng)
 
+    # 原作跑道：roadNCXHCfg[road].gate 是 40x40 的跑道格，按 2:1 并到 20x20
+    road_id = int(level.get("road") or 0)
+    gate = [0] * (GATE_SIZE * GATE_SIZE)
+    road_cfg = roads.get(str(road_id))
+    if road_cfg:
+        gate_cells = set((int(g[0]), int(g[1])) for g in road_cfg.get("gate") or [])
+        step = 40 // GATE_SIZE
+        for gy in range(GATE_SIZE):
+            for gx in range(GATE_SIZE):
+                for dy in range(step):
+                    for dx in range(step):
+                        if (gx * step + dx, gy * step + dy) in gate_cells:
+                            gate[gy * GATE_SIZE + gx] = 1
+
     data = {
         "id": int(level_id),
-        "road": int(level.get("road") or 0),
+        "road": road_id,
         "width": width,
         "height": height,
         "cells": [int(v) for v in cells],
         "refill": refill,
         "deck": deck,
+        "gate": gate,
+        "gateSize": GATE_SIZE,
     }
 
     path = os.path.join(out_dir, "level_%d.json" % level_id)
@@ -197,6 +215,7 @@ def main():
         config = json.load(handle)
 
     levels = config["levelNCXHCfg"]
+    roads = config.get("roadNCXHCfg", {})
     out_dir = os.path.join(assets_dir, "Res", "SeeWho", "Levels")
     os.makedirs(out_dir, exist_ok=True)
 
@@ -206,7 +225,7 @@ def main():
         level = levels.get(str(level_id))
         if not level:
             continue
-        result = export_level(level_id, level, out_dir)
+        result = export_level(level_id, level, out_dir, roads)
         if result is None:
             skipped += 1
             continue
