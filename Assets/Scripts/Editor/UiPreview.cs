@@ -120,6 +120,7 @@ namespace SeeWho.Editor
             Render(1, "Preview/ui_easy.png", false);
             Render(13, "Preview/ui_hard.png", false);
             Render(6, "Preview/ui_mid.png", true);
+            Render(50, "Preview/ui_color9.png", true);
         }
 
         /// <summary>
@@ -138,6 +139,10 @@ namespace SeeWho.Editor
 
             // 101 以后没有导出数据，走程序生成，顺便验一下生成的关卡也严格相等
             failures += RunPlayTest(120) ? 0 : 1;
+
+            // 9 色关卡（1050）和最后一关（3000=界面第 2000 关）
+            failures += RunPlayTest(50) ? 0 : 1;
+            failures += RunPlayTest(2000) ? 0 : 1;
 
             Debug.Log("自动打关结束，失败 " + failures + " 关");
             if (Application.isBatchMode)
@@ -198,22 +203,22 @@ namespace SeeWho.Editor
 
                 view.StartGame(level);
 
-                var column = 0;
                 var guard = 0;
-                while (!view.DebugIsWin && guard++ < 120)
+                while (!view.DebugIsWin && !view.DebugFailed && guard++ < 400)
                 {
-                    // 轮流点一列有车的（跑道上最多 6 辆，满了 Dispatch 会自己拒绝）
+                    // 优先发提示挑的那一列（拉得到人的颜色），其次随便找一列有车的
+                    var best = view.DebugHintColumn();
                     for (var tries = 0; tries < 4; tries++)
                     {
-                        var next = column++ % 4;
-                        if (view.DebugHasBus(next))
+                        var column = tries == 0 && best >= 0 ? best : (best + tries + 4) % 4;
+                        if (view.DebugHasBus(column))
                         {
-                            view.DebugDispatch(next);
+                            view.DebugDispatch(column);
                             break;
                         }
                     }
 
-                    view.DebugStepGame(10f);
+                    view.DebugStepGame(5f);
                 }
 
                 var ok = view.DebugIsWin && view.DebugParkedBuses == 0 && view.DebugRemaining == 0;
@@ -221,6 +226,7 @@ namespace SeeWho.Editor
                           " 发车=" + view.DebugDispatched +
                           " 车位剩=" + view.DebugParkedBuses +
                           " 盘面剩=" + view.DebugRemaining +
+                          " 卡死=" + view.DebugFailed +
                           (ok ? "  OK" : "  FAIL"));
                 return ok;
             }

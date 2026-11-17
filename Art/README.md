@@ -87,7 +87,7 @@ python Tools/ArtExtract/extract_art.py Art/local/wx641f825d5dce9ea9/usr/gamecach
 切图要点：
 
 - 精灵图里人物是紧密排列的，直接按格子切会带进隔壁的像素，所以每格用**连通域取最大一块**再裁包围盒；
-- 颜色编号到精灵编号做了映射（`GameView.SpriteMap`），只挑鲜艳的 8 个：橙、黄、浅绿、青、蓝、粉、红、淡紫；
+- 颜色编号到精灵编号做了映射（`GameView.SpriteMap`），只挑鲜艳的 9 个：橙、黄、浅绿、青、蓝、粉、红、淡紫、棕；
 - 木牌上的关卡标题、沙地 + 草绿边框的球坑、四列车位，都是按原作的配色用 uGUI 画的；
 - 车位区是一块道路风格的浅蓝底（外框深、内里浅），能发的那辆车额外加一圈白边，其余半透明。
 
@@ -178,16 +178,16 @@ Unity.exe -batchmode -quit -projectPath <工程路径> -executeMethod SeeWho.Edi
 `Tools/ArtExtract/export_levels.py` 把缓存里 `zs_game_config.json` 的 `levelNCXHCfg` 导成工程能读的 JSON：
 
 ```bash
-python Tools/ArtExtract/export_levels.py Art/local/wx641f825d5dce9ea9/usr/config/wx_ksxsc/zs_game_config.json Assets 1001 1100
+python Tools/ArtExtract/export_levels.py Art/local/wx641f825d5dce9ea9/usr/config/wx_ksxsc/zs_game_config.json Assets 1001 3000
 ```
 
 - 关号换算：**原作 id = 1000 + 界面关号**，第 22 关就是 1022；
-- 每关人数 = **车容量**（`bus` 里的数字 ÷ 10）；初始盘面铺满所有非跑道格（20×20 去掉跑道后约 340–360 人，
-  人少的小关就只铺那么多），其余的作为**掉落队列**，吸掉人之后从顶部补进来；
+- 配置里正好 **2000 关（1001–3000）全部导出**；每关人数 = **车容量**（`bus` 里的数字 ÷ 10），初始盘面铺满所有非跑道格
+  （20×20 去掉跑道后约 340–360 人，人少的小关就只铺那么多），其余的作为**掉落队列**，吸掉人之后从顶部补进来；
 - 盘面固定 **20×20**（原作 40×40 两格并一格，39px 一格）；跑道导出成 `roadCells`（1 格宽路面掩码）
   和 `roadPath`（车行折线，两端在盘底），不再直接导 `gate`（对部分 road 是双线/断开的）；
 - `bus` 是分波的车队，`颜色_数字` 里的数字 **除以 10 就是容量**（100 → 10 人，200 → 20 人）；
-- 颜色超过 8 种的关卡先跳过（我们的调色板只有 8 色），读不到就回退到程序生成。
+- 调色板现在是 **9 色**（多一个棕色），配置里队列最多就是 9 色，所以**没有关卡被跳过**了。
 
 导出结果放 `Assets/Res/SeeWho/Levels/level_XXXX.json`（**不在 Resources 里**），运行时 `LevelLoader` 通过 libra 的 `ResMgr` 按工程路径加载：
 
@@ -223,7 +223,7 @@ Unity.exe -batchmode -quit -projectPath <工程路径> -executeMethod SeeWho.Edi
 Unity.exe -batchmode -quit -projectPath <工程路径> -executeMethod SeeWho.Editor.UiPreview.Capture
 ```
 
-输出到工程根目录的 `Preview/ui_easy.png`、`ui_hard.png`、`ui_mid.png`。
+输出到工程根目录的 `Preview/ui_easy.png`、`ui_hard.png`、`ui_mid.png`，另外 `ui_color9.png` 是 9 色关卡的预览。
 入口页单独出图：
 
 ```bash

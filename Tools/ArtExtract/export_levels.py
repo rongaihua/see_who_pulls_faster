@@ -20,6 +20,7 @@
 人都铺在非跑道格里（从盘底往上铺满），车沿 roadPath 边开边拉。
 """
 
+import hashlib
 import json
 import math
 import os
@@ -30,8 +31,8 @@ import sys
 GATE_SIZE = 20
 # 原作 gate 的边长
 SOURCE_SIZE = 40
-# 我们的调色板只支持 8 色，超过的先跳过
-MAX_COLORS = 8
+# 我们的调色板支持 9 色（第 9 色是棕色），配置里所有关卡的队列最多就是 9 色
+MAX_COLORS = 9
 
 
 def largest_remap(counts):
@@ -314,8 +315,32 @@ def export_level(level_id, level, out_dir, roads):
     path_file = os.path.join(out_dir, "level_%d.json" % level_id)
     with open(path_file, "w", encoding="utf-8") as handle:
         json.dump(data, handle, ensure_ascii=False, separators=(",", ":"))
+    ensure_meta(path_file)
 
     return len(deck), len(counts), len(road_cells), initial_count, len(refill)
+
+
+def ensure_meta(path):
+    """给新导出的关卡 JSON 补一个 Unity 的 .meta，省得等编辑器导入时再生成。
+
+    GUID 用文件名算，同一份关卡在别的机器上导出来也是同一个 GUID。
+    """
+    meta_path = path + ".meta"
+    if os.path.exists(meta_path):
+        return
+
+    guid = hashlib.md5(("seewho/" + os.path.basename(path)).encode("utf-8")).hexdigest()
+    text = (
+        "fileFormatVersion: 2\n"
+        "guid: " + guid + "\n"
+        "TextScriptImporter:\n"
+        "  externalObjects: {}\n"
+        "  userData:\n"
+        "  assetBundleName:\n"
+        "  assetBundleVariant:\n"
+    )
+    with open(meta_path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
 
 
 def describe(level_id, out_dir):

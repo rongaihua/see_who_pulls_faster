@@ -35,12 +35,13 @@ namespace SeeWho.Client
             new Color(0.925f, 0.269f, 0.855f),
             new Color(0.899f, 0.208f, 0.246f),
             new Color(0.624f, 0.615f, 0.877f),
+            new Color(0.451f, 0.271f, 0.180f),
         };
 
         /// <summary>
         /// 颜色编号到精灵编号的映射，挑的都是鲜艳的那几个
         /// </summary>
-        private static readonly int[] SpriteMap = { 10, 17, 6, 4, 1, 11, 14, 9 };
+        private static readonly int[] SpriteMap = { 10, 17, 6, 4, 1, 11, 14, 9, 2 };
 
         private static readonly Color TextColor = new Color(0.96f, 0.97f, 0.99f);
         private static readonly Color WeakText = new Color(0.96f, 0.97f, 0.99f, 0.7f);
@@ -322,6 +323,20 @@ namespace SeeWho.Client
         /// 离线自检用：已经发了几辆车
         /// </summary>
         public int DebugDispatched => mGame != null ? mGame.Dispatched : 0;
+
+        /// <summary>
+        /// 离线自检用：这一局是不是已经判卡死了
+        /// </summary>
+        public bool DebugFailed => mFailed;
+
+        /// <summary>
+        /// 离线自检用：按提示的启发式挑一列（尽量发拉得到人的颜色）
+        /// </summary>
+        /// <returns>列号，没得发返回 -1</returns>
+        public int DebugHintColumn()
+        {
+            return mGame != null ? BestColumn() : -1;
+        }
 
         /// <summary>
         /// 离线自检用：还有没有能发的车
