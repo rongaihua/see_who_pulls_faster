@@ -142,6 +142,8 @@ namespace SeeWho.Editor
 
             // 9 色关卡（1050）和最后一关（3000=界面第 2000 关）
             failures += RunPlayTest(50) ? 0 : 1;
+            failures += RunPlayTest(23) ? 0 : 1;
+            failures += RunPlayTest(24) ? 0 : 1;
             failures += RunPlayTest(2000) ? 0 : 1;
 
             Debug.Log("自动打关结束，失败 " + failures + " 关");
@@ -219,6 +221,14 @@ namespace SeeWho.Editor
                     }
 
                     view.DebugStepGame(5f);
+
+                    // 剩余容量应该永远等于盘面人数；对不上就是有车没拉满就开走了
+                    if (view.DebugCapacityLeft != view.DebugRemaining)
+                    {
+                        Debug.LogError("容量对不上 L" + level + "：剩余容量=" + view.DebugCapacityLeft +
+                                       " 盘面=" + view.DebugRemaining);
+                        break;
+                    }
                 }
 
                 var ok = view.DebugIsWin && view.DebugParkedBuses == 0 && view.DebugRemaining == 0;

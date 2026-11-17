@@ -381,6 +381,42 @@ namespace SeeWho.Client
         public int DebugRemaining => mGame != null ? mGame.Remaining() : 0;
 
         /// <summary>
+        /// 离线自检用：还没拉完的容量（车位 + 未发 + 跑道上剩余）——应该永远等于盘面人数
+        /// </summary>
+        public int DebugCapacityLeft
+        {
+            get
+            {
+                if (mGame == null || mLevel == null)
+                {
+                    return 0;
+                }
+
+                var total = 0;
+                for (var column = 0; column < mLevel.Columns; column++)
+                {
+                    var stack = mGame.Stacks[column];
+                    for (var i = 0; i < stack.Count; i++)
+                    {
+                        total += stack[i].Capacity;
+                    }
+                }
+
+                for (var i = mGame.DeckIndex; i < mLevel.Deck.Length; i++)
+                {
+                    total += mLevel.Deck[i].Capacity;
+                }
+
+                for (var i = 0; i < mRoadBuses.Count; i++)
+                {
+                    total += mRoadBuses[i].Remaining;
+                }
+
+                return total;
+            }
+        }
+
+        /// <summary>
         /// 离线自检用：停车位上还停着几辆车（含还没补进车位的）
         /// </summary>
         public int DebugParkedBuses
@@ -2050,10 +2086,16 @@ namespace SeeWho.Client
                         }
                     }
 
-                    // 合完重新算一圈
+                    // 合完重新算一圈；合进来的容量要是大于 0，就不能再当成“拉满/在等灯”
                     keep.LapPicks = 0;
                     keep.LapDistance = 0f;
                     keep.Stalled = false;
+                    keep.Full = keep.Remaining <= 0;
+                    if (!keep.Full)
+                    {
+                        keep.AtLight = false;
+                        keep.LightWait = 0f;
+                    }
 
                     if (keep.Label != null)
                     {
@@ -2210,8 +2252,9 @@ namespace SeeWho.Client
 
             UpdateTrafficLight(dt);
 
-            // 跑道满员、而且每辆车都绕完一圈没拉到人 —— 这局是真卡住了
-            if (!mFailed && mRoadBuses.Count >= MaxRoadBuses)
+            // 车位上没车了（或者跑道满员），而且跑道上每辆车都绕完一圈没拉到人 —— 这局是真卡住了
+            if (!mFailed && mRoadBuses.Count > 0 &&
+                (mGame.IsStuck || mRoadBuses.Count >= MaxRoadBuses))
             {
                 var allStalled = true;
                 for (var i = 0; i < mRoadBuses.Count; i++)
