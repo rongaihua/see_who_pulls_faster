@@ -509,9 +509,19 @@ namespace LevelLab
                         seats += level.Deck[i].Capacity;
                     }
 
-                    Check(difficulty + " 球堆 #" + seed + "：座位够用",
-                        seats >= level.Width * level.Height &&
-                        level.Deck.Length >= level.Columns * level.Visible);
+                    var balls = 0;
+                    for (var i = 0; i < level.Cells.Length; i++)
+                    {
+                        if (level.Cells[i] >= 0)
+                        {
+                            balls++;
+                        }
+                    }
+
+                    Check(difficulty + " 球堆 #" + seed + "：座位和球数严格相等",
+                        seats == balls + (level.Refill != null ? level.Refill.Length : 0));
+                    Check(difficulty + " 球堆 #" + seed + "：每列都分得到车",
+                        level.Deck.Length >= level.Columns);
                 }
             }
 

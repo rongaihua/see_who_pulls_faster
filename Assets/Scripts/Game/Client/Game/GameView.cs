@@ -287,6 +287,79 @@ namespace SeeWho.Client
         }
 
         /// <summary>
+        /// 离线自检用：这一局通关了吗
+        /// </summary>
+        public bool DebugIsWin => mGame != null && mGame.IsWin;
+
+        /// <summary>
+        /// 离线自检用：盘面上还剩几个人
+        /// </summary>
+        public int DebugRemaining => mGame != null ? mGame.Remaining() : 0;
+
+        /// <summary>
+        /// 离线自检用：停车位上还停着几辆车（含还没补进车位的）
+        /// </summary>
+        public int DebugParkedBuses
+        {
+            get
+            {
+                if (mGame == null)
+                {
+                    return 0;
+                }
+
+                var count = mGame.Level.Deck.Length - mGame.DeckIndex;
+                for (var i = 0; i < mGame.Stacks.Length; i++)
+                {
+                    count += mGame.Stacks[i].Count;
+                }
+
+                return count;
+            }
+        }
+
+        /// <summary>
+        /// 离线自检用：已经发了几辆车
+        /// </summary>
+        public int DebugDispatched => mGame != null ? mGame.Dispatched : 0;
+
+        /// <summary>
+        /// 离线自检用：还有没有能发的车
+        /// </summary>
+        /// <param name="column">列</param>
+        /// <returns>有返回 true</returns>
+        public bool DebugHasBus(int column)
+        {
+            return mGame != null && mGame.Front(column).HasValue;
+        }
+
+        /// <summary>
+        /// 离线自检用：发一列车
+        /// </summary>
+        /// <param name="column">列</param>
+        public void DebugDispatch(int column)
+        {
+            Dispatch(column, false);
+        }
+
+        /// <summary>
+        /// 离线自检用：按固定步长把跑道上的车推进一段时间，不依赖 Update
+        /// </summary>
+        /// <param name="seconds">推进多少秒</param>
+        public void DebugStepGame(float seconds)
+        {
+            const float step = 0.05f;
+            for (var t = 0f; t < seconds; t += step)
+            {
+                UpdateRoadBuses(step);
+                if (mGame != null && mGame.IsWin)
+                {
+                    break;
+                }
+            }
+        }
+
+        /// <summary>
         /// 每帧处理提示淡出和点车。点车用屏幕矩形判定，不走 Button，避免射线被挡住时点不动
         /// </summary>
         private void Update()
@@ -309,7 +382,7 @@ namespace SeeWho.Client
             }
 
             UpdateSlides();
-            UpdateRoadBuses();
+            UpdateRoadBuses(Time.deltaTime);
 
             if (mGame == null)
             {
@@ -1407,14 +1480,13 @@ namespace SeeWho.Client
         /// <summary>
         /// 跑道上的车每帧推进：上升 → 绕圈拉人 → 拉满开走
         /// </summary>
-        private void UpdateRoadBuses()
+        /// <param name="dt">这一帧的时间（离线自检时手动传）</param>
+        private void UpdateRoadBuses(float dt)
         {
             if (mRoadBuses.Count == 0)
             {
                 return;
             }
-
-            var dt = Time.deltaTime;
 
             for (var i = mRoadBuses.Count - 1; i >= 0; i--)
             {
@@ -1733,8 +1805,19 @@ namespace SeeWho.Client
             var index = mColumnYs[x].IndexOf(y);
             if (index < 0 || index >= mColumnViews[x].Count)
             {
-                mGame.Take(x, y);
-                SyncColumn(x);
+                // 视图和模型对不上（正常不该发生）：按模型重建这一列，
+                // 绝不能把模型里的人取走了却不给车算数——那样通关时车会剩下来
+                Debug.LogWarning("列 " + x + " 第 " + y + " 格的视图对不上，按盘面重建");
+                if (!RebuildColumn(x))
+                {
+                    return false;
+                }
+
+                index = mColumnYs[x].IndexOf(y);
+            }
+
+            if (index < 0 || index >= mColumnViews[x].Count)
+            {
                 return false;
             }
 
@@ -1757,16 +1840,59 @@ namespace SeeWho.Client
 
             if (go != null)
             {
-                var world = go.transform.position;
-                go.transform.SetParent(mFlierRoot, false);
-                var rect = (RectTransform)go.transform;
-                rect.anchoredPosition = (Vector2)mFlierRoot.InverseTransformPoint(world);
-                StartCoroutine(FlyToBus(rect, bus));
+                if (Application.isPlaying)
+                {
+                    var world = go.transform.position;
+                    go.transform.SetParent(mFlierRoot, false);
+                    var rect = (RectTransform)go.transform;
+                    rect.anchoredPosition = (Vector2)mFlierRoot.InverseTransformPoint(world);
+                    StartCoroutine(FlyToBus(rect, bus));
+                }
+                else
+                {
+                    // 编辑器里的离线自检没有协程，直接删掉
+                    Object.Destroy(go);
+                }
             }
 
             SyncColumn(x);
             SyncOtherColumns(x);
             return true;
+        }
+
+        /// <summary>
+        /// 按盘面数据重建某一列的小人视图（视图/模型对不上时的兜底）
+        /// </summary>
+        /// <param name="x">列</param>
+        /// <returns>这一列还有没有视图（盘面上有人）</returns>
+        private bool RebuildColumn(int x)
+        {
+            for (var i = mColumnViews[x].Count - 1; i >= 0; i--)
+            {
+                if (mColumnViews[x][i] != null)
+                {
+                    Object.Destroy(mColumnViews[x][i]);
+                }
+            }
+
+            mColumnViews[x].Clear();
+            mColumnYs[x].Clear();
+            mColumnColors[x].Clear();
+
+            for (var y = 0; y < mLevel.Height; y++)
+            {
+                var color = mGame.Cells[mLevel.Index(x, y)];
+                if (color < 0)
+                {
+                    continue;
+                }
+
+                mColumnViews[x].Add(CreatePerson(x, y, color, false));
+                mColumnYs[x].Add(y);
+                mColumnColors[x].Add(color);
+            }
+
+            return mColumnViews[x].Count > 0;
         }
 
         /// <summary>

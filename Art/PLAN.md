@@ -33,6 +33,8 @@
 | 车沿原作 `loop_path_root` 的折线开，两端在盘底 | `GameView.BuildRoadPath` |
 | 车距 + 车头朝向：前车太近就跟着走，车身沿切线转 | `GameView.GapAhead` / `FindStartDistance` / `PathAngle` |
 | 体力：上限 5、15 分钟回 1、离线回复、第 2 关起扣 | `Common/Energy.cs`、`GameView` 左上角体力条 |
+| 车队容量和球数**严格相等**（每种颜色分别相等），通关时车位不剩车 | `export_levels.py`、`BallGenerator.BuildDeck` |
+| 自动打关自检：用真实取人流程打 6 个真实关 + 1 个生成关 | `SeeWho.Editor.UiPreview.PlayTest` |
 | 下落 / 补位跳过跑道格（一列一个槽位） | `BallGame.Drop` / `PullRefill` / `FirstEmptySlot` |
 | 车队队列：车头在最上面，发走后往上补位 | `GameView.RefreshBuses` |
 | 点击输入（整列矩形判定，不依赖 Button 射线） | `GameView.Update` |

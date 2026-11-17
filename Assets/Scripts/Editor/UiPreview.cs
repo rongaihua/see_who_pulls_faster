@@ -32,6 +32,126 @@ namespace SeeWho.Editor
         }
 
         /// <summary>
+        /// 自动打关：验证“通关时车位上一辆车都不剩、盘面一个人都不剩”。
+        /// 车队总容量和球数是严格相等的，所以通关必须把所有车都发完、发满。
+        /// </summary>
+        [MenuItem("SeeWho/自动打关自检")]
+        public static void PlayTest()
+        {
+            var failures = 0;
+
+            for (var level = 1; level <= 6; level++)
+            {
+                failures += RunPlayTest(level) ? 0 : 1;
+            }
+
+            // 101 以后没有导出数据，走程序生成，顺便验一下生成的关卡也严格相等
+            failures += RunPlayTest(120) ? 0 : 1;
+
+            Debug.Log("自动打关结束，失败 " + failures + " 关");
+            if (Application.isBatchMode)
+            {
+                EditorApplication.Exit(failures == 0 ? 0 : 1);
+            }
+        }
+
+        /// <summary>
+        /// 自动打一关：轮流点有车的列，按固定步长推进跑道，看看通关时还剩什么
+        /// </summary>
+        /// <param name="level">关号</param>
+        /// <returns>过关且车位/盘面都清空返回 true</returns>
+        private static bool RunPlayTest(int level)
+        {
+            var root = new GameObject("PlayTestLevel" + level);
+            Camera camera = null;
+            RenderTexture target = null;
+
+            try
+            {
+                var view = root.AddComponent<GameView>();
+                var awake = typeof(GameView).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic);
+                if (awake != null)
+                {
+                    awake.Invoke(view, null);
+                }
+
+                var canvas = root.GetComponentInChildren<Canvas>(true);
+                if (canvas == null)
+                {
+                    Debug.LogError("自动打关：没找到 Canvas");
+                    return false;
+                }
+
+                var scaler = canvas.GetComponent<CanvasScaler>();
+                if (scaler != null)
+                {
+                    scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+                    scaler.scaleFactor = 1f;
+                }
+
+                var cameraObject = new GameObject("PlayTestCamera");
+                camera = cameraObject.AddComponent<Camera>();
+                camera.orthographic = true;
+                camera.orthographicSize = 960f;
+                camera.transform.position = new Vector3(540f, 960f, -10f);
+
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = camera;
+                canvas.planeDistance = 5f;
+
+                target = new RenderTexture(1080, 1920, 24, RenderTextureFormat.ARGB32);
+                target.Create();
+                camera.targetTexture = target;
+                camera.Render();
+                Canvas.ForceUpdateCanvases();
+
+                view.StartGame(level);
+
+                var column = 0;
+                var guard = 0;
+                while (!view.DebugIsWin && guard++ < 120)
+                {
+                    // 轮流点一列有车的（跑道上最多 6 辆，满了 Dispatch 会自己拒绝）
+                    for (var tries = 0; tries < 4; tries++)
+                    {
+                        var next = column++ % 4;
+                        if (view.DebugHasBus(next))
+                        {
+                            view.DebugDispatch(next);
+                            break;
+                        }
+                    }
+
+                    view.DebugStepGame(10f);
+                }
+
+                var ok = view.DebugIsWin && view.DebugParkedBuses == 0 && view.DebugRemaining == 0;
+                Debug.Log("自动打关 L" + level + "：过关=" + view.DebugIsWin +
+                          " 发车=" + view.DebugDispatched +
+                          " 车位剩=" + view.DebugParkedBuses +
+                          " 盘面剩=" + view.DebugRemaining +
+                          (ok ? "  OK" : "  FAIL"));
+                return ok;
+            }
+            finally
+            {
+                if (camera != null)
+                {
+                    camera.targetTexture = null;
+                    Object.DestroyImmediate(camera.gameObject);
+                }
+
+                if (target != null)
+                {
+                    target.Release();
+                    Object.DestroyImmediate(target);
+                }
+
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        /// <summary>
         /// 渲染指定关卡的界面
         /// </summary>
         /// <param name="level">关号</param>

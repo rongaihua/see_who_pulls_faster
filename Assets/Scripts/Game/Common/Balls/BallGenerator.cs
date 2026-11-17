@@ -87,11 +87,6 @@ namespace SeeWho.Common.Balls
         public int Visible = 3;
 
         /// <summary>
-        /// 车队总容量相对球数的倍数，留点富余否则一步浪费就过不去
-        /// </summary>
-        public float SlackFactor = 1.35f;
-
-        /// <summary>
         /// 最多重试几次
         /// </summary>
         public int MaxAttempts = 80;
@@ -365,8 +360,8 @@ namespace SeeWho.Common.Balls
         }
 
         /// <summary>
-        /// 按每种颜色的球数配车，然后把各色的车按轮次混排，
-        /// 避免开局四个车位全是已经吸完的颜色。
+        /// 按每种颜色的球数配车：**总容量严格等于球数**，通关时不会剩下没用的车。
+        /// 然后把各色的车按轮次混排，避免开局四个车位全是已经吸完的颜色。
         /// </summary>
         private static BusCard[] BuildDeck(int[] counts, BallGeneratorOptions options, Random random)
         {
@@ -377,16 +372,14 @@ namespace SeeWho.Common.Balls
             for (var color = 0; color < counts.Length; color++)
             {
                 byColor[color] = new List<BusCard>();
-                var target = (int)Math.Ceiling(counts[color] * options.SlackFactor / small) * small;
-                var left = target;
-                var useBig = random.Next(2) == 0;
+                var left = counts[color];
 
                 while (left > 0)
                 {
-                    var capacity = left >= big && useBig ? big : Math.Min(small, left);
+                    // 先放大车，最后剩下的零头单独一辆；总和正好是这一色的球数
+                    var capacity = left >= big ? big : (left >= small ? small : left);
                     byColor[color].Add(new BusCard(color, capacity));
                     left -= capacity;
-                    useBig = !useBig;
                 }
             }
 
@@ -427,13 +420,6 @@ namespace SeeWho.Common.Balls
                     remaining[color]--;
                     total--;
                 }
-            }
-
-            // 至少要让所有车位都摆满
-            var minimum = Math.Max(1, options.Columns) * Math.Max(1, options.Visible);
-            while (deck.Count < minimum)
-            {
-                deck.Add(new BusCard(random.Next(counts.Length), small));
             }
 
             return deck.ToArray();
