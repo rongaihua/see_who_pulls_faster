@@ -8,6 +8,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using SeeWho.Common;
 using SeeWho.Common.Balls;
@@ -38,6 +39,7 @@ namespace LevelLab
             TestBallAbsorbAndDrop();
             TestBallRoadDropAndRefill();
             TestEnergy();
+            TestLevelPack();
             TestBallGeneration();
             PrintBallSample();
 
@@ -481,6 +483,83 @@ namespace LevelLab
         {
             energy.Refresh(now);
             return energy.Value;
+        }
+
+        /// <summary>
+        /// 二进制关卡包：能解析、能按 id 解出关卡、解出来的数据和规则对得上
+        /// </summary>
+        private static void TestLevelPack()
+        {
+            var path = FindRepoFile("Assets/Res/SeeWho/Levels.bytes");
+            Check("关卡包：找到文件", path != null, "Assets/Res/SeeWho/Levels.bytes");
+            if (path == null)
+            {
+                return;
+            }
+
+            var pack = LevelPack.Parse(File.ReadAllBytes(path), out var error);
+            Check("关卡包：能解析", pack != null, error);
+            if (pack == null)
+            {
+                return;
+            }
+
+            Check("关卡包：2000 关", pack.Count == 2000, pack.Count.ToString());
+            Check("关卡包：范围 1001–3000", pack.FirstId == 1001 && pack.LastId == 3000);
+
+            foreach (var id in new[] { 1001, 1022, 1050, 3000 })
+            {
+                var ok = pack.TryDecode(id, out var level);
+                Check("关卡包：解出 " + id, ok && level != null);
+                if (!ok || level == null)
+                {
+                    continue;
+                }
+
+                var seats = 0;
+                for (var i = 0; i < level.Deck.Length; i++)
+                {
+                    seats += level.Deck[i].Capacity;
+                }
+
+                var people = 0;
+                for (var i = 0; i < level.Cells.Length; i++)
+                {
+                    if (level.Cells[i] >= 0)
+                    {
+                        people++;
+                    }
+                }
+
+                people += level.Refill.Length;
+
+                Check("关卡包：" + id + " 容量等于人数", seats == people, seats + " / " + people);
+                Check("关卡包：" + id + " 是 20x20",
+                    level.Width == 20 && level.Height == 20 && level.Cells.Length == 400);
+                Check("关卡包：" + id + " 数据自洽", level.IsValid(out var reason), reason);
+            }
+        }
+
+        /// <summary>
+        /// 从当前目录往上找工程里的文件
+        /// </summary>
+        /// <param name="relative">相对工程根目录的路径</param>
+        /// <returns>绝对路径，找不到返回空</returns>
+        private static string FindRepoFile(string relative)
+        {
+            var directory = new DirectoryInfo(AppContext.BaseDirectory);
+            while (directory != null)
+            {
+                var candidate = Path.Combine(directory.FullName, relative);
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+
+                directory = directory.Parent;
+            }
+
+            return null;
         }
 
         /// <summary>

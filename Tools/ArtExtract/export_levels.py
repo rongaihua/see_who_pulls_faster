@@ -25,6 +25,7 @@ import json
 import math
 import os
 import random
+import struct
 import sys
 
 # 盘面格数：原作 40x40 并成 20x20
@@ -207,7 +208,7 @@ def fill_blobs(cells, counts, rng):
     return colors
 
 
-def export_level(level_id, level, out_dir, roads):
+def build_level(level_id, level, roads):
     colors = [int(c) for c in level["queue"]]
     if not colors:
         return None
@@ -299,31 +300,35 @@ def export_level(level_id, level, out_dir, roads):
     for (x, y) in road_cells:
         road_mask[y * GATE_SIZE + x] = 1
 
-    data = {
+    color_count = 1
+    for value in cells:
+        if value + 1 > color_count:
+            color_count = value + 1
+    for card in deck:
+        if card["color"] + 1 > color_count:
+            color_count = card["color"] + 1
+
+    return {
         "id": int(level_id),
         "road": road_id,
         "width": GATE_SIZE,
         "height": GATE_SIZE,
+        "colorCount": color_count,
+        "columns": 4,
+        "visible": 3,
+        "roadSize": GATE_SIZE,
         "cells": cells,
         "roadCells": road_mask,
-        # Unity 的 JsonUtility 不认 [[x,y]] 这种二元数组，折线点要写成对象
         "roadPath": [{"x": round(x, 3), "y": round(y, 3)} for x, y in path],
         "refill": refill,
         "deck": deck,
     }
 
-    path_file = os.path.join(out_dir, "level_%d.json" % level_id)
-    with open(path_file, "w", encoding="utf-8") as handle:
-        json.dump(data, handle, ensure_ascii=False, separators=(",", ":"))
-    ensure_meta(path_file)
-
-    return len(deck), len(counts), len(road_cells), initial_count, len(refill)
-
 
 def ensure_meta(path):
-    """给新导出的关卡 JSON 补一个 Unity 的 .meta，省得等编辑器导入时再生成。
+    """给导出的资源补一个 Unity 的 .meta，省得等编辑器导入时再生成。
 
-    GUID 用文件名算，同一份关卡在别的机器上导出来也是同一个 GUID。
+    GUID 用文件名算，同一份资源在别的机器上导出来也是同一个 GUID。
     """
     meta_path = path + ".meta"
     if os.path.exists(meta_path):
@@ -343,18 +348,65 @@ def ensure_meta(path):
         handle.write(text)
 
 
-def describe(level_id, out_dir):
-    """把导出的某一关画成 ASCII，人用颜色号、跑道用 # 表示。"""
-    path_file = os.path.join(out_dir, "level_%d.json" % level_id)
-    if not os.path.exists(path_file):
-        print("没有 level_%d.json" % level_id)
-        return
+def pack_level(data):
+    """把一关按二进制打包（全部小端）。
 
-    data = json.load(open(path_file, encoding="utf-8"))
+    结构：
+        u8  width / height / colorCount / columns / visible / roadSize
+        u16 deckCount / refillCount / pathCount / roadId
+        i8  cells[width*height]          -1 表示空
+        u8  roadCells[width*height]      1 表示跑道
+        u8  deck[deckCount*2]            颜色 + 容量
+        u8  refill[refillCount]          颜色
+        u16 roadPath[pathCount*2]        x、y 都放大 100 倍（格坐标）
+    """
+    cells = bytes(value & 0xFF for value in data["cells"])
+    road = bytes(data["roadCells"])
+    deck = b"".join(struct.pack("<BB", card["color"], card["capacity"]) for card in data["deck"])
+    refill = bytes(data["refill"])
+    path = b"".join(
+        struct.pack("<HH",
+                    max(0, int(round(point["x"] * 100))),
+                    max(0, int(round(point["y"] * 100))))
+        for point in data["roadPath"])
+
+    head = struct.pack(
+        "<BBBBBBHHHH",
+        data["width"], data["height"], data["colorCount"], data["columns"], data["visible"],
+        data["roadSize"], len(data["deck"]), len(refill), len(data["roadPath"]), data["road"])
+
+    return head + cells + road + deck + refill + path
+
+
+def write_pack(items, path):
+    """写成一个带索引的二进制包：文件头 + (id, offset, length) 索引 + 各关数据。"""
+    offset = 12 + 12 * len(items)
+    index = []
+    payloads = []
+
+    for data in items:
+        payload = pack_level(data)
+        index.append((data["id"], offset, len(payload)))
+        payloads.append(payload)
+        offset += len(payload)
+
+    with open(path, "wb") as handle:
+        handle.write(struct.pack("<4sBBHI", b"SWLV", 1, 0, 0, len(items)))
+        for level_id, start, length in index:
+            handle.write(struct.pack("<III", level_id, start, length))
+        for payload in payloads:
+            handle.write(payload)
+
+    ensure_meta(path)
+    return offset
+
+
+def describe(data):
+    """把某一关画成 ASCII，人用颜色号、跑道用 # 表示。"""
     size = data["height"]
     print("level %d：%dx%d，跑道 %d 格，剩余 %d 人" % (
-        level_id, data["width"], data["height"],
-        sum(data["roadCells"]), sum(1 for v in data["cells"] if v >= 0)))
+        data["id"], data["width"], data["height"],
+        sum(data["roadCells"]), sum(1 for value in data["cells"] if value >= 0)))
     print("    " + "".join(str(x % 10) for x in range(size)))
     for y in range(size - 1, -1, -1):
         line = []
@@ -377,37 +429,42 @@ def main():
     config_path = sys.argv[1]
     assets_dir = sys.argv[2]
     start = int(sys.argv[3]) if len(sys.argv) > 3 else 1001
-    end = int(sys.argv[4]) if len(sys.argv) > 4 else 1060
+    end = int(sys.argv[4]) if len(sys.argv) > 4 else 3000
 
     with open(config_path, encoding="utf-8") as handle:
         config = json.load(handle)
 
     levels = config["levelNCXHCfg"]
     roads = config.get("roadNCXHCfg", {})
-    out_dir = os.path.join(assets_dir, "Res", "SeeWho", "Levels")
+    out_dir = os.path.join(assets_dir, "Res", "SeeWho")
     os.makedirs(out_dir, exist_ok=True)
 
-    exported = 0
+    items = []
     skipped = 0
     missing_road = 0
     for level_id in range(start, end + 1):
         level = levels.get(str(level_id))
         if not level:
             continue
-        result = export_level(level_id, level, out_dir, roads)
-        if result is None:
+        data = build_level(level_id, level, roads)
+        if data is None:
             skipped += 1
             continue
-        exported += 1
-        if result[2] == 0:
+        items.append(data)
+        if sum(data["roadCells"]) == 0:
             missing_road += 1
 
-    print("导出 %d 关，跳过 %d 关（颜色超过 %d 种或数据不全），没跑到跑道的 %d 关" % (
-        exported, skipped, MAX_COLORS, missing_road))
+    pack_path = os.path.join(out_dir, "Levels.bytes")
+    size = write_pack(items, pack_path)
+    print("导出 %d 关到 %s（%.1f MB），跳过 %d 关（颜色超过 %d 种或数据不全），没跑到跑道的 %d 关" % (
+        len(items), pack_path, size / (1024.0 * 1024.0), skipped, MAX_COLORS, missing_road))
 
     for sample in (1001, 1005, 1022, 1100):
         if start <= sample <= end:
-            describe(sample, out_dir)
+            for data in items:
+                if data["id"] == sample:
+                    describe(data)
+                    break
     return 0
 
 

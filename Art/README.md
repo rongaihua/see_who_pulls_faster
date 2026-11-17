@@ -36,7 +36,9 @@ Assets/
       Common/            纯 C# 公共逻辑，不依赖 Unity（seewho_common）
         Balls/           当前的球堆玩法：球盘、发车、吸球、下落、生成器
         Level/           第一版的排队上车规则（留着做备用玩法）
-  Resources/SeeWho/      字体、UI 图、拆出来的小人和关卡 JSON
+        LevelPack.cs     关卡二进制包（2000 关，带 id 索引）
+  Res/SeeWho/            关卡包 Levels.bytes（不在 Resources 里，走 ResMgr 按路径读）
+  Resources/SeeWho/      字体、UI 图、拆出来的小人
 Art/                     缓存快照 + 工程文档
   CACHE.md               快照说明（AppID、来源目录、校验）
   PLAN.md                开发计划（现状、阶段、技术债）
@@ -175,7 +177,7 @@ Unity.exe -batchmode -quit -projectPath <工程路径> -executeMethod SeeWho.Edi
 
 ## 真实关卡数据
 
-`Tools/ArtExtract/export_levels.py` 把缓存里 `zs_game_config.json` 的 `levelNCXHCfg` 导成工程能读的 JSON：
+`Tools/ArtExtract/export_levels.py` 把缓存里 `zs_game_config.json` 的 `levelNCXHCfg` 导出成**一个二进制包**：
 
 ```bash
 python Tools/ArtExtract/export_levels.py Art/local/wx641f825d5dce9ea9/usr/config/wx_ksxsc/zs_game_config.json Assets 1001 3000
@@ -189,11 +191,22 @@ python Tools/ArtExtract/export_levels.py Art/local/wx641f825d5dce9ea9/usr/config
 - `bus` 是分波的车队，`颜色_数字` 里的数字 **除以 10 就是容量**（100 → 10 人，200 → 20 人）；
 - 调色板现在是 **9 色**（多一个棕色），配置里队列最多就是 9 色，所以**没有关卡被跳过**了。
 
-导出结果放 `Assets/Res/SeeWho/Levels/level_XXXX.json`（**不在 Resources 里**），运行时 `LevelLoader` 通过 libra 的 `ResMgr` 按工程路径加载：
+导出结果是 **`Assets/Res/SeeWho/Levels.bytes`**（约 2.6 MB，**不在 Resources 里**），格式：
+
+```
+文件头 12 字节：magic "SWLV" + 版本 u8 + 标志 u8 + 保留 u16 + 关卡数 u32
+索引：每关 12 字节（id u32 / offset u32 / length u32）
+关卡数据：u8 width/height/colorCount/columns/visible/roadSize
+          u16 deckCount/refillCount/pathCount/roadId
+          i8 cells[] / u8 roadCells[] / u8 deck[] / u8 refill[] / u16 roadPath[]
+```
+
+运行时 `LevelLoader` 通过 libra 的 `ResMgr` 一次读进 `TextAsset.bytes`，交给 `Common/LevelPack.cs` 解析索引：
 
 ```csharp
-var handle = MyGame.G.ResMgr.LoadResSync<TextAsset>("Assets/Res/SeeWho/Levels/level_1022.json");
-var json = (handle.Asset as TextAsset).text;
+var handle = MyGame.G.ResMgr.LoadResSync<TextAsset>("Assets/Res/SeeWho/Levels.bytes");
+var pack = LevelPack.Parse((handle.Asset as TextAsset).bytes, out _);
+pack.TryDecode(1022, out var level);
 ```
 
 读不到再走 `BallGenerator` 程序生成。
@@ -205,7 +218,7 @@ cd Tools/LevelLab
 dotnet run -c Release
 ```
 
-会跑两套规则的断言（吸球、下落、生成、可通关、体力），再打印样例；全过时退出码为 0。
+会跑两套规则的断言（吸球、下落、生成、可通关、体力、二进制关卡包解析），再打印样例；全过时退出码为 0。
 
 还有一个**自动打关**自检（在编辑器里用真实取人流程打几关，检查“通关时车位和盘面都空了”）：
 

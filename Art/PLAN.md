@@ -17,8 +17,8 @@
 | 球堆核心：吸球、下落、发车、胜负 | `Common/Balls/BallGame.cs` |
 | 掉落队列：初始盘面 + 从顶部补充 | `BallGame.PullRefill` |
 | 关卡生成器（色块 + 车队 + 贪心验关） | `Common/Balls/BallGenerator.cs` |
-| 真实关卡（1001–3000，2000 关，含 initial/refill 拆分） | `Assets/Res/SeeWho/Levels` |
-| 关卡加载走 libra `ResMgr` | `Client/Game/LevelLoader.cs` |
+| 真实关卡（1001–3000，2000 关） | `Assets/Res/SeeWho/Levels.bytes`（二进制包，一个文件） |
+| 关卡加载走 libra `ResMgr` + 二进制索引 | `Client/Game/LevelLoader.cs`、`Common/LevelPack.cs` |
 | uGUI 界面（主页 / 球坑 / 循环跑道 / 四列车位 / 浮层） | `Client/Game/GameView.cs` |
 | 美术：主页背景、大巴士、18 色小人、9 张 pixelMap 底图 | `Resources/SeeWho/Art` |
 | 循环跑道（只有没跑道数据的老关卡才用）：球坑下面一条圆角环线 | `GameView.BuildLoop` / `BuildLoopPath` |
@@ -62,7 +62,7 @@
 
 ### B. 关卡数据
 
-- [x] 导出全部 **2000 关**（配置里 1001–3000 全导，每个 JSON 带 .meta）
+- [x] 导出全部 **2000 关**（配置里 1001–3000 全导，打包成 `Levels.bytes`）
 - [x] 调色板补到 **9 色**（棕色，`GameView.Palette` / `SpriteMap`；9 色覆盖全部关卡，没有跳过的了）
 - [ ] 关卡选择页 / 进度展示（现在只能顺序推进）
 
@@ -88,7 +88,7 @@
 
 - [ ] 真机资源包：`Assets/Res` 在 build 下读不到，要接 AssetBundle / 分包流程
 - [ ] 对象池：现在每次刷新重建 500+ 个 Image
-- [ ] 关卡 JSON 合并（97 个文件，2000 关会很碎）
+- [x] 关卡合并：2000 关导成一个带索引的二进制包 `Levels.bytes`（2.6 MB，一次读入）
 - [x] 自检：LevelLab（吸球/下落/生成/盘内跑道/体力）+ 自动打关（真实关卡解析）
 - [ ] `GameView` 拆分（已 1100 行）
 - [ ] 微信小游戏转换、首包 < 4MB、分包、审核
@@ -112,7 +112,7 @@
 |---|---|---|
 | `GameView` 2295 行 | 改布局难 | 拆成 Board / Bus / Hud 三个视图 |
 | 每次刷新重建全部 Image | 发车时 GC 抖动 | 换对象池，只更新位置和显隐 |
-| 关卡一关一个 JSON（2000 个文件） | 导入慢、难管 | 合并成大文件或 Addressables |
+| 关卡包一次读入 2.6 MB | 内存常驻（可接受） | 关卡再多就按章分包 |
 | 编辑器截图工具手搓 UI | 和运行时略有差异 | 抽公共的视图工厂（入口页已经改成读场景） |
 
 ---
