@@ -9,6 +9,7 @@ using System.IO;
 using System.Reflection;
 using SeeWho.Client;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -21,24 +22,33 @@ namespace SeeWho.Editor
     public static class UiPreview
     {
         /// <summary>
-        /// 渲染入口页：背景 + 标题 + 开始按钮
+        /// 渲染入口页：直接把 entry.unity 里的 EntryCanvas 渲染出来
         /// </summary>
         [MenuItem("SeeWho/截入口页预览")]
         public static void CaptureEntry()
         {
-            var root = new GameObject("EntryPreviewRoot");
+            const string scenePath = "Assets/Scenes/entry.unity";
+            var existing = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(scenePath);
+            var opened = !existing.IsValid();
+            var scene = opened ? EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive) : existing;
             Camera camera = null;
             RenderTexture target = null;
 
             try
             {
-                var entry = root.AddComponent<EntryView>();
-                entry.Build(null);
+                Canvas canvas = null;
+                foreach (var item in Object.FindObjectsOfType<Canvas>())
+                {
+                    if (item.name == "EntryCanvas")
+                    {
+                        canvas = item;
+                        break;
+                    }
+                }
 
-                var canvas = root.GetComponentInChildren<Canvas>(true);
                 if (canvas == null)
                 {
-                    Debug.LogError("入口页：没找到 Canvas");
+                    Debug.LogError("入口页：entry.unity 里没找到 EntryCanvas");
                     return;
                 }
 
@@ -94,7 +104,10 @@ namespace SeeWho.Editor
                     Object.DestroyImmediate(target);
                 }
 
-                Object.DestroyImmediate(root);
+                if (scene.IsValid())
+                {
+                    EditorSceneManager.CloseScene(scene, true);
+                }
             }
         }
 

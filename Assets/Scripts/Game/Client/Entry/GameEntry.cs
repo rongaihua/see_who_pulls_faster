@@ -36,33 +36,32 @@ namespace SeeWho.Client
         public GameView View { get; private set; }
 
         /// <summary>
-        /// 唤醒：先把界面建好，停在入口页（背景 + 开始按钮）
+        /// 入口页的画布（背景、标题、开始按钮都摆在这上面，序列化在 entry.unity 里）
+        /// </summary>
+        [SerializeField]
+        private GameObject mEntryCanvas;
+
+        /// <summary>
+        /// 唤醒：入口页本身就在场景里，这里只初始化 libra 和相机
         /// </summary>
         private void Awake()
         {
             sInstance = this;
             MyGame.G.Init();
             SetupCamera();
+        }
+
+        /// <summary>
+        /// 入口页点“开始游戏”：收起入口页，建游戏界面，停在“第 N 关”主页
+        /// </summary>
+        public void OnStartClicked()
+        {
+            if (mEntryCanvas != null)
+            {
+                mEntryCanvas.SetActive(false);
+            }
+
             CreateView();
-            ShowEntry();
-        }
-
-        /// <summary>
-        /// 入口页：背景 + 标题 + 开始按钮，点开始才进“第 N 关”主页
-        /// </summary>
-        private void ShowEntry()
-        {
-            var entryObject = new GameObject("EntryView");
-            entryObject.transform.SetParent(transform, false);
-            var entry = entryObject.AddComponent<EntryView>();
-            entry.Build(OnEntryStart);
-        }
-
-        /// <summary>
-        /// 入口页点开始：切到主页（第几关的界面）
-        /// </summary>
-        private void OnEntryStart()
-        {
             View.ShowHome();
         }
 

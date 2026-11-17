@@ -99,10 +99,12 @@ python Tools/ArtExtract/extract_art.py Art/local/wx641f825d5dce9ea9/usr/gamecach
 
 现在启动流程是**两段**：
 
-1. **入口页**（`Client/Entry/EntryView.cs`）：全屏背景 `Assets/Res/ui_texture/loading_bg.jpeg` + 标题“看谁先上车” + **开始游戏**按钮；
-2. 点开始后入口页收起，调 `GameView.ShowHome()`，出现原来的**第 N 关**主页（大巴士 + 绿色关卡按钮），再点那个按钮才真正开局。
+1. **入口页直接序列化在 `entry.unity` 里**：全屏背景 `Assets/Res/ui_texture/loading_bg.jpeg`（按 **Sprite** 导入）+ 标题“看谁先上车” + **开始游戏**按钮，都是场景里的 UI 物体，不运行时加载；
+2. 点开始后 `GameEntry.OnStartClicked()` 把入口画布 `SetActive(false)`，再 `CreateView() + View.ShowHome()`，出现原来的**第 N 关**主页（大巴士 + 绿色关卡按钮），再点那个按钮才真正开局。
 
-背景图是 **Default 类型的 JPEG（不是 Sprite）**，所以 `EntryView` 从 libra 的 `ResMgr` 读 `Texture2D`，运行时再建 `Sprite`；读不到时退回直接读工程文件（仅编辑器有效）。真机上 `Assets/Res` 需要走资源包流程，和关卡 JSON 一样。
+入口页用菜单 **SeeWho/生成入口场景**（`EntrySceneBuilder`）生成：背景、标题、按钮、EventSystem、相机都摆进场景，按钮的 `onClick` 用**持久化监听**指向 `GameEntry.OnStartClicked`，`GameEntry.mEntryCanvas` 也由它序列化好。
+
+> `loading_bg.jpeg` 的导入类型必须是 **Sprite（2D and UI）**，场景里的 Background Image 直接引用这个 Sprite；重新导入时别改回 Default，否则场景里的引用会丢。
 
 命令行生成场景：
 
@@ -228,7 +230,7 @@ Unity.exe -batchmode -quit -projectPath <工程路径> -executeMethod SeeWho.Edi
 Unity.exe -batchmode -quit -projectPath <工程路径> -executeMethod SeeWho.Editor.UiPreview.CaptureEntry
 ```
 
-输出 `Preview/ui_entry.png`（背景 + 标题 + 开始按钮）。
+输出 `Preview/ui_entry.png`（读取 `entry.unity` 里的 EntryCanvas 渲染，不改场景）。
 `ui_mid` 会先走几步、再把两辆车摆到盘内跑道上，方便检查车的大小和位置。
 
 > 预览工具里画布尺寸要**先**定成 1080×1920 再 `StartGame`：跑道折线的坐标是按画布尺寸算的，
