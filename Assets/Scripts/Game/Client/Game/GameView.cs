@@ -183,6 +183,9 @@ namespace SeeWho.Client
         private Image mLightRed;
         private Image mLightYellow;
         private Image mLightGreen;
+        private RectTransform mBarrierArm;
+        private float mBarrierAngle;
+        private float mStopDistance;
         private List<GameObject>[] mColumnViews = new List<GameObject>[0];
         private List<int>[] mColumnYs = new List<int>[0];
         private List<int>[] mColumnColors = new List<int>[0];
@@ -342,7 +345,7 @@ namespace SeeWho.Client
 
             var bus = mRoadBuses[mRoadBuses.Count - 1];
             bus.Rising = false;
-            bus.Distance = mExitDistance;
+            bus.Distance = mStopDistance;
             bus.Remaining = 0;
             bus.Full = true;
             bus.AtLight = true;
@@ -360,6 +363,11 @@ namespace SeeWho.Client
             }
 
             SetTrafficLight(true);
+            mBarrierAngle = -80f;
+            if (mBarrierArm != null)
+            {
+                mBarrierArm.localEulerAngles = new Vector3(0f, 0f, mBarrierAngle);
+            }
         }
 
         /// <summary>
@@ -1524,6 +1532,9 @@ namespace SeeWho.Client
                     mExitDistance = mLoopStops[i];
                 }
             }
+
+            // 车停在闸机后面，等灯绿了再走过闸机
+            mStopDistance = Mathf.Max(0f, mExitDistance - mCellSize * 1.2f);
         }
 
         /// <summary>
@@ -1537,7 +1548,7 @@ namespace SeeWho.Client
                 return;
             }
 
-            var center = mRoadMouthB + new Vector2(mCellSize * 1.5f, -mCellSize * 0.15f);
+            var center = mRoadMouthB + new Vector2(mCellSize * 2.2f, mCellSize * 0.1f);
 
             var pole = UiKit.CreateImage(mLoopRoot, "LightPole", null, new Color(0.30f, 0.32f, 0.35f, 1f));
             UiKit.Place(pole.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
@@ -1552,6 +1563,60 @@ namespace SeeWho.Client
             mLightGreen = CreateLightLamp(box.transform, "Green", -30f);
 
             SetTrafficLight(false);
+            BuildBarrier();
+        }
+
+        /// <summary>
+        /// 出口的栏杆闸机：红灯时横在路面上，绿灯抬起
+        /// </summary>
+        private void BuildBarrier()
+        {
+            mBarrierAngle = 0f;
+
+            var basePos = mRoadMouthB + new Vector2(mCellSize * 1.35f, -mCellSize * 0.55f);
+
+            var baseBox = UiKit.CreateImage(mLoopRoot, "BarrierBase", mRoundSprite,
+                new Color(0.25f, 0.27f, 0.30f, 1f));
+            UiKit.Place(baseBox.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                basePos, new Vector2(18f, 54f));
+
+            var arm = UiKit.CreateNode(mLoopRoot, "BarrierArm");
+            arm.anchorMin = new Vector2(0.5f, 0.5f);
+            arm.anchorMax = new Vector2(0.5f, 0.5f);
+            arm.pivot = new Vector2(1f, 0.5f);
+            arm.anchoredPosition = basePos + new Vector2(0f, 18f);
+            arm.sizeDelta = new Vector2(mCellSize * 2.7f, 12f);
+            mBarrierArm = arm;
+
+            var length = mCellSize * 2.7f;
+            const int segments = 4;
+            var segment = length / segments;
+            for (var i = 0; i < segments; i++)
+            {
+                var color = i % 2 == 0
+                    ? new Color(0.92f, 0.24f, 0.20f, 1f)
+                    : new Color(0.96f, 0.95f, 0.92f, 1f);
+                var piece = UiKit.CreateImage(arm, "Boom" + i, mRoundSprite, color);
+                UiKit.Place(piece.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                    new Vector2(-segment * (i + 0.5f), 0f), new Vector2(segment + 1f, 12f));
+            }
+        }
+
+        /// <summary>
+        /// 闸机抬杆 / 落杆
+        /// </summary>
+        /// <param name="green">绿灯就抬杆</param>
+        /// <param name="dt">这一帧的时间</param>
+        private void UpdateBarrier(bool green, float dt)
+        {
+            if (mBarrierArm == null)
+            {
+                return;
+            }
+
+            var target = green ? -80f : 0f;
+            mBarrierAngle = Mathf.MoveTowards(mBarrierAngle, target, dt * 260f);
+            mBarrierArm.localEulerAngles = new Vector3(0f, 0f, mBarrierAngle);
         }
 
         /// <summary>
@@ -1614,6 +1679,7 @@ namespace SeeWho.Client
             }
 
             SetTrafficLight(green);
+            UpdateBarrier(green, dt);
         }
 
         /// <summary>
@@ -2096,10 +2162,10 @@ namespace SeeWho.Client
                         continue;
                     }
 
-                    step = Mathf.Min(step, Mathf.Max(0f, mExitDistance - bus.Distance));
-                    if (mExitDistance - bus.Distance <= 0.01f)
+                    step = Mathf.Min(step, Mathf.Max(0f, mStopDistance - bus.Distance));
+                    if (mStopDistance - bus.Distance <= 0.01f)
                     {
-                        bus.Distance = mExitDistance;
+                        bus.Distance = mStopDistance;
                         bus.AtLight = true;
                         bus.LightWait = 0f;
                         bus.Rect.anchoredPosition = BusPoint(bus);

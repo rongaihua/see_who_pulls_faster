@@ -36,7 +36,7 @@
 | 提示按“车够得着”的格子挑列（路面周围 3 格半），避免发到死颜色 | `GameView.BuildReachMask` / `BestColumn` |
 | 金币：首通 +50 / 重复 +10，提示 20，看广告（占位）+50 | `Common/Wallet.cs`、`GameView.AwardCoins` |
 | 选关页：一页 50 关，已通关绿 / 可打黄 / 未解锁灰 | `GameView.BuildSelect` / `RebuildSelectGrid` |
-| 红绿灯：拉满的车开到出口，红灯 0.45 秒转绿再开走 | `GameView.BuildTrafficLight` / `UpdateTrafficLight` |
+| 红绿灯 + 栏杆闸机：红灯停、绿灯抬杆开走 | `GameView.BuildTrafficLight` / `UpdateTrafficLight` / `BuildBarrier` |
 | 体力：上限 5、15 分钟回 1、离线回复、第 2 关起扣 | `Common/Energy.cs`、`GameView` 左上角体力条 |
 | 车队容量和球数**严格相等**（每种颜色分别相等），通关时车位不剩车 | `export_levels.py`、`BallGenerator.BuildDeck` |
 | 自动打关自检：用真实取人流程打 6 个真实关 + 1 个生成关 | `SeeWho.Editor.UiPreview.PlayTest` |
@@ -87,7 +87,7 @@
 - [ ] 表情气泡（emoji 飘出来）
 - [ ] 音效 + 背景音乐（libra 有 `MusicMgr` / `SoundMgr`，还没接）
 - [x] 红绿灯：车拉满后先开到出口，红灯停 0.45 秒转绿再开走
-- [ ] 栏杆闸机（和红绿灯联动抬起）
+- [x] 栏杆闸机：红灯横杆、绿灯抬杆（和红绿灯同一套状态）
 - [x] 主页顶部金币 HUD（右上角，和体力对称）
 - [ ] 多分辨率适配（现在只按 1080×1920 调）
 
