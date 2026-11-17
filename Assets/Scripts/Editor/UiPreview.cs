@@ -249,6 +249,123 @@ namespace SeeWho.Editor
         }
 
         /// <summary>
+        /// 渲染选关页
+        /// </summary>
+        [MenuItem("SeeWho/截选关页预览")]
+        public static void CaptureSelect()
+        {
+            RenderSelect("Preview/ui_select.png");
+        }
+
+        /// <summary>
+        /// 渲染选关页：先生成主界面，再点开选关浮层
+        /// </summary>
+        /// <param name="path">输出路径，相对工程根目录</param>
+        private static void RenderSelect(string path)
+        {
+                // 批量出图时铺一点进度，选关页的颜色（已通关/可打/上锁）才好看；
+                // 手动点菜单不改本地存档
+                if (Application.isBatchMode)
+                {
+                    PlayerPrefs.SetInt("seewho.level", 23);
+                    PlayerPrefs.SetInt("seewho.coins", 180);
+                    for (var i = 1; i <= 12; i++)
+                    {
+                        PlayerPrefs.SetInt("seewho.cleared." + i, 1);
+                    }
+
+                    PlayerPrefs.Save();
+                }
+
+
+            var root = new GameObject("PreviewRoot");
+            Camera camera = null;
+            RenderTexture target = null;
+
+            try
+            {
+                var view = root.AddComponent<GameView>();
+
+                // GameView 的 Awake 是私有的，编辑模式下不会自己跑，这里手动调一次
+                var awake = typeof(GameView).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic);
+                if (awake != null)
+                {
+                    awake.Invoke(view, null);
+                }
+
+                var canvas = root.GetComponentInChildren<Canvas>(true);
+                if (canvas == null)
+                {
+                    Debug.LogError("没找到 Canvas");
+                    return;
+                }
+
+                var scaler = canvas.GetComponent<CanvasScaler>();
+                if (scaler != null)
+                {
+                    scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+                    scaler.scaleFactor = 1f;
+                }
+
+                var cameraObject = new GameObject("PreviewCamera");
+                camera = cameraObject.AddComponent<Camera>();
+                camera.orthographic = true;
+                camera.orthographicSize = 960f;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color(0.10f, 0.12f, 0.18f);
+                camera.transform.position = new Vector3(540f, 960f, -10f);
+
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = camera;
+                canvas.planeDistance = 5f;
+
+                target = new RenderTexture(1080, 1920, 24, RenderTextureFormat.ARGB32);
+                target.Create();
+                camera.targetTexture = target;
+                camera.Render();
+                Canvas.ForceUpdateCanvases();
+
+                view.ShowHome();
+                view.DebugOpenSelect();
+                Canvas.ForceUpdateCanvases();
+                camera.Render();
+
+                var texture = new Texture2D(1080, 1920, TextureFormat.RGBA32, false);
+                RenderTexture.active = target;
+                texture.ReadPixels(new Rect(0f, 0f, 1080f, 1920f), 0, 0);
+                texture.Apply();
+                RenderTexture.active = null;
+
+                var directory = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(directory))
+                {
+                    Directory.CreateDirectory(directory);
+                }
+
+                File.WriteAllBytes(path, texture.EncodeToPNG());
+                Object.DestroyImmediate(texture);
+
+                Debug.Log("选关页预览已输出：" + Path.GetFullPath(path));
+            }
+            finally
+            {
+                if (camera != null)
+                {
+                    camera.targetTexture = null;
+                    Object.DestroyImmediate(camera.gameObject);
+                }
+
+                if (target != null)
+                {
+                    target.Release();
+                    Object.DestroyImmediate(target);
+                }
+
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        /// <summary>
         /// 渲染指定关卡的界面
         /// </summary>
         /// <param name="level">关号</param>

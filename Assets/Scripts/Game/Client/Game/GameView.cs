@@ -87,6 +87,12 @@ namespace SeeWho.Client
         /// <summary>跑道上最多同时跑几辆车</summary>
         private const int MaxRoadBuses = 6;
 
+        /// <summary>一共几关（和关卡包里的 1001–3000 对应）</summary>
+        private const int MaxLevels = 2000;
+
+        /// <summary>选关页一页显示多少关</summary>
+        private const int SelectPerPage = 50;
+
         /// <summary>
         /// 跑道上一辆车：位置、剩余容量、这一圈拉了几个
         /// </summary>
@@ -151,6 +157,16 @@ namespace SeeWho.Client
         private Text mEnergyText;
         private float mEnergyTick;
         private int mEnergyShown = -1;
+        private Wallet mWallet;
+        private Text mCoinText;
+        private GameObject mSelect;
+        private RectTransform mSelectGrid;
+        private Text mSelectPageText;
+        private Text mSelectCoinText;
+        private int mSelectPage;
+        private bool mAwarded;
+        private Button mTopSelect;
+        private bool mPaused;
 
         private float mToastTimer;
         private float mCellSize = 60f;
@@ -188,6 +204,7 @@ namespace SeeWho.Client
             LoadAssets();
             mEnergy = LoadEnergy();
             mEnergyShown = mEnergy.Value;
+            mWallet = new Wallet(PlayerPrefs.GetInt("seewho.coins", 0));
             BuildUi();
         }
 
@@ -201,6 +218,12 @@ namespace SeeWho.Client
             mLevel = CreateLevel(number);
             mGame = BallGame.Create(mLevel);
             mFailed = false;
+            mAwarded = false;
+
+            if (mTopSelect != null)
+            {
+                mTopSelect.gameObject.SetActive(true);
+            }
 
             if (mHome != null)
             {
@@ -237,6 +260,10 @@ namespace SeeWho.Client
             mHomeLevelText.text = mStartLevel > 1 ? "继续上次的进度" : "点一下开始游戏";
             mHome.SetActive(true);
             mOverlay.SetActive(false);
+            if (mTopSelect != null)
+            {
+                mTopSelect.gameObject.SetActive(false);
+            }
         }
 
         /// <summary>
@@ -381,6 +408,11 @@ namespace SeeWho.Client
         /// </summary>
         private void Update()
         {
+            if (mPaused)
+            {
+                return;
+            }
+
             if (mToastTimer > 0f)
             {
                 mToastTimer -= Time.deltaTime;
@@ -615,6 +647,8 @@ namespace SeeWho.Client
             BuildOverlay(root);
             BuildHome(root);
             BuildEnergy(root);
+            BuildCoins(root);
+            BuildTopSelect(root);
 
             // 提示放在最后：主页和浮层显示的时候也能看见
             mToastText = UiKit.CreateText(root, "Toast", string.Empty, 38, new Color(1f, 0.95f, 0.6f, 0f),
@@ -636,6 +670,33 @@ namespace SeeWho.Client
             mEnergyText = pill.GetComponentInChildren<Text>();
 
             UpdateEnergyText();
+        }
+
+        /// <summary>
+        /// 右上角金币：显示余额，点一下当看广告 +50
+        /// </summary>
+        /// <param name="root">画布根</param>
+        private void BuildCoins(RectTransform root)
+        {
+            var pill = UiKit.CreateButton(root, "Coins", "金币 " + mWallet.Coins, 28,
+                new Color(0.12f, 0.20f, 0.32f, 0.82f), mRoundSprite, TextColor, mFont, OnCoinClicked);
+            UiKit.Place(pill.transform as RectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-20f, -168f), new Vector2(280f, 64f));
+            mCoinText = pill.GetComponentInChildren<Text>();
+
+            UpdateCoinText();
+        }
+
+        /// <summary>
+        /// 左上角「选关」：游戏中随时打开选关页（打开时暂停）
+        /// </summary>
+        /// <param name="root">画布根</param>
+        private void BuildTopSelect(RectTransform root)
+        {
+            mTopSelect = UiKit.CreateButton(root, "Select", "选关", 24,
+                new Color(0.12f, 0.20f, 0.32f, 0.82f), mRoundSprite, TextColor, mFont, OnSelectClicked);
+            UiKit.Place(mTopSelect.transform as RectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(20f, -80f), new Vector2(140f, 56f));
         }
 
         /// <summary>
@@ -839,6 +900,11 @@ namespace SeeWho.Client
                 new Color(1f, 1f, 1f, 0.92f), TextAnchor.MiddleCenter, mFont);
             UiKit.Place(mHomeLevelText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, -640f), new Vector2(800f, 60f));
+
+            var select = UiKit.CreateButton(home, "Select", "选关", 36, new Color(0.22f, 0.52f, 0.72f, 1f),
+                mRoundSprite, TextColor, mFont, OnSelectClicked);
+            UiKit.Place(select.transform as RectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -745f), new Vector2(260f, 88f));
         }
 
         /// <summary>
@@ -857,6 +923,245 @@ namespace SeeWho.Client
             }
 
             StartGame(mStartLevel);
+        }
+
+        /// <summary>
+        /// 打开选关页
+        /// </summary>
+        private void OnSelectClicked()
+        {
+            OpenSelect();
+        }
+
+        /// <summary>
+        /// 打开选关页（默认停在上次玩的进度那一页）
+        /// </summary>
+        public void OpenSelect()
+        {
+            if (mSelect != null)
+            {
+                return;
+            }
+
+            mSelectPage = Mathf.Clamp((Mathf.Max(1, mStartLevel) - 1) / SelectPerPage, 0,
+                (MaxLevels - 1) / SelectPerPage);
+            mPaused = true;
+            BuildSelect();
+        }
+
+        /// <summary>
+        /// 搭选关页：一页 50 关（10×5），按进度解锁
+        /// </summary>
+        private void BuildSelect()
+        {
+            var node = UiKit.CreateNode(mRoot, "LevelSelect");
+            UiKit.Stretch(node);
+            mSelect = node.gameObject;
+            mSelect.transform.SetAsLastSibling();
+
+            var dim = UiKit.CreateImage(node, "Dim", null, new Color(0f, 0f, 0f, 0.62f));
+            UiKit.Stretch(dim.rectTransform);
+            dim.raycastTarget = true;
+            var dimButton = dim.gameObject.AddComponent<Button>();
+            dimButton.targetGraphic = dim;
+            dimButton.onClick.AddListener(CloseSelect);
+
+            var panel = UiKit.CreateImage(node, "Panel", mRoundSprite, SandColor);
+            UiKit.Place(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(1000f, 1000f));
+            panel.raycastTarget = true;
+
+            var frame = UiKit.CreateImage(node, "Frame", mRoundSprite, GrassColor);
+            UiKit.Place(frame.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(1016f, 1016f));
+            // dim(0) / frame(1) / panel(2)：框在面板下面，只露一圈边
+            frame.transform.SetSiblingIndex(1);
+
+            var title = UiKit.CreateText(panel.transform, "Title", "选择关卡", 56,
+                new Color(0.35f, 0.22f, 0.10f, 1f), TextAnchor.MiddleCenter, mFont);
+            UiKit.Place(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 430f), new Vector2(600f, 80f));
+
+            mSelectCoinText = UiKit.CreateText(panel.transform, "Coins", "金币 " + mWallet.Coins, 28,
+                new Color(0.42f, 0.30f, 0.16f, 1f), TextAnchor.MiddleCenter, mFont);
+            UiKit.Place(mSelectCoinText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 355f), new Vector2(400f, 50f));
+
+            mSelectGrid = UiKit.CreateNode(panel.transform, "Grid");
+            UiKit.Stretch(mSelectGrid);
+
+            var prev = UiKit.CreateButton(panel.transform, "Prev", "上一页", 30, ButtonColor, mRoundSprite,
+                TextColor, mFont, () => ChangeSelectPage(-1));
+            UiKit.Place(prev.transform as RectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(-170f, -285f), new Vector2(150f, 70f));
+
+            var next = UiKit.CreateButton(panel.transform, "Next", "下一页", 30, ButtonColor, mRoundSprite,
+                TextColor, mFont, () => ChangeSelectPage(1));
+            UiKit.Place(next.transform as RectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(170f, -285f), new Vector2(150f, 70f));
+
+            mSelectPageText = UiKit.CreateText(panel.transform, "Page", string.Empty, 28,
+                new Color(0.42f, 0.30f, 0.16f, 1f), TextAnchor.MiddleCenter, mFont);
+            UiKit.Place(mSelectPageText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -285f), new Vector2(200f, 60f));
+
+            var close = UiKit.CreateButton(panel.transform, "Close", "关闭", 30,
+                new Color(0.42f, 0.36f, 0.30f, 1f), mRoundSprite, TextColor, mFont, CloseSelect);
+            UiKit.Place(close.transform as RectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -385f), new Vector2(200f, 70f));
+
+            RebuildSelectGrid();
+        }
+
+        /// <summary>
+        /// 重建当前页的 50 个关卡按钮：已通关绿色、能打黄色、没解锁灰色
+        /// </summary>
+        private void RebuildSelectGrid()
+        {
+            if (mSelectGrid == null)
+            {
+                return;
+            }
+
+            for (var i = mSelectGrid.childCount - 1; i >= 0; i--)
+            {
+                Kill(mSelectGrid.GetChild(i).gameObject);
+            }
+
+            var unlocked = Mathf.Max(1, mStartLevel);
+            var first = mSelectPage * SelectPerPage + 1;
+
+            for (var i = 0; i < SelectPerPage; i++)
+            {
+                var number = first + i;
+                if (number > MaxLevels)
+                {
+                    break;
+                }
+
+                var cleared = PlayerPrefs.GetInt("seewho.cleared." + number, 0) == 1;
+                var open = number <= unlocked;
+                var color = !open
+                    ? new Color(0.55f, 0.57f, 0.60f, 1f)
+                    : cleared
+                        ? new Color(0.36f, 0.70f, 0.30f, 1f)
+                        : new Color(0.95f, 0.68f, 0.20f, 1f);
+
+                var captured = number;
+                var button = UiKit.CreateButton(mSelectGrid, "Level" + number, number.ToString(), 30, color,
+                    mRoundSprite, TextColor, mFont, () => OnSelectLevel(captured));
+                var column = i % 10;
+                var row = i / 10;
+                UiKit.Place(button.transform as RectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                    new Vector2(-405f + column * 90f, 180f - row * 90f), new Vector2(82f, 82f));
+                button.interactable = open;
+
+                if (!open)
+                {
+                    var label = button.GetComponentInChildren<Text>();
+                    if (label != null)
+                    {
+                        label.color = new Color(1f, 1f, 1f, 0.55f);
+                    }
+                }
+            }
+
+            if (mSelectPageText != null)
+            {
+                mSelectPageText.text = (mSelectPage + 1) + " / " +
+                                       ((MaxLevels + SelectPerPage - 1) / SelectPerPage);
+            }
+
+            UpdateCoinText();
+        }
+
+        /// <summary>
+        /// 选关页翻页
+        /// </summary>
+        /// <param name="delta">翻几页</param>
+        private void ChangeSelectPage(int delta)
+        {
+            var pages = (MaxLevels + SelectPerPage - 1) / SelectPerPage;
+            var page = Mathf.Clamp(mSelectPage + delta, 0, pages - 1);
+            if (page == mSelectPage)
+            {
+                return;
+            }
+
+            mSelectPage = page;
+            RebuildSelectGrid();
+        }
+
+        /// <summary>
+        /// 选了一关：解锁的才让进，进去照样扣体力
+        /// </summary>
+        /// <param name="number">关号</param>
+        private void OnSelectLevel(int number)
+        {
+            if (number < 1 || number > MaxLevels || number > mStartLevel)
+            {
+                return;
+            }
+
+            if (!TryEnterLevel(number))
+            {
+                return;
+            }
+
+            CloseSelect();
+            if (mHome != null)
+            {
+                mHome.SetActive(false);
+            }
+
+            StartGame(number);
+        }
+
+        /// <summary>
+        /// 关闭选关页
+        /// </summary>
+        public void CloseSelect()
+        {
+            if (mSelect == null)
+            {
+                return;
+            }
+
+            Kill(mSelect);
+            mSelect = null;
+            mSelectGrid = null;
+            mSelectPageText = null;
+            mSelectCoinText = null;
+            mPaused = false;
+        }
+
+        /// <summary>
+        /// 编辑模式下 Destroy 不生效，预览工具要用 DestroyImmediate
+        /// </summary>
+        /// <param name="go">要删的节点</param>
+        private static void Kill(GameObject go)
+        {
+            if (go == null)
+            {
+                return;
+            }
+
+            if (Application.isPlaying)
+            {
+                Object.Destroy(go);
+            }
+            else
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        /// <summary>
+        /// 预览工具用：打开选关页
+        /// </summary>
+        public void DebugOpenSelect()
+        {
+            OpenSelect();
         }
 
         /// <summary>
@@ -938,7 +1243,10 @@ namespace SeeWho.Client
 
             if (mGame.IsWin)
             {
-                ShowOverlay("通关！", "发了 " + mGame.Dispatched + " 辆车", "下一关");
+                var reward = AwardCoins();
+                ShowOverlay("通关！",
+                    "发了 " + mGame.Dispatched + " 辆车" + (reward > 0 ? "\n金币 +" + reward : string.Empty),
+                    "下一关");
             }
             else if (mFailed)
             {
@@ -2273,6 +2581,78 @@ namespace SeeWho.Client
         }
 
         /// <summary>
+        /// 点金币：原作是看广告 / 商店，这里先当看广告 +50
+        /// </summary>
+        private void OnCoinClicked()
+        {
+            if (mWallet == null)
+            {
+                return;
+            }
+
+            mWallet.Add(Wallet.AdReward);
+            SaveCoins();
+            UpdateCoinText();
+            ShowToast("看广告 +" + Wallet.AdReward + " 金币（广告还没接）");
+        }
+
+        /// <summary>
+        /// 存金币
+        /// </summary>
+        private void SaveCoins()
+        {
+            PlayerPrefs.SetInt("seewho.coins", mWallet.Coins);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>
+        /// 刷新金币显示（HUD 和选关页）
+        /// </summary>
+        private void UpdateCoinText()
+        {
+            if (mWallet == null)
+            {
+                return;
+            }
+
+            if (mCoinText != null)
+            {
+                mCoinText.text = "金币 " + mWallet.Coins;
+            }
+
+            if (mSelectCoinText != null)
+            {
+                mSelectCoinText.text = "金币 " + mWallet.Coins;
+            }
+        }
+
+        /// <summary>
+        /// 通关奖励：第一次 +50，重复 +10；顺便解锁下一关
+        /// </summary>
+        /// <returns>这局加了多少金币</returns>
+        private int AwardCoins()
+        {
+            if (mAwarded)
+            {
+                return 0;
+            }
+
+            mAwarded = true;
+
+            var key = "seewho.cleared." + mNumber;
+            var first = PlayerPrefs.GetInt(key, 0) == 0;
+            var reward = first ? Wallet.FirstClearReward : Wallet.ReplayReward;
+            mWallet.Add(reward);
+            PlayerPrefs.SetInt(key, 1);
+            PlayerPrefs.SetInt("seewho.level",
+                Mathf.Max(PlayerPrefs.GetInt("seewho.level", 1), mNumber + 1));
+            mStartLevel = Mathf.Max(mStartLevel, mNumber + 1);
+            SaveCoins();
+            UpdateCoinText();
+            return reward;
+        }
+
+        /// <summary>
         /// 进关前扣体力：第 1 关免费，体力不够就提示
         /// </summary>
         /// <param name="number">要进的关</param>
@@ -2312,6 +2692,24 @@ namespace SeeWho.Client
             {
                 ShowToast("这局已经没救了，重开吧");
                 return;
+            }
+
+            if (mRoadBuses.Count >= MaxRoadBuses)
+            {
+                ShowToast("跑道上的车满了，等一辆出去再提示");
+                return;
+            }
+
+            if (mWallet != null && !mWallet.TrySpend(Wallet.HintCost))
+            {
+                ShowToast("金币不够（提示要 " + Wallet.HintCost + "），点右上角看广告 +" + Wallet.AdReward);
+                return;
+            }
+
+            if (mWallet != null)
+            {
+                SaveCoins();
+                UpdateCoinText();
             }
 
             Dispatch(best, true);

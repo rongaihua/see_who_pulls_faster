@@ -39,6 +39,7 @@ namespace LevelLab
             TestBallAbsorbAndDrop();
             TestBallRoadDropAndRefill();
             TestEnergy();
+            TestWallet();
             TestLevelPack();
             TestBallGeneration();
             PrintBallSample();
@@ -483,6 +484,27 @@ namespace LevelLab
         {
             energy.Refresh(now);
             return energy.Value;
+        }
+
+        /// <summary>
+        /// 金币：加、扣、买不起不扣
+        /// </summary>
+        private static void TestWallet()
+        {
+            var wallet = new Wallet(100);
+            Check("金币：初始 100", wallet.Coins == 100);
+            Check("金币：提示 20 扣得起", wallet.TrySpend(Wallet.HintCost) && wallet.Coins == 80);
+            Check("金币：不够不扣", !wallet.TrySpend(1000) && wallet.Coins == 80);
+
+            wallet.Add(Wallet.FirstClearReward);
+            Check("金币：首通 +50", wallet.Coins == 130);
+
+            wallet.Add(-5);
+            Check("金币：加负数不变", wallet.Coins == 130);
+
+            var empty = new Wallet(-5);
+            Check("金币：负数归零", empty.Coins == 0);
+            Check("金币：买不起", !empty.CanAfford(Wallet.HintCost) && !empty.TrySpend(Wallet.HintCost));
         }
 
         /// <summary>
