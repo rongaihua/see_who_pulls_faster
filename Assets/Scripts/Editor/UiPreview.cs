@@ -433,6 +433,9 @@ namespace SeeWho.Editor
                     // 顺便把两辆车摆到盘内跑道上（一左一右两条车道），检查车距和车道
                     view.DebugPlaceRoadBus(0, 300f);
                     view.DebugPlaceRoadBus(2, 340f);
+
+                    // 出口摆一辆拉满的车，检查红灯转绿灯
+                    view.DebugPlaceFullBusAtLight();
                 }
 
                 Canvas.ForceUpdateCanvases();

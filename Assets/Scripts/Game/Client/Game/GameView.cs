@@ -113,6 +113,9 @@ namespace SeeWho.Client
             public Vector2 RiseFrom;
             public Vector2 RiseTo;
             public bool Exiting;
+            public bool Full;
+            public bool AtLight;
+            public float LightWait;
             public float ExitT;
             public Vector2 ExitFrom;
             public Vector2 ExitTo;
@@ -175,6 +178,11 @@ namespace SeeWho.Client
         private Vector2 mRoadMouthA;
         private Vector2 mRoadMouthB;
         private bool[] mReachMask = new bool[0];
+        private float mExitDistance;
+        private float mLightGreenTimer;
+        private Image mLightRed;
+        private Image mLightYellow;
+        private Image mLightGreen;
         private List<GameObject>[] mColumnViews = new List<GameObject>[0];
         private List<int>[] mColumnYs = new List<int>[0];
         private List<int>[] mColumnColors = new List<int>[0];
@@ -314,6 +322,44 @@ namespace SeeWho.Client
             {
                 bus.Rect.anchoredPosition = BusPoint(bus);
             }
+        }
+
+        /// <summary>
+        /// 预览工具用：在出口摆一辆拉满的车，顺便把灯打绿
+        /// </summary>
+        public void DebugPlaceFullBusAtLight()
+        {
+            if (mGame == null || mLevel == null || mExitDistance <= 0f)
+            {
+                return;
+            }
+
+            Dispatch(0, false);
+            if (mRoadBuses.Count == 0)
+            {
+                return;
+            }
+
+            var bus = mRoadBuses[mRoadBuses.Count - 1];
+            bus.Rising = false;
+            bus.Distance = mExitDistance;
+            bus.Remaining = 0;
+            bus.Full = true;
+            bus.AtLight = true;
+            bus.LightWait = 0.5f;
+            bus.Angle = PathAngle(bus.Distance);
+            ApplyBusRotation(bus);
+            if (bus.Rect != null)
+            {
+                bus.Rect.anchoredPosition = BusPoint(bus);
+            }
+
+            if (bus.Label != null)
+            {
+                bus.Label.text = "0";
+            }
+
+            SetTrafficLight(true);
         }
 
         /// <summary>
@@ -1317,6 +1363,7 @@ namespace SeeWho.Client
                 UiKit.Clear(mLoopRoot);
                 BuildBoardRoad();
                 BuildRoadPath();
+                BuildTrafficLight();
             }
             else
             {
@@ -1466,6 +1513,107 @@ namespace SeeWho.Client
             {
                 AppendPoint(dense[i]);
             }
+
+            // 出口（roadPath 的最后一个点）在环上的弧长：车拉满后先开到这儿，等绿灯再出场
+            mExitDistance = 0f;
+            for (var i = 0; i < mLoopPath.Count; i++)
+            {
+                if (Vector2.Distance(mLoopPath[i], mRoadMouthB) <= mCellSize * 0.6f)
+                {
+                    // 取最后一个匹配：入口和出口挨得很近时也不会取错
+                    mExitDistance = mLoopStops[i];
+                }
+            }
+        }
+
+        /// <summary>
+        /// 出口的红绿灯：车拉满开到出口先停一下（红灯），过 0.45 秒转绿再开走
+        /// </summary>
+        private void BuildTrafficLight()
+        {
+            mLightGreenTimer = 0f;
+            if (mLoopPath.Count == 0)
+            {
+                return;
+            }
+
+            var center = mRoadMouthB + new Vector2(mCellSize * 1.5f, -mCellSize * 0.15f);
+
+            var pole = UiKit.CreateImage(mLoopRoot, "LightPole", null, new Color(0.30f, 0.32f, 0.35f, 1f));
+            UiKit.Place(pole.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                center + new Vector2(0f, -44f), new Vector2(10f, 76f));
+
+            var box = UiKit.CreateImage(mLoopRoot, "LightBox", mRoundSprite, new Color(0.10f, 0.11f, 0.14f, 1f));
+            UiKit.Place(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                center, new Vector2(40f, 96f));
+
+            mLightRed = CreateLightLamp(box.transform, "Red", 30f);
+            mLightYellow = CreateLightLamp(box.transform, "Yellow", 0f);
+            mLightGreen = CreateLightLamp(box.transform, "Green", -30f);
+
+            SetTrafficLight(false);
+        }
+
+        /// <summary>
+        /// 造一个灯珠
+        /// </summary>
+        /// <param name="parent">灯箱</param>
+        /// <param name="name">名字</param>
+        /// <param name="y">竖直位置</param>
+        /// <returns>灯珠</returns>
+        private Image CreateLightLamp(Transform parent, string name, float y)
+        {
+            var lamp = UiKit.CreateImage(parent, name, mRoundSprite, Color.white);
+            UiKit.Place(lamp.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, y), new Vector2(24f, 24f));
+            return lamp;
+        }
+
+        /// <summary>
+        /// 切换红绿灯
+        /// </summary>
+        /// <param name="green">true 绿灯，false 红灯</param>
+        private void SetTrafficLight(bool green)
+        {
+            if (mLightRed == null || mLightYellow == null || mLightGreen == null)
+            {
+                return;
+            }
+
+            mLightRed.color = green
+                ? new Color(0.22f, 0.08f, 0.08f, 1f)
+                : new Color(0.95f, 0.26f, 0.22f, 1f);
+            mLightYellow.color = new Color(0.42f, 0.34f, 0.10f, 1f);
+            mLightGreen.color = green
+                ? new Color(0.30f, 0.92f, 0.36f, 1f)
+                : new Color(0.10f, 0.34f, 0.16f, 1f);
+        }
+
+        /// <summary>
+        /// 每帧维护红绿灯状态：有车在出口等灯或刚开走时是绿灯
+        /// </summary>
+        /// <param name="dt">这一帧的时间</param>
+        private void UpdateTrafficLight(float dt)
+        {
+            if (mLightGreenTimer > 0f)
+            {
+                mLightGreenTimer -= dt;
+            }
+
+            var green = mLightGreenTimer > 0f;
+            if (!green)
+            {
+                for (var i = 0; i < mRoadBuses.Count; i++)
+                {
+                    if (mRoadBuses[i].AtLight && mRoadBuses[i].LightWait >= 0.45f)
+                    {
+                        green = true;
+                        break;
+                    }
+                }
+            }
+
+            SetTrafficLight(green);
         }
 
         /// <summary>
@@ -1862,6 +2010,7 @@ namespace SeeWho.Client
         {
             if (mRoadBuses.Count == 0)
             {
+                UpdateTrafficLight(dt);
                 return;
             }
 
@@ -1913,12 +2062,49 @@ namespace SeeWho.Client
                     continue;
                 }
 
+                // 拉满的车不再拉人，先开到出口等绿灯
+                if (bus.AtLight)
+                {
+                    bus.LightWait += dt;
+                    bus.Rect.anchoredPosition = BusPoint(bus);
+                    if (bus.LightWait >= 0.8f)
+                    {
+                        mLightGreenTimer = 0.7f;
+                        StartExit(bus);
+                    }
+
+                    continue;
+                }
+
                 // 前车太近就跟着走（保持车距），不要叠成一串
                 var step = RoadSpeed * dt;
                 var gap = GapAhead(bus);
                 if (gap < float.MaxValue)
                 {
                     step = Mathf.Min(step, Mathf.Max(0f, gap - BusGap));
+                }
+
+                // 拉满的车要开到出口（roadPath 的最后一个点），到了就停下等灯
+                if (bus.Full && mExitDistance > 0f)
+                {
+                    if (bus.Distance > mExitDistance + 0.5f)
+                    {
+                        // 已经开过出口（在回程段），就在这儿等灯开走
+                        bus.AtLight = true;
+                        bus.LightWait = 0.45f;
+                        bus.Rect.anchoredPosition = BusPoint(bus);
+                        continue;
+                    }
+
+                    step = Mathf.Min(step, Mathf.Max(0f, mExitDistance - bus.Distance));
+                    if (mExitDistance - bus.Distance <= 0.01f)
+                    {
+                        bus.Distance = mExitDistance;
+                        bus.AtLight = true;
+                        bus.LightWait = 0f;
+                        bus.Rect.anchoredPosition = BusPoint(bus);
+                        continue;
+                    }
                 }
 
                 bus.Distance = Mathf.Repeat(bus.Distance + step, mLoopLength);
@@ -1952,9 +2138,11 @@ namespace SeeWho.Client
 
                 if (bus.Remaining <= 0)
                 {
-                    StartExit(bus);
+                    bus.Full = true;
                 }
             }
+
+            UpdateTrafficLight(dt);
 
             // 跑道满员、而且每辆车都绕完一圈没拉到人 —— 这局是真卡住了
             if (!mFailed && mRoadBuses.Count >= MaxRoadBuses)
