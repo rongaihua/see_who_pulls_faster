@@ -313,9 +313,9 @@ namespace SeeWho.Editor
                 {
                     view.DebugAutoPlay(6);
 
-                    // 顺便把两辆车摆到盘内跑道上，检查车的大小和在路上的位置
-                    view.DebugPlaceRoadBus(0, 260f);
-                    view.DebugPlaceRoadBus(2, 900f);
+                    // 顺便把两辆车摆到盘内跑道上（一左一右两条车道），检查车距和车道
+                    view.DebugPlaceRoadBus(0, 300f);
+                    view.DebugPlaceRoadBus(2, 340f);
                 }
 
                 Canvas.ForceUpdateCanvases();

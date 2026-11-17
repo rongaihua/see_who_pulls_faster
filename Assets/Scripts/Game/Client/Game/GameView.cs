@@ -111,6 +111,7 @@ namespace SeeWho.Client
             public Vector2 ExitFrom;
             public Vector2 ExitTo;
             public float Angle;
+            public float LaneOffset;
         }
 
         private Font mFont;
@@ -157,6 +158,7 @@ namespace SeeWho.Client
         private float mBoardCenterCanvasY;
         private Vector2 mRoadMouthA;
         private Vector2 mRoadMouthB;
+        private bool[] mReachMask = new bool[0];
         private List<GameObject>[] mColumnViews = new List<GameObject>[0];
         private List<int>[] mColumnYs = new List<int>[0];
         private List<int>[] mColumnColors = new List<int>[0];
@@ -283,7 +285,7 @@ namespace SeeWho.Client
             ApplyBusRotation(bus);
             if (bus.Rect != null)
             {
-                bus.Rect.anchoredPosition = PathPoint(bus.Distance);
+                bus.Rect.anchoredPosition = BusPoint(bus);
             }
         }
 
@@ -1014,6 +1016,8 @@ namespace SeeWho.Client
                 BuildLoop();
             }
 
+            BuildReachMask();
+
             mColumnViews = new List<GameObject>[mLevel.Width];
             mColumnYs = new List<int>[mLevel.Width];
             mColumnColors = new List<int>[mLevel.Width];
@@ -1071,6 +1075,51 @@ namespace SeeWho.Client
                         var block = UiKit.CreateImage(mBoardRoot, prefix + x + "_" + y, null, color);
                         UiKit.Place(block.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                             BallPosition(x, y), size);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// 提示用：标出“车在跑道上够得着”的格子（路面周围 3 格半）。
+        /// 提示和自动打关都按这张图挑列，避免把车发到当前根本拉不到人的颜色上。
+        /// </summary>
+        private void BuildReachMask()
+        {
+            mReachMask = new bool[mLevel.CellCount];
+            if (!mLevel.HasRoad)
+            {
+                return;
+            }
+
+            var radius = Mathf.CeilToInt(ReachCells);
+            for (var y = 0; y < mLevel.Height; y++)
+            {
+                for (var x = 0; x < mLevel.Width; x++)
+                {
+                    if (!mLevel.IsRoad(x, y))
+                    {
+                        continue;
+                    }
+
+                    for (var dy = -radius; dy <= radius; dy++)
+                    {
+                        for (var dx = -radius; dx <= radius; dx++)
+                        {
+                            if (dx * dx + dy * dy > 12)
+                            {
+                                continue;
+                            }
+
+                            var nx = x + dx;
+                            var ny = y + dy;
+                            if (nx < 0 || ny < 0 || nx >= mLevel.Width || ny >= mLevel.Height)
+                            {
+                                continue;
+                            }
+
+                            mReachMask[mLevel.Index(nx, ny)] = true;
+                        }
                     }
                 }
             }
@@ -1388,6 +1437,9 @@ namespace SeeWho.Client
             var slotCanvas = new Vector2(CanvasWidth * 0.5f + columnX,
                 BusRootBottom + (slots - 1) * BusSpacing + 8f + BusHeight * 0.5f);
 
+            // 两条车道：偶数辆走左道（+0.5 格），奇数辆走右道（-0.5 格）
+            var laneOffset = mRoadBuses.Count % 2 == 0 ? 0.5f : -0.5f;
+
             // 路上的车只有跑道一格宽、两格长，不然会盖住一整排人
             var busWidth = mCellSize * 1.9f;
             var busHeight = mCellSize * 1.05f;
@@ -1406,8 +1458,9 @@ namespace SeeWho.Client
                 Color = front.Value.Color,
                 Remaining = front.Value.Capacity,
                 Rising = true,
+                LaneOffset = laneOffset,
                 RiseFrom = ToCanvasLocal(slotCanvas),
-                RiseTo = RisePointFor(columnX),
+                RiseTo = RisePointFor(columnX, laneOffset),
             };
 
             mRoadBuses.Add(bus);
@@ -1419,19 +1472,20 @@ namespace SeeWho.Client
         }
 
         /// <summary>
-        /// 车从车位升上来之后落在跑道的哪里：固定落在折线起点（入口），
+        /// 车从车位升上来之后落在跑道的哪里：固定落在折线起点（入口）的对应车道上，
         /// 这样车一上来就是沿路往前开，不会先去走盘底的回程段
         /// </summary>
         /// <param name="columnX">车位列的画布 x（只有老关卡的圆角环用得上）</param>
+        /// <param name="laneOffset">车道偏移（±0.5 格）</param>
         /// <returns>跑道本地坐标</returns>
-        private Vector2 RisePointFor(float columnX)
+        private Vector2 RisePointFor(float columnX, float laneOffset)
         {
             if (!mLevel.HasRoad || mLoopPath.Count == 0)
             {
                 return ToCanvasLocal(new Vector2(columnX, mLoopTopCanvas - LoopHeight + RoadBand * 0.5f));
             }
 
-            return mRoadMouthA;
+            return mRoadMouthA + PathNormal(0f) * (laneOffset * mCellSize);
         }
 
         /// <summary>
@@ -1566,7 +1620,7 @@ namespace SeeWho.Client
                 bus.Angle = Mathf.LerpAngle(bus.Angle, angle, Mathf.Clamp01(dt * 8f));
                 ApplyBusRotation(bus);
 
-                bus.Rect.anchoredPosition = PathPoint(bus.Distance);
+                bus.Rect.anchoredPosition = BusPoint(bus);
 
                 if (bus.LapDistance >= mLoopLength)
                 {
@@ -1648,7 +1702,8 @@ namespace SeeWho.Client
             for (var i = 0; i < mRoadBuses.Count; i++)
             {
                 var other = mRoadBuses[i];
-                if (other == bus || other.Rising || other.Exiting || other.Rect == null)
+                if (other == bus || other.Rising || other.Exiting || other.Rect == null ||
+                    Mathf.Abs(other.LaneOffset - bus.LaneOffset) > 0.1f)
                 {
                     continue;
                 }
@@ -1679,7 +1734,8 @@ namespace SeeWho.Client
             for (var i = 0; i < mRoadBuses.Count; i++)
             {
                 var other = mRoadBuses[i];
-                if (other == self || other.Rising || other.Exiting || other.Rect == null)
+                if (other == self || other.Rising || other.Exiting || other.Rect == null ||
+                    Mathf.Abs(other.LaneOffset - self.LaneOffset) > 0.1f)
                 {
                     continue;
                 }
@@ -1711,6 +1767,38 @@ namespace SeeWho.Client
             return direction.sqrMagnitude > 0.0001f
                 ? Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg
                 : 0f;
+        }
+
+        /// <summary>
+        /// 跑道在某个弧长处的左法线（单位向量，本地坐标）
+        /// </summary>
+        /// <param name="distance">弧长</param>
+        /// <returns>法线</returns>
+        private Vector2 PathNormal(float distance)
+        {
+            if (mLoopPath.Count < 2)
+            {
+                return Vector2.up;
+            }
+
+            var direction = PathPoint(distance + 12f) - PathPoint(distance);
+            if (direction.sqrMagnitude < 0.0001f)
+            {
+                return Vector2.up;
+            }
+
+            direction.Normalize();
+            return new Vector2(-direction.y, direction.x);
+        }
+
+        /// <summary>
+        /// 车在跑道上的实际位置（中心线 + 车道偏移）
+        /// </summary>
+        /// <param name="bus">车</param>
+        /// <returns>本地坐标</returns>
+        private Vector2 BusPoint(RoadBus bus)
+        {
+            return PathPoint(bus.Distance) + PathNormal(bus.Distance) * (bus.LaneOffset * mCellSize);
         }
 
         /// <summary>
@@ -2264,13 +2352,12 @@ namespace SeeWho.Client
         }
 
         /// <summary>
-        /// 哪一列的车现在拉得到最多人（只看跑道够得着的那几行）
+        /// 哪一列的车现在拉得到最多人（按“车够得着”的格子算，不是只看底部几行）
         /// </summary>
         private int BestColumn()
         {
             var best = -1;
             var bestCount = 0;
-            var reachRows = Mathf.CeilToInt(ReachCells);
 
             for (var column = 0; column < mLevel.Columns; column++)
             {
@@ -2281,13 +2368,27 @@ namespace SeeWho.Client
                 }
 
                 var count = 0;
-                for (var y = 0; y < reachRows && y < mLevel.Height; y++)
+                if (mReachMask.Length == mLevel.CellCount)
                 {
-                    for (var x = 0; x < mLevel.Width; x++)
+                    for (var i = 0; i < mLevel.CellCount; i++)
                     {
-                        if (mGame.Cells[mLevel.Index(x, y)] == bus.Value.Color)
+                        if (mReachMask[i] && mGame.Cells[i] == bus.Value.Color)
                         {
                             count++;
+                        }
+                    }
+                }
+                else
+                {
+                    var reachRows = Mathf.CeilToInt(ReachCells);
+                    for (var y = 0; y < reachRows && y < mLevel.Height; y++)
+                    {
+                        for (var x = 0; x < mLevel.Width; x++)
+                        {
+                            if (mGame.Cells[mLevel.Index(x, y)] == bus.Value.Color)
+                            {
+                                count++;
+                            }
                         }
                     }
                 }

@@ -132,6 +132,35 @@ def rasterize(points, size):
     return cells
 
 
+def offset_path(points, offset):
+    """把折线沿法线平移 offset 格（用来铺两条车道的路面）。"""
+    result = []
+    for index, (x, y) in enumerate(points):
+        if index == 0:
+            ax, ay = points[0]
+            bx, by = points[1]
+        elif index == len(points) - 1:
+            ax, ay = points[index - 1]
+            bx, by = points[index]
+        else:
+            ax, ay = points[index - 1]
+            bx, by = points[index + 1]
+
+        dx = bx - ax
+        dy = by - ay
+        length = math.hypot(dx, dy)
+        if length < 1e-6:
+            result.append((x, y))
+            continue
+
+        # 左法线；正 offset 在前进方向左边
+        nx = -dy / length
+        ny = dx / length
+        result.append((x + nx * offset, y + ny * offset))
+
+    return result
+
+
 def fill_blobs(cells, counts, rng):
     """把颜色铺成色块：随机挑种子，然后往四邻的空格长。
 
@@ -240,11 +269,11 @@ def build_level(level_id, level, roads):
     road_cfg = roads.get(str(road_id)) or {}
     gate = gate_cells(road_cfg)
     path = road_path(road_cfg, gate)
-    path_cells = rasterize(path, GATE_SIZE) if path else []
-
-    # 跑道格：优先用折线铺出来的路面（保证和车的路线一致），没有折线才退回 gate
-    if path_cells:
-        road_cells = set(path_cells)
+    # 路面两条车道：中心线左右各 0.5 格，并起来就是 2 格宽的路；
+    # 两条车道在 Unity 里也是按 ±0.5 格跑的，所以路和车仍然对得上
+    if path:
+        road_cells = set(rasterize(offset_path(path, 0.5), GATE_SIZE))
+        road_cells |= set(rasterize(offset_path(path, -0.5), GATE_SIZE))
     else:
         road_cells = set(gate)
 
