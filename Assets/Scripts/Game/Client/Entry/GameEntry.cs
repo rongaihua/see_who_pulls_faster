@@ -36,7 +36,7 @@ namespace SeeWho.Client
         public GameView View { get; private set; }
 
         /// <summary>
-        /// 唤醒：先把界面建好，停在开始界面
+        /// 唤醒：先把界面建好，停在入口页（背景 + 开始按钮）
         /// </summary>
         private void Awake()
         {
@@ -44,6 +44,25 @@ namespace SeeWho.Client
             MyGame.G.Init();
             SetupCamera();
             CreateView();
+            ShowEntry();
+        }
+
+        /// <summary>
+        /// 入口页：背景 + 标题 + 开始按钮，点开始才进“第 N 关”主页
+        /// </summary>
+        private void ShowEntry()
+        {
+            var entryObject = new GameObject("EntryView");
+            entryObject.transform.SetParent(transform, false);
+            var entry = entryObject.AddComponent<EntryView>();
+            entry.Build(OnEntryStart);
+        }
+
+        /// <summary>
+        /// 入口页点开始：切到主页（第几关的界面）
+        /// </summary>
+        private void OnEntryStart()
+        {
             View.ShowHome();
         }
 

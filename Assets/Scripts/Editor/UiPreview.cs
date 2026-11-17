@@ -21,6 +21,84 @@ namespace SeeWho.Editor
     public static class UiPreview
     {
         /// <summary>
+        /// 渲染入口页：背景 + 标题 + 开始按钮
+        /// </summary>
+        [MenuItem("SeeWho/截入口页预览")]
+        public static void CaptureEntry()
+        {
+            var root = new GameObject("EntryPreviewRoot");
+            Camera camera = null;
+            RenderTexture target = null;
+
+            try
+            {
+                var entry = root.AddComponent<EntryView>();
+                entry.Build(null);
+
+                var canvas = root.GetComponentInChildren<Canvas>(true);
+                if (canvas == null)
+                {
+                    Debug.LogError("入口页：没找到 Canvas");
+                    return;
+                }
+
+                var scaler = canvas.GetComponent<CanvasScaler>();
+                if (scaler != null)
+                {
+                    scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+                    scaler.scaleFactor = 1f;
+                }
+
+                var cameraObject = new GameObject("EntryCamera");
+                camera = cameraObject.AddComponent<Camera>();
+                camera.orthographic = true;
+                camera.orthographicSize = 960f;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color(0.10f, 0.12f, 0.18f);
+                camera.transform.position = new Vector3(540f, 960f, -10f);
+
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = camera;
+                canvas.planeDistance = 5f;
+
+                target = new RenderTexture(1080, 1920, 24, RenderTextureFormat.ARGB32);
+                target.Create();
+                camera.targetTexture = target;
+                camera.Render();
+                Canvas.ForceUpdateCanvases();
+                camera.Render();
+
+                var texture = new Texture2D(1080, 1920, TextureFormat.RGBA32, false);
+                RenderTexture.active = target;
+                texture.ReadPixels(new Rect(0f, 0f, 1080f, 1920f), 0, 0);
+                texture.Apply();
+                RenderTexture.active = null;
+
+                Directory.CreateDirectory("Preview");
+                File.WriteAllBytes("Preview/ui_entry.png", texture.EncodeToPNG());
+                Object.DestroyImmediate(texture);
+
+                Debug.Log("入口页预览已输出：" + Path.GetFullPath("Preview/ui_entry.png"));
+            }
+            finally
+            {
+                if (camera != null)
+                {
+                    camera.targetTexture = null;
+                    Object.DestroyImmediate(camera.gameObject);
+                }
+
+                if (target != null)
+                {
+                    target.Release();
+                    Object.DestroyImmediate(target);
+                }
+
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        /// <summary>
         /// 渲染三张预览图
         /// </summary>
         [MenuItem("SeeWho/截界面预览")]

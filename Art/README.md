@@ -95,13 +95,22 @@ python Tools/ArtExtract/extract_art.py Art/local/wx641f825d5dce9ea9/usr/gamecach
 
 ## 入口场景
 
-打开工程后点菜单 **SeeWho/生成入口场景**，会生成 `Assets/Scenes/entry.unity` 并加进 Build Settings。场景里只有一个挂着 `GameEntry` 的 Entry 物体，`GameEntry` 负责初始化 libra 的 `MyGame.G`、准备相机，然后起一局。
+打开工程后点菜单 **SeeWho/生成入口场景**，会生成 `Assets/Scenes/entry.unity` 并加进 Build Settings。场景里只有一个挂着 `GameEntry` 的 Entry 物体，`GameEntry` 负责初始化 libra 的 `MyGame.G`、准备相机。
 
-命令行生成（CI / 无界面）：
+现在启动流程是**两段**：
+
+1. **入口页**（`Client/Entry/EntryView.cs`）：全屏背景 `Assets/Res/ui_texture/loading_bg.jpeg` + 标题“看谁先上车” + **开始游戏**按钮；
+2. 点开始后入口页收起，调 `GameView.ShowHome()`，出现原来的**第 N 关**主页（大巴士 + 绿色关卡按钮），再点那个按钮才真正开局。
+
+背景图是 **Default 类型的 JPEG（不是 Sprite）**，所以 `EntryView` 从 libra 的 `ResMgr` 读 `Texture2D`，运行时再建 `Sprite`；读不到时退回直接读工程文件（仅编辑器有效）。真机上 `Assets/Res` 需要走资源包流程，和关卡 JSON 一样。
+
+命令行生成场景：
 
 ```bash
 Unity.exe -batchmode -quit -projectPath <工程路径> -executeMethod SeeWho.Editor.EntrySceneBuilder.Build
 ```
+
+入口页也可以单独截一张预览图（见后面“界面预览”）。
 
 ## 球堆玩法（`Common/Balls`）
 
@@ -213,6 +222,13 @@ Unity.exe -batchmode -quit -projectPath <工程路径> -executeMethod SeeWho.Edi
 ```
 
 输出到工程根目录的 `Preview/ui_easy.png`、`ui_hard.png`、`ui_mid.png`。
+入口页单独出图：
+
+```bash
+Unity.exe -batchmode -quit -projectPath <工程路径> -executeMethod SeeWho.Editor.UiPreview.CaptureEntry
+```
+
+输出 `Preview/ui_entry.png`（背景 + 标题 + 开始按钮）。
 `ui_mid` 会先走几步、再把两辆车摆到盘内跑道上，方便检查车的大小和位置。
 
 > 预览工具里画布尺寸要**先**定成 1080×1920 再 `StartGame`：跑道折线的坐标是按画布尺寸算的，
