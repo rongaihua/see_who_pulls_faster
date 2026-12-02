@@ -679,11 +679,33 @@ namespace Tzxc.Client
                 return;
             }
 
+            if (box.LinkGroup != 0)
+            {
+                var partner = mGame.FindLinkedPartner(box);
+                if (partner == null)
+                {
+                    TzxcAudio.PlayTapFail();
+                    mEntry.Toast("联动盒子还在等同组伙伴到队首");
+                    return;
+                }
+
+                if (partner.Row > 1)
+                {
+                    TzxcAudio.PlayTapFail();
+                    mEntry.Toast("联动伙伴还在队列下面");
+                    return;
+                }
+            }
+
             var placements = mGame.PlaceBox(box);
             if (placements == null)
             {
                 TzxcAudio.PlayTapFail();
-                mEntry.Toast(box.Row != 0 ? "只能点每列最前面的盒子" : "没有空车位");
+                mEntry.Toast(box.Row != 0
+                    ? "只能点每列最前面的盒子"
+                    : box.LinkGroup != 0
+                        ? "联动盒子需要两个相邻空车位"
+                        : "没有空车位");
                 return;
             }
 
