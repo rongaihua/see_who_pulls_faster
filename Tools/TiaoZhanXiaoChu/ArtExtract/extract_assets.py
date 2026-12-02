@@ -224,7 +224,7 @@ def main() -> int:
     make_background(os.path.join(out_art, "bg_game.png"), (1080, 1920), (209, 185, 167), tile, 0.18)
     make_button(os.path.join(out_art, "btn.png"))
     make_panel(os.path.join(out_art, "panel.png"))
-    make_can(os.path.join(out_art, "can.png"))
+    # can.png / can_rim.png 由原版 BoxOpen-6d714.lm 渲染，不再用脚本画的占位覆盖
     make_ant(os.path.join(out_art, "ant.png"))
     make_glow(os.path.join(out_art, "glow.png"))
     make_dot(os.path.join(out_art, "dot.png"))
