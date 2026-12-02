@@ -1,0 +1,194 @@
+//---------------------------------------------------------------------------------------
+// Copyright (c) rongaihua 2023-2030
+// Author: rongaihua
+// Desc: 《挑战消除》编辑器预览与自动打关自检
+//---------------------------------------------------------------------------------------
+
+using System;
+using System.IO;
+using System.Reflection;
+using Tzxc.Client;
+using Tzxc.Common;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace Tzxc.Editor
+{
+    /// <summary>
+    /// 不开显示器也能出截图；自动打关用于验证 54 关都能通关。
+    /// </summary>
+    public static class TzxcPreview
+    {
+        private const string PreviewDir = "Preview/TiaoZhanXiaoChu";
+
+        [MenuItem("TiaoZhanXiaoChu/截主页预览")]
+        public static void CaptureHome()
+        {
+            Capture("home", 0);
+        }
+
+        [MenuItem("TiaoZhanXiaoChu/截游戏预览")]
+        public static void CaptureGame()
+        {
+            Capture("game_100", 100);
+        }
+
+        [MenuItem("TiaoZhanXiaoChu/自动打关自检")]
+        public static void PlayTest()
+        {
+            var failures = RunSimulation();
+            if (Application.isBatchMode)
+            {
+                EditorApplication.Exit(failures == 0 ? 0 : 1);
+            }
+        }
+
+        /// <summary>
+        /// 跑 54 关的离线自动打关，返回失败关数。
+        /// </summary>
+        public static int RunSimulation()
+        {
+            var path = "Assets/Games/TiaoZhanXiaoChu/Res/Levels.bytes";
+            if (!File.Exists(path))
+            {
+                Debug.LogError("[Tzxc] 找不到关卡包：" + path);
+                return 1;
+            }
+
+            var pack = TzxcPack.Parse(File.ReadAllBytes(path), out var error);
+            if (pack == null)
+            {
+                Debug.LogError("[Tzxc] 关卡包读取失败：" + error);
+                return 1;
+            }
+
+            var failures = 0;
+            var maxVacuums = 0;
+            foreach (var level in pack.Levels)
+            {
+                var result = TzxcSimulator.Run(level);
+                maxVacuums = Mathf.Max(maxVacuums, result.Vacuums);
+                if (!result.Won)
+                {
+                    failures++;
+                    Debug.Log("[Tzxc] L" + level.Number + " 未通关：剩 " + result.Remaining);
+                }
+                else
+                {
+                    Debug.Log("[Tzxc] L" + level.Number + " OK，吸尘器 " + result.Vacuums + " 次");
+                }
+            }
+
+            Debug.Log("[Tzxc] 自动打关结束：" + (pack.Levels.Count - failures) + "/" + pack.Levels.Count +
+                      "，最多吸尘器 " + maxVacuums + " 次");
+            return failures;
+        }
+
+        private static void Capture(string name, int levelNumber)
+        {
+            TzxcImportSettings.Ensure();
+            TzxcPlayerData.Load();
+            TzxcPlayerData.Hearts = TzxcPlayerData.MaxHearts;
+
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            var cameraObject = new GameObject("PreviewCamera", typeof(Camera));
+            cameraObject.tag = "MainCamera";
+            var camera = cameraObject.GetComponent<Camera>();
+            camera.orthographic = true;
+            camera.orthographicSize = 960f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.82f, 0.72f, 0.63f);
+            camera.transform.position = new Vector3(540f, 960f, -10f);
+
+            var entryObject = new GameObject("Entry");
+            var entry = entryObject.AddComponent<TzxcGameEntry>();
+            var awake = typeof(TzxcGameEntry).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic);
+            awake?.Invoke(entry, null);
+
+            if (levelNumber > 0)
+            {
+                entry.StartLevel(levelNumber);
+                var gameView = Object.FindObjectOfType<TzxcGameView>();
+                if (gameView != null)
+                {
+                    gameView.DebugAutoPlay(1.2f);
+                }
+            }
+
+            var canvas = Object.FindObjectOfType<Canvas>();
+            if (canvas == null)
+            {
+                Debug.LogError("[Tzxc] 没找到 Canvas");
+                return;
+            }
+
+            var scaler = canvas.GetComponent<CanvasScaler>();
+            if (scaler != null)
+            {
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+                scaler.scaleFactor = 1f;
+            }
+
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = camera;
+            canvas.planeDistance = 5f;
+
+            RenderTexture target = null;
+            Texture2D texture = null;
+            try
+            {
+                target = new RenderTexture(1080, 1920, 24, RenderTextureFormat.ARGB32);
+                target.Create();
+                camera.targetTexture = target;
+                camera.Render();
+                Canvas.ForceUpdateCanvases();
+                camera.Render();
+
+                texture = new Texture2D(1080, 1920, TextureFormat.RGB24, false);
+                RenderTexture.active = target;
+                texture.ReadPixels(new Rect(0f, 0f, 1080f, 1920f), 0, 0);
+                texture.Apply();
+                RenderTexture.active = null;
+
+                Directory.CreateDirectory(PreviewDir);
+                var path = Path.Combine(PreviewDir, name + ".png");
+                File.WriteAllBytes(path, texture.EncodeToPNG());
+                Debug.Log("[Tzxc] 预览已输出：" + Path.GetFullPath(path));
+            }
+            finally
+            {
+                if (camera != null)
+                {
+                    camera.targetTexture = null;
+                }
+
+                if (target != null)
+                {
+                    target.Release();
+                    Object.DestroyImmediate(target);
+                }
+
+                if (texture != null)
+                {
+                    Object.DestroyImmediate(texture);
+                }
+
+                if (entryObject != null)
+                {
+                    Object.DestroyImmediate(entryObject);
+                }
+
+                if (cameraObject != null)
+                {
+                    Object.DestroyImmediate(cameraObject);
+                }
+
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            }
+        }
+    }
+}

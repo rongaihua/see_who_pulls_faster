@@ -62,3 +62,4 @@ Assets/
 | 游戏 | 目录 | 入口场景 | 说明 |
 |---|---|---|---|
 | 看谁先上车（SeeWho） | `Assets/Games/SeeWho` | `Assets/Games/SeeWho/Scenes/entry.unity` | 见 `SeeWho/README.md` |
+| 挑战消除（TiaoZhanXiaoChu） | `Assets/Games/TiaoZhanXiaoChu` | `Assets/Games/TiaoZhanXiaoChu/Scenes/entry.unity` | 见 `TiaoZhanXiaoChu/README.md` |
