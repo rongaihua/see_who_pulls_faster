@@ -34,10 +34,6 @@ namespace Tzxc.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("[Tzxc] 界面预制已生成：" + Dir);
-            if (Application.isBatchMode)
-            {
-                EditorApplication.Exit(0);
-            }
         }
 
         private static void SaveLoading()

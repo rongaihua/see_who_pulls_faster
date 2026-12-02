@@ -18,7 +18,7 @@ using Object = UnityEngine.Object;
 namespace Tzxc.Editor
 {
     /// <summary>
-    /// 不开显示器也能出截图；自动打关用于验证 54 关都能通关。
+    /// 不开显示器也能出截图；自动打关用于验证全部关卡都能通关。
     /// </summary>
     public static class TzxcPreview
     {
@@ -27,13 +27,85 @@ namespace Tzxc.Editor
         [MenuItem("TiaoZhanXiaoChu/截主页预览")]
         public static void CaptureHome()
         {
-            Capture("home", 0);
+            Capture("home", 0, null);
         }
 
         [MenuItem("TiaoZhanXiaoChu/截游戏预览")]
         public static void CaptureGame()
         {
-            Capture("game_100", 100);
+            Capture("game_100", 100, null);
+        }
+
+        [MenuItem("TiaoZhanXiaoChu/截商店预览")]
+        public static void CaptureShop()
+        {
+            Capture("shop", 0, "shop");
+        }
+
+        [MenuItem("TiaoZhanXiaoChu/截签到预览")]
+        public static void CaptureDaily()
+        {
+            Capture("daily", 0, "daily");
+        }
+
+        [MenuItem("TiaoZhanXiaoChu/截图鉴预览")]
+        public static void CaptureGallery()
+        {
+            Capture("gallery", 0, "gallery");
+        }
+
+        [MenuItem("TiaoZhanXiaoChu/截启动页预览")]
+        public static void CaptureLoading()
+        {
+            Capture("loading", 0, "loading");
+        }
+
+        [MenuItem("TiaoZhanXiaoChu/截复活预览")]
+        public static void CaptureRevive()
+        {
+            Capture("revive", 1, "revive");
+        }
+
+        [MenuItem("TiaoZhanXiaoChu/截通关预览")]
+        public static void CaptureWin()
+        {
+            Capture("win", 1, "win");
+        }
+
+        [MenuItem("TiaoZhanXiaoChu/截失败预览")]
+        public static void CaptureLose()
+        {
+            Capture("lose", 1, "lose");
+        }
+
+        [MenuItem("TiaoZhanXiaoChu/截暂停预览")]
+        public static void CapturePause()
+        {
+            Capture("pause", 1, "pause");
+        }
+
+        [MenuItem("TiaoZhanXiaoChu/截商店图鉴")]
+        public static void CaptureTabs()
+        {
+            Capture("shop", 0, "shop");
+            Capture("gallery", 0, "gallery");
+        }
+
+        [MenuItem("TiaoZhanXiaoChu/截全部界面")]
+        public static void CaptureStates()
+        {
+            TzxcImportSettings.Ensure();
+            TzxcPrefabBuilder.Build();
+            Capture("loading", 0, "loading");
+            Capture("home", 0, null);
+            Capture("shop", 0, "shop");
+            Capture("daily", 0, "daily");
+            Capture("gallery", 0, "gallery");
+            Capture("game_100", 100, null);
+            Capture("revive", 1, "revive");
+            Capture("win", 1, "win");
+            Capture("lose", 1, "lose");
+            Capture("pause", 1, "pause");
         }
 
         [MenuItem("TiaoZhanXiaoChu/自动打关自检")]
@@ -47,7 +119,7 @@ namespace Tzxc.Editor
         }
 
         /// <summary>
-        /// 跑 54 关的离线自动打关，返回失败关数。
+        /// 跑全部关卡的离线自动打关，返回失败关数。
         /// </summary>
         public static int RunSimulation()
         {
@@ -76,10 +148,6 @@ namespace Tzxc.Editor
                     failures++;
                     Debug.Log("[Tzxc] L" + level.Number + " 未通关：剩 " + result.Remaining);
                 }
-                else
-                {
-                    Debug.Log("[Tzxc] L" + level.Number + " OK，吸尘器 " + result.Vacuums + " 次");
-                }
             }
 
             Debug.Log("[Tzxc] 自动打关结束：" + (pack.Levels.Count - failures) + "/" + pack.Levels.Count +
@@ -87,7 +155,7 @@ namespace Tzxc.Editor
             return failures;
         }
 
-        private static void Capture(string name, int levelNumber)
+        private static void Capture(string name, int levelNumber, string state)
         {
             TzxcImportSettings.Ensure();
             TzxcPlayerData.Load();
@@ -109,13 +177,54 @@ namespace Tzxc.Editor
             var awake = typeof(TzxcGameEntry).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic);
             awake?.Invoke(entry, null);
 
-            if (levelNumber > 0)
+            if (state == "loading")
+            {
+                entry.DebugShowLoading();
+            }
+            else if (levelNumber > 0)
             {
                 entry.StartLevel(levelNumber);
                 var gameView = Object.FindObjectOfType<TzxcGameView>();
                 if (gameView != null)
                 {
-                    gameView.DebugAutoPlay(1.2f);
+                    switch (state)
+                    {
+                        case "revive":
+                            gameView.DebugShowRevive();
+                            break;
+                        case "win":
+                            gameView.DebugShowWin();
+                            break;
+                        case "lose":
+                            TzxcPlayerData.Hearts = 4;
+                            gameView.DebugShowLose();
+                            break;
+                        case "pause":
+                            gameView.DebugShowPause();
+                            break;
+                        default:
+                            gameView.DebugAutoPlay(1.2f);
+                            break;
+                    }
+                }
+            }
+            else
+            {
+                var homeView = Object.FindObjectOfType<TzxcHomeView>();
+                if (homeView != null)
+                {
+                    switch (state)
+                    {
+                        case "shop":
+                            homeView.DebugShowShop();
+                            break;
+                        case "daily":
+                            homeView.DebugShowDaily();
+                            break;
+                        case "gallery":
+                            homeView.DebugShowGallery();
+                            break;
+                    }
                 }
             }
 

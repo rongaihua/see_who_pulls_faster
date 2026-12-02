@@ -41,6 +41,15 @@ PC 微信的加密格式：
 python extract_assets.py <解包后的 22 目录> <工程 Assets 目录>
 ```
 
+## 2.1 补弹窗/道具/页签图
+
+```bash
+python extract_ui.py
+```
+
+把主页页签选中态、关卡道具徽章、通关/失败/复活/暂停/商店/签到/图鉴用到的原图，
+按语义名拷进 `Resources/Tzxc/Art`，音频拷进 `Resources/Tzxc/Audio`。
+
 输出到 `Assets/Games/TiaoZhanXiaoChu/Resources/Tzxc/Art`：
 
 - 直接拷：`logo`、5 个墙框（狮/狐/猫头鹰/鸭/仓鼠）、`land`、`hole`、
@@ -70,10 +79,10 @@ python export_levels.py <解包后的 22 目录> <local/wx5ec96ed7ce300187> <工
 - `Assets/Games/TiaoZhanXiaoChu/Res/Levels.bytes`（编辑器走 ResMgr）
 - `Assets/Games/TiaoZhanXiaoChu/Resources/Tzxc/Levels.bytes`（构建时兜底）
 
-54 关（1–50、100–103），每关都校验“盒子总容量 == 像素总数”。
+关卡包里现在 830 关（1–50 离线 + 51 起线上清单），每关都校验“盒子总容量 == 像素总数”。
 
 ## 备注
 
 - 原作的 3D 蚂蚁、3D 颜料罐、Spine 弹窗没有复刻，统一换成 2D 图；
-- 关卡里的 `hiddens` / `linkeds` 已实现；`ices` / `keys` / `tunnels` 这 54 关没用到，
+- 关卡里的 `hiddens` / `linkeds` 已实现；`ices` / `keys` / `tunnels` 现有 830 关没用到，
   数据里保留 flags 位，后续要加可以直接扩。

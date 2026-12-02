@@ -94,6 +94,11 @@ namespace Tzxc.Client
             }
         }
 
+        public void DebugShowLoading()
+        {
+            ShowLoading();
+        }
+
         private void ShowLoading()
         {
             CloseViews();
@@ -223,6 +228,11 @@ namespace Tzxc.Client
         private T SpawnView<T>(string prefabName) where T : Component
         {
             var prefab = Resources.Load<T>("Tzxc/UI/" + prefabName);
+            // Home/Game 的架子跟着代码走，避免旧预制缺少新控件或页签状态
+            if (prefabName != "LoadingView")
+            {
+                prefab = null;
+            }
             GameObject go;
             if (prefab != null)
             {

@@ -20,8 +20,7 @@ namespace Tzxc.Editor
         public static void CaptureOnly()
         {
             TzxcImportSettings.Ensure();
-            TzxcPreview.CaptureHome();
-            TzxcPreview.CaptureGame();
+            TzxcPreview.CaptureStates();
             Debug.Log("[Tzxc] 截图完成");
             if (Application.isBatchMode)
             {
@@ -35,9 +34,7 @@ namespace Tzxc.Editor
             TzxcEntrySceneBuilder.Build();
 
             var failures = TzxcPreview.RunSimulation();
-
-            TzxcPreview.CaptureHome();
-            TzxcPreview.CaptureGame();
+            TzxcPreview.CaptureStates();
 
             Debug.Log("[Tzxc] 验证完成，失败 " + failures + " 关");
             if (Application.isBatchMode)

@@ -33,6 +33,12 @@ namespace Tzxc.Client
         private static AudioClip sPopupOpen;
         private static AudioClip sPopupClose;
         private static AudioClip sFirework;
+        private static AudioClip sLinkedRemove;
+        private static AudioClip sHiddenRemove;
+        private static AudioClip sVacuumRunning;
+        private static AudioClip sVacuumPixel;
+        private static AudioClip sCapacityWarning;
+        private static AudioClip sConfetti;
         private static AudioClip[] sPops;
         private static int sPopIndex;
         private static bool sLoaded;
@@ -63,6 +69,12 @@ namespace Tzxc.Client
             sPopupOpen = Resources.Load<AudioClip>("Tzxc/Audio/popup_open");
             sPopupClose = Resources.Load<AudioClip>("Tzxc/Audio/popup_close");
             sFirework = Resources.Load<AudioClip>("Tzxc/Audio/firework");
+            sLinkedRemove = Resources.Load<AudioClip>("Tzxc/Audio/linked_remove");
+            sHiddenRemove = Resources.Load<AudioClip>("Tzxc/Audio/hidden_remove");
+            sVacuumRunning = Resources.Load<AudioClip>("Tzxc/Audio/vacuum_running");
+            sVacuumPixel = Resources.Load<AudioClip>("Tzxc/Audio/vacuum_pixel");
+            sCapacityWarning = Resources.Load<AudioClip>("Tzxc/Audio/capacity_warning");
+            sConfetti = Resources.Load<AudioClip>("Tzxc/Audio/confetti");
             sPops = new AudioClip[7];
             for (var i = 0; i < sPops.Length; i++)
             {
@@ -130,6 +142,32 @@ namespace Tzxc.Client
         {
             Play(sWin);
             Play(sFirework);
+            Play(sConfetti);
+        }
+
+        public static void PlayLinkedRemove()
+        {
+            Play(sLinkedRemove);
+        }
+
+        public static void PlayHiddenRemove()
+        {
+            Play(sHiddenRemove);
+        }
+
+        public static void PlayVacuumRunning()
+        {
+            Play(sVacuumRunning);
+        }
+
+        public static void PlayVacuumPixel()
+        {
+            Play(sVacuumPixel);
+        }
+
+        public static void PlayCapacityWarning()
+        {
+            Play(sCapacityWarning);
         }
 
         public static void PlayLose()

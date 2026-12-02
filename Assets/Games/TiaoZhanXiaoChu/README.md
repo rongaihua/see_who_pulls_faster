@@ -18,7 +18,7 @@ Assets/Games/TiaoZhanXiaoChu/
       TzxcPack.cs                   关卡二进制包
       TzxcBoard.cs                  盘面 + 寻路（Dijkstra）
       TzxcGame.cs                   队列、车位、联动、吸尘器、洗牌
-      TzxcSimulator.cs              离线自动打关（验证 54 关）
+      TzxcSimulator.cs              离线自动打关（验证关卡包）
     Client/                         tzxc_client：uGUI
       TzxcGameEntry.cs              入口/主页与游戏切换/读关卡包
       TzxcHomeView.cs               主页、选关、商店、设置
@@ -37,6 +37,14 @@ Assets/Games/TiaoZhanXiaoChu/
     Levels.bytes                    关卡包副本（构建时兜底）
   Res/Levels.bytes                  关卡包（编辑器走 ResMgr，构建走 Resources 副本）
 ```
+
+## 界面与音频
+
+- 启动页：原版加载图 + 标题 + 进度条。
+- 主页：原版 logo、开始按钮、分享/签到按钮、底部 plaid 底栏和三个页签（选中态切换）。
+- 关卡页：六个相框按关号轮换（100 关用狮子），原版道具徽章、关卡牌、底部 dock。
+- 弹窗：通关、失败、复活、暂停、商店、签到、图鉴全部换成原版图。
+- 音频：`Resources/Tzxc/Audio` 下是原版 BGM 和音效，入口物体上挂 `AudioSource`，`OnDestroy` 停。
 
 ## 玩法规则
 
@@ -60,7 +68,7 @@ Assets/Games/TiaoZhanXiaoChu/
 | 吸尘器 | 清掉一个颜色的全部像素和盒子 | 5 |
 | 加槽 | 解锁一个上排车位 | 2 |
 
-> 吸尘器给 5 次是照自动打关结果定的：54 关里最多一关用 4 次。
+> 吸尘器给 4 次是照自动打关结果定的：改包前的 54 关里最多一关用 4 次。
 
 ## 关卡包
 
@@ -83,9 +91,9 @@ level: id u16, w u8, h u8, cells w*h (255=空)
 | `TiaoZhanXiaoChu/生成入口场景` | 生成 `Scenes/entry.unity` 并加入 Build Settings |
 | `TiaoZhanXiaoChu/截主页预览` | 输出 `Preview/TiaoZhanXiaoChu/home.png` |
 | `TiaoZhanXiaoChu/截游戏预览` | 输出 `Preview/TiaoZhanXiaoChu/game_100.png` |
-| `TiaoZhanXiaoChu/自动打关自检` | 跑 54 关离线自动打关 |
+| `TiaoZhanXiaoChu/自动打关自检` | 跑全部关卡离线自动打关 |
 
-一次性验证（生成场景 + 54 关自检 + 两张截图）：
+一次性验证（生成场景 + 全部关卡自检 + 全套界面截图）：
 
 ```bash
 Unity.exe -batchMode -quit -projectPath <工程路径> \
@@ -103,6 +111,8 @@ Unity.exe -batchMode -quit -projectPath <工程路径> \
 
 - Unity batch 导入/编译：0 错误。
 - 自动打关：改包之前的 54 关能过，单关最多用吸尘器 4 次。现在的 830 关没有再逐关自动打。
+- 原版界面：启动页、主页、关卡页、通关/失败/复活/暂停/商店/签到/图鉴均已按原图重做。
+- 音频：主页/关卡 BGM，点击、放盒、消格、车位清空、道具、复活、金币、商店、弹窗、胜负已接。
 - 入口页和游戏页截图：`Preview/TiaoZhanXiaoChu/home.png`、`game_100.png`，
   与参考截图同一套布局（1080×1920）。
 

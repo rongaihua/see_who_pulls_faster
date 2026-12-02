@@ -79,6 +79,7 @@ namespace Tzxc.Client
         private bool mDroneMode;
         private bool mVacuumMode;
         private bool mPaused;
+        private bool mCapacityWarned;
         private bool mFinished;
         private float mSpawnTimer;
         private float mCheckTimer;
@@ -94,6 +95,7 @@ namespace Tzxc.Client
             mLevel = level;
             mPalette = palette;
             mGame = new TzxcGame(level);
+            mCapacityWarned = false;
             var canvas = entry.ReferenceSize();
             mCanvasH = Mathf.Max(DesignH, canvas.y);
             if (transform.Find("Stage") == null)
@@ -135,19 +137,20 @@ namespace Tzxc.Client
             TzxcUi.Center(hole.rectTransform, HoleX, 1240f, 138f, 118f);
             BuildSlots(top);
 
-            var dockHeight = DesignH - 1712f;
-            var dock = TzxcUi.Solid("Dock", bottom, new Color(0.82f, 0.72f, 0.63f));
-            TzxcUi.TopLeft(dock.rectTransform, 0f, 1712f, 1080f, dockHeight);
-            var line = TzxcUi.Solid("Line", bottom, new Color(0.68f, 0.57f, 0.47f));
-            TzxcUi.TopLeft(line.rectTransform, 0f, 1712f, 1080f, 5f);
-            MakeBooster(bottom, 0, 222f, 1804f, "booster_drone", "无人机");
-            MakeBooster(bottom, 1, 429f, 1804f, "icon_speed", "加速");
-            MakeBooster(bottom, 2, 640f, 1804f, "booster_shuffle", "洗牌");
-            MakeBooster(bottom, 3, 854f, 1804f, "booster_vacuum", "吸尘器");
+            var bottomBg = TzxcUi.Image("BottomBg", top, "img_bottom", Color.white);
+            TzxcUi.Center(bottomBg.rectTransform, 540f, 1894f, 1722f, 894f);
 
-            var levelBar = TzxcUi.Image("LevelBar", front, "land", new Color(0.23f, 0.16f, 0.12f, 0.9f));
+            var dock = TzxcUi.Image("BottomDock", bottom, "img_bottom_dock", Color.white);
+            TzxcUi.Center(dock.rectTransform, 540f, 1867f, 1452f, 128f);
+
+            MakeBooster(bottom, 0, 222f, 1804f, "badge_helicopter", "无人机");
+            MakeBooster(bottom, 1, 429f, 1801f, "badge_speed", "加速");
+            MakeBooster(bottom, 2, 640f, 1805f, "badge_primary", "洗牌");
+            MakeBooster(bottom, 3, 854f, 1807f, "badge_quick", "吸尘器");
+
+            var levelBar = TzxcUi.Image("LevelBar", front, "img_level_sign", Color.white);
             TzxcUi.TopLeft(levelBar.rectTransform, 35f, 281f, 254f, 69f);
-            var levelText = TzxcUi.OutlinedText("LevelText", front, "关卡", 42, Color.white);
+            var levelText = TzxcUi.OutlinedText("LevelText", front, "关卡", 36, Color.white);
             TzxcUi.TopLeft(levelText.rectTransform, 35f, 281f, 254f, 69f);
             var settings = TzxcUi.Button("Settings", front, "icon_settings", Color.white, null);
             TzxcUi.Center(settings.image.rectTransform, 86f, 202f, 101f, 101f);
@@ -238,7 +241,7 @@ namespace Tzxc.Client
         {
             var booster = TzxcUi.FindNamed(mRoot, "Booster" + index);
             TzxcUi.BindClick(booster != null ? booster.GetComponent<Button>() : null, action, true);
-            var count = booster != null ? booster.Find("Count") : null;
+            var count = booster != null ? TzxcUi.FindNamed(booster, "Count") : null;
             mBoosterCounts[index] = count != null ? count.GetComponent<Text>() : null;
         }
 
@@ -301,7 +304,8 @@ namespace Tzxc.Client
             mWallRaw.raycastTarget = false;
             TzxcUi.TopLeft(rawRect, mWallX, mWallY, mWallW, mWallH);
 
-            var frame = TzxcUi.Image("Frame", top, "wall_" + (mLevel.Number % 6).ToString("00"), Color.white);
+            var wallIndex = mLevel.Number >= 100 ? (mLevel.Number - 100) % 6 : mLevel.Number % 6;
+            var frame = TzxcUi.Image("Frame", top, "wall_" + wallIndex.ToString("00"), Color.white);
             TzxcUi.TopLeft(frame.rectTransform, mFrameX, mFrameY, mFrameW, mFrameH);
             frame.raycastTarget = false;
 
@@ -385,6 +389,7 @@ namespace Tzxc.Client
             TzxcPlayerData.TrySpendAddSlot();
             TzxcAudio.PlayItem();
             RefreshSlots();
+            CheckCapacityWarning();
             UpdateHud();
             mEntry.Toast("解锁一个车位");
         }
@@ -443,21 +448,23 @@ namespace Tzxc.Client
 
         private static void MakeBooster(Transform parent, int index, float x, float y, string icon, string label)
         {
-            var circle = TzxcUi.Image("Booster" + index, parent, "dot", new Color(1f, 0.94f, 0.83f));
-            circle.raycastTarget = true;
-            TzxcUi.Center(circle.rectTransform, x, y, 158f, 158f);
-            var button = circle.gameObject.AddComponent<Button>();
-            button.targetGraphic = circle;
+            var holder = TzxcUi.Rect("Booster" + index, parent);
+            TzxcUi.Center(holder, x, y, 186f, 185f);
+            var badge = TzxcUi.Image("Badge", holder, icon, Color.white);
+            badge.raycastTarget = true;
+            TzxcUi.Center(badge.rectTransform, 93f, 92.5f, 186f, 185f);
+
+            var button = holder.gameObject.AddComponent<Button>();
+            button.targetGraphic = badge;
             button.transition = Selectable.Transition.None;
 
-            var image = TzxcUi.Image("Icon", circle.transform, icon, Color.white);
-            TzxcUi.Center(image.rectTransform, 79f, 58f, 92f, 92f);
+            var labelText = TzxcUi.OutlinedText("Label", holder, label, 26, Color.white);
+            TzxcUi.TopLeft(labelText.rectTransform, 33f, 101f, 120f, 61f);
 
-            var labelText = TzxcUi.OutlinedText("Label", circle.transform, label, 28, Color.white);
-            TzxcUi.Center(labelText.rectTransform, 79f, 124f, 140f, 40f);
-
-            var count = TzxcUi.OutlinedText("Count", circle.transform, "", 28, Color.white);
-            TzxcUi.Center(count.rectTransform, 126f, 28f, 48f, 36f);
+            var countBg = TzxcUi.Image("CountBg", holder, "button_add2", Color.white);
+            TzxcUi.TopLeft(countBg.rectTransform, 132f, 132f, 84f, 81f);
+            var count = TzxcUi.OutlinedText("Count", countBg.transform, "", 30, Color.white);
+            TzxcUi.Center(count.rectTransform, 42f, 40f, 80f, 60f);
         }
 
         private void ToggleDrone()
@@ -571,7 +578,13 @@ namespace Tzxc.Client
                 }
             }
 
+            if (placements.Count > 1)
+            {
+                TzxcAudio.PlayLinkedRemove();
+            }
+
             mStuckTimer = 0f;
+            CheckCapacityWarning();
             RefreshQueueLayout();
         }
 
@@ -608,6 +621,7 @@ namespace Tzxc.Client
             }
 
             RefreshQueueLayout();
+            CheckCapacityWarning();
             UpdateHud();
         }
 
@@ -617,6 +631,12 @@ namespace Tzxc.Client
             var count = mGame.VacuumColor(color, removed);
             TzxcPlayerData.TrySpendVacuum();
             TzxcAudio.PlayVacuum();
+            TzxcAudio.PlayVacuumRunning();
+            if (removed.Count > 0)
+            {
+                TzxcAudio.PlayVacuumPixel();
+            }
+
             mVacuumMode = false;
             mDroneMode = false;
 
@@ -637,6 +657,7 @@ namespace Tzxc.Client
 
             RefreshQueueLayout();
             RefreshSlots();
+            CheckCapacityWarning();
             UpdateHud();
             mEntry.Toast("吸尘器清掉 " + count + " 格");
         }
@@ -656,6 +677,26 @@ namespace Tzxc.Client
             {
                 DestroyImmediate(go);
             }
+        }
+
+        public void DebugShowRevive()
+        {
+            ShowRevive();
+        }
+
+        public void DebugShowWin()
+        {
+            ShowResult(true, 50);
+        }
+
+        public void DebugShowLose()
+        {
+            ShowResult(false, 0);
+        }
+
+        public void DebugShowPause()
+        {
+            ShowSettings();
         }
 
         private void Update()
@@ -945,7 +986,7 @@ namespace Tzxc.Client
 
                 if (ant.Returning && ant.Index >= ant.Points.Count)
                 {
-                    ant.Fade += dt * 2.6f;
+                    ant.Fade += dt * 2f;
                     if (ant.Fade >= 1f)
                     {
                         mAnts.RemoveAt(i);
@@ -974,7 +1015,10 @@ namespace Tzxc.Client
                 var target = ant.Points[ant.Index];
                 var delta = target - ant.Position;
                 var distance = delta.magnitude;
-                var step = ant.Speed * mSpeed * dt;
+                // 靠近洞口这一段按 Jump 的节奏放慢，2D 蚂蚁用抬升代替 3D 跳跃
+                var nearHole = Vector2.Distance(ant.Position, new Vector2(HoleX, mHoleY)) < 120f;
+                var speed = nearHole ? ant.Speed * 0.22f : ant.Speed;
+                var step = speed * mSpeed * dt;
                 if (distance <= step || distance <= 0.01f)
                 {
                     ant.Position = target;
@@ -1009,7 +1053,7 @@ namespace Tzxc.Client
             {
                 var angle = Mathf.Atan2(-delta.y, delta.x) * Mathf.Rad2Deg - 90f;
                 ant.Facing = Mathf.LerpAngle(ant.Facing, angle, 1f - Mathf.Exp(-14f * dt));
-                ant.Phase += moved * (ant.Returning ? 0.42f : 0.55f);
+                ant.Phase += dt * Mathf.PI * 2f / (ant.Returning ? 0.86f : 0.79f);
             }
 
             var holeDistance = Vector2.Distance(ant.Position, new Vector2(HoleX, mHoleY));
@@ -1088,6 +1132,7 @@ namespace Tzxc.Client
             view.ReleaseTimer = 0f;
             mBoxViewList.Add(view);
             RefreshSlotOverlay();
+            CheckCapacityWarning();
         }
 
         private void RemoveBoxView(TzxcBoxView view)
@@ -1115,6 +1160,7 @@ namespace Tzxc.Client
                     var box = column[r];
                     if (box.Row == 0 && box.Hidden)
                     {
+                        TzxcAudio.PlayHiddenRemove();
                         box.Hidden = false;
                     }
 
@@ -1288,18 +1334,24 @@ namespace Tzxc.Client
             TzxcUi.Stretch(overlay.rectTransform);
             mOverlay = overlay.gameObject;
 
-            var panel = TzxcUi.Image("Panel", overlay.transform, "panel", Color.white);
-            TzxcUi.Center(panel.rectTransform, 540f, mCanvasH * 0.5f, 740f, 560f);
-            var title = TzxcUi.OutlinedText("Title", panel.transform, "卡住了", 56, new Color(0.72f, 0.2f, 0.15f));
-            TzxcUi.Center(title.rectTransform, 370f, 90f, 500f, 90f);
-            var line = TzxcUi.Text("Line", panel.transform, "花 " + TzxcPlayerData.ReviveCost + " 金币，清掉下排右侧三格", 32,
-                new Color(0.45f, 0.32f, 0.22f));
-            TzxcUi.Center(line.rectTransform, 370f, 200f, 640f, 80f);
+            var panel = TzxcUi.Image("Panel", overlay.transform, "revive_panel", Color.white);
+            TzxcUi.Center(panel.rectTransform, 540f, 1006f, 915f, 1267f);
 
-            var revive = TzxcUi.TextButton("Revive", panel.transform, "继续", TzxcUi.Green, 34, ConfirmRevive);
-            TzxcUi.Center(revive.image.rectTransform, 370f, 340f, 360f, 92f);
-            var giveUp = TzxcUi.TextButton("GiveUp", panel.transform, "放弃", TzxcUi.Red, 34, () => Finish(false));
-            TzxcUi.Center(giveUp.image.rectTransform, 370f, 460f, 360f, 88f);
+            var title = TzxcUi.OutlinedText("Title", panel.transform, "卡住了", 52, new Color(0.72f, 0.2f, 0.15f));
+            TzxcUi.Center(title.rectTransform, 457.5f, 190f, 600f, 80f);
+            var line = TzxcUi.Text("Line", panel.transform, "花 " + TzxcPlayerData.ReviveCost + " 金币，清掉卡住的车位", 30,
+                new Color(0.45f, 0.32f, 0.22f));
+            TzxcUi.Center(line.rectTransform, 457.5f, 300f, 760f, 70f);
+
+            var revive = TzxcUi.Button("CoinRevive", panel.transform, "btn_coin_revive", Color.white, ConfirmRevive);
+            TzxcUi.Center(revive.image.rectTransform, 457.5f, 1032.5f, 547f, 186f);
+            var cost = TzxcUi.OutlinedText("Cost", revive.transform, TzxcPlayerData.ReviveCost.ToString(), 36, Color.white);
+            TzxcUi.Center(cost.rectTransform, 320f, 93f, 260f, 100f);
+
+            var home = TzxcUi.Button("Home", overlay.transform, "btn_home_small", Color.white, () => Finish(false));
+            TzxcUi.Center(home.image.rectTransform, 103f, 163f, 111f, 111f);
+            var close = TzxcUi.Button("Close", overlay.transform, "icon_close", Color.white, () => Finish(false));
+            TzxcUi.Center(close.image.rectTransform, 942f, 500f, 101f, 108f);
         }
 
         private void ConfirmRevive()
@@ -1370,52 +1422,55 @@ namespace Tzxc.Client
         private void ShowResult(bool won, int coins)
         {
             TzxcAudio.PlayPopup();
-            var overlay = TzxcUi.Image("Result", mRoot, null, new Color(0.08f, 0.05f, 0.04f, 0.55f));
+            var overlay = TzxcUi.Image("Result", mRoot, null, new Color(0.08f, 0.05f, 0.04f, 0.45f));
             overlay.raycastTarget = true;
             TzxcUi.Stretch(overlay.rectTransform);
             mOverlay = overlay.gameObject;
 
-            var panel = TzxcUi.Image("Panel", overlay.transform, "panel", Color.white);
-            TzxcUi.Center(panel.rectTransform, 540f, mCanvasH * 0.5f, 740f, 620f);
-
             if (won)
             {
-                var title = TzxcUi.Image("WinTitle", panel.transform, "win_title", Color.white);
-                TzxcUi.Center(title.rectTransform, 370f, 110f, 460f, 165f);
+                var title = TzxcUi.Image("WinTitle", overlay.transform, "tittle_gxtg", Color.white);
+                TzxcUi.Center(title.rectTransform, 540f, 771f, 857f, 388f);
+
+                var rewardBg = TzxcUi.Image("RewardBg", overlay.transform, "land", new Color(0.23f, 0.16f, 0.12f, 0.75f));
+                TzxcUi.Center(rewardBg.rectTransform, 540f, 1060f, 420f, 92f);
+                var reward = TzxcUi.OutlinedText("Reward", overlay.transform, "+" + coins + " 金币", 42,
+                    new Color(1f, 0.86f, 0.3f));
+                TzxcUi.Center(reward.rectTransform, 540f, 1060f, 400f, 80f);
+
+                var next = TzxcUi.Button("Next", overlay.transform, "btn_next_original", Color.white,
+                    () => mEntry.NextLevel());
+                TzxcUi.Center(next.image.rectTransform, 788f, 1580f, 433f, 221f);
+                next.gameObject.SetActive(mEntry.HasNextLevel());
+
+                var home = TzxcUi.Button("Home", overlay.transform, "btn_home_original", Color.white,
+                    () => mEntry.ShowHome());
+                TzxcUi.Center(home.image.rectTransform, 76f, 173f, 101f, 101f);
             }
             else
             {
-                var title = TzxcUi.OutlinedText("LoseTitle", panel.transform, "通关失败", 62, new Color(0.72f, 0.2f, 0.15f));
-                TzxcUi.Center(title.rectTransform, 370f, 110f, 500f, 100f);
-            }
+                var panel = TzxcUi.Image("Panel", overlay.transform, "popup_gameover", Color.white);
+                TzxcUi.Center(panel.rectTransform, 540f, 913f, 999f, 912f);
 
-            var line = TzxcUi.Text("Line", panel.transform,
-                won ? "第 " + mLevel.Number + " 关通关" : "体力 -1，别灰心", 36, new Color(0.45f, 0.32f, 0.22f));
-            TzxcUi.Center(line.rectTransform, 370f, 250f, 560f, 70f);
+                var level = TzxcUi.OutlinedText("Level", panel.transform, "第 " + mLevel.Number + " 关", 40, Color.white);
+                TzxcUi.Center(level.rectTransform, 499.5f, 198f, 360f, 80f);
 
-            if (won)
-            {
-                var reward = TzxcUi.Text("Reward", panel.transform, "+" + coins + " 金币", 36,
-                    new Color(0.85f, 0.55f, 0.1f));
-                TzxcUi.Center(reward.rectTransform, 370f, 330f, 500f, 60f);
-            }
+                var hearts = TzxcPlayerData.Hearts;
+                for (var i = 0; i < 5; i++)
+                {
+                    var heart = TzxcUi.Image("Heart" + i, panel.transform,
+                        i < hearts ? "icon_heart_big" : "icon_heart_no", Color.white);
+                    TzxcUi.Center(heart.rectTransform, 300f + i * 100f, 330f, 96f, 96f);
+                }
 
-            if (won && mEntry.HasNextLevel())
-            {
-                var next = TzxcUi.TextButton("Next", panel.transform, "下一关", TzxcUi.Green, 34,
-                    () => mEntry.NextLevel());
-                TzxcUi.Center(next.image.rectTransform, 370f, 450f, 360f, 92f);
-            }
-            else if (!won)
-            {
-                var retry = TzxcUi.TextButton("Retry", panel.transform, "重试", TzxcUi.Green, 34,
+                var restart = TzxcUi.Button("Restart", panel.transform, "btn_restart_gameover", Color.white,
                     () => mEntry.RestartLevel());
-                TzxcUi.Center(retry.image.rectTransform, 370f, 450f, 360f, 92f);
-            }
+                TzxcUi.Center(restart.image.rectTransform, 499.5f, 702f, 547f, 186f);
 
-            var home = TzxcUi.TextButton("Home", panel.transform, "主页", TzxcUi.Blue, 34,
-                () => mEntry.ShowHome());
-            TzxcUi.Center(home.image.rectTransform, 370f, 555f, 360f, 84f);
+                var close = TzxcUi.Button("Close", panel.transform, "icon_close", Color.white,
+                    () => mEntry.ShowHome());
+                TzxcUi.Center(close.image.rectTransform, 930f, 99f, 101f, 108f);
+            }
         }
 
         private void ShowSettings()
@@ -1432,27 +1487,55 @@ namespace Tzxc.Client
             TzxcUi.Stretch(overlay.rectTransform);
             mOverlay = overlay.gameObject;
 
-            var panel = TzxcUi.Image("Panel", overlay.transform, "panel", Color.white);
-            TzxcUi.Center(panel.rectTransform, 540f, mCanvasH * 0.5f, 700f, 620f);
-            var title = TzxcUi.OutlinedText("Title", panel.transform, "暂停", 52, TzxcUi.Dark);
-            TzxcUi.Center(title.rectTransform, 350f, 90f, 400f, 80f);
+            var panel = TzxcUi.Image("Panel", overlay.transform, "settings_panel_s", Color.white);
+            TzxcUi.Center(panel.rectTransform, 540f, 766f, 915f, 784f);
 
-            var resume = TzxcUi.TextButton("Resume", panel.transform, "继续", TzxcUi.Green, 34, Resume);
-            TzxcUi.Center(resume.image.rectTransform, 350f, 250f, 360f, 88f);
+            var sound = TzxcUi.Button("Sound", panel.transform,
+                TzxcPlayerData.Sound ? "icon_sound" : "icon_sound_off", Color.white, null);
+            TzxcUi.Center(sound.image.rectTransform, 457.5f, 428f, 190f, 199f);
+            var soundLabel = TzxcUi.OutlinedText("Label", sound.transform, "音效", 30, Color.white);
+            TzxcUi.Center(soundLabel.rectTransform, 95f, 220f, 190f, 50f);
+            sound.onClick.AddListener(() =>
+            {
+                TzxcAudio.PlayClick();
+                TzxcPlayerData.Sound = !TzxcPlayerData.Sound;
+                TzxcPlayerData.Save();
+                TzxcAudio.ApplySound();
+                sound.image.sprite = TzxcUi.Sprite(TzxcPlayerData.Sound ? "icon_sound" : "icon_sound_off");
+            });
 
-            var restart = TzxcUi.TextButton("Restart", panel.transform, "重新开始", TzxcUi.Orange, 34,
-                () => mEntry.RestartLevel());
-            TzxcUi.Center(restart.image.rectTransform, 350f, 370f, 360f, 88f);
+            var back = TzxcUi.Button("Back", panel.transform, "btn_back_home", Color.white, () => mEntry.ShowHome());
+            TzxcUi.Center(back.image.rectTransform, 167.5f, 748f, 168f, 182f);
 
-            var home = TzxcUi.TextButton("Home", panel.transform, "返回主页", TzxcUi.Blue, 34,
-                () => mEntry.ShowHome());
-            TzxcUi.Center(home.image.rectTransform, 350f, 490f, 360f, 88f);
+            var restart = TzxcUi.Button("Restart", panel.transform, "btn_restart", Color.white, () => mEntry.RestartLevel());
+            TzxcUi.Center(restart.image.rectTransform, 457.5f, 748f, 359f, 181f);
+
+            var next = TzxcUi.Button("NextLevel", panel.transform, "btn_next_level", Color.white, () => mEntry.NextLevel());
+            TzxcUi.Center(next.image.rectTransform, 757.5f, 734f, 188f, 208f);
+            next.gameObject.SetActive(mEntry.HasNextLevel());
+
+            var close = TzxcUi.Button("Close", panel.transform, "icon_close", Color.white, Resume);
+            TzxcUi.Center(close.image.rectTransform, 838.5f, 147f, 101f, 108f);
         }
 
         private void Resume()
         {
             CloseOverlay();
             mPaused = false;
+        }
+
+        private void CheckCapacityWarning()
+        {
+            if (mCapacityWarned || mGame == null)
+            {
+                return;
+            }
+
+            if (mGame.FreeSlotCount() == 1)
+            {
+                mCapacityWarned = true;
+                TzxcAudio.PlayCapacityWarning();
+            }
         }
 
         private void AddFlash(int gridX, int gridY, Color color)

@@ -257,6 +257,12 @@ namespace Tzxc.Client
         /// <summary>
         /// 七天一轮：100 金、200 金、洗牌、无人机、150 金、200 金、吸尘器 + 加槽。
         /// </summary>
+        /// <summary>签到轮到第几天（0 起）</summary>
+        public static int DailyIndex => sDailyIndex;
+
+        /// <summary>今天是否已经签到</summary>
+        public static bool DailyClaimedToday => sDailyDay == Today();
+
         public static bool TryClaimDaily(out string message)
         {
             var today = Today();

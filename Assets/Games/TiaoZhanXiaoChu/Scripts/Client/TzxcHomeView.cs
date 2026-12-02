@@ -16,10 +16,9 @@ namespace Tzxc.Client
     public sealed class TzxcHomeView : MonoBehaviour
     {
         private TzxcGameEntry mEntry;
-        private Text mCoinText;
         private Text mHeartText;
-        private Text mHeartFullText;
         private Text mStartSub;
+        private readonly GameObject[] mTabSelects = new GameObject[3];
         private GameObject mOverlay;
         private float mCanvasW = 1080f;
         private float mCanvasH = 1920f;
@@ -54,19 +53,8 @@ namespace Tzxc.Client
             var top = TzxcUi.Sheet("Top", stage, false);
             var bottom = TzxcUi.Sheet("Bottom", stage, true);
 
-            var topBar = TzxcUi.Image("TopBar", top, "land", new Color(1f, 0.92f, 0.8f, 0.68f));
-            TzxcUi.TopLeft(topBar.rectTransform, 20f, 24f, 1040f, 104f);
-
             var settings = TzxcUi.Button("Settings", top, "icon_settings", Color.white, null);
             TzxcUi.Center(settings.image.rectTransform, 103f, 163f, 111f, 111f);
-
-            var heartFull = TzxcUi.OutlinedText("HeartFull", top, "已满", 26, Color.white);
-            TzxcUi.TopLeft(heartFull.rectTransform, 342f, 52f, 100f, 60f);
-
-            var coin = TzxcUi.Image("CoinIcon", top, "icon_coin", Color.white);
-            TzxcUi.TopLeft(coin.rectTransform, 548f, 44f, 78f, 78f);
-            var coinText = TzxcUi.OutlinedText("CoinText", top, "1700", 42, Color.white);
-            TzxcUi.TopLeft(coinText.rectTransform, 630f, 42f, 300f, 80f);
 
             var logo = TzxcUi.Image("Logo", top, "logo", Color.white);
             TzxcUi.Center(logo.rectTransform, 540f, 740f, 734f, 718f);
@@ -89,11 +77,13 @@ namespace Tzxc.Client
             TzxcUi.TopLeft(heartText.rectTransform, 1f, 22f, 120f, 90f);
 
             var dock = TzxcUi.Image("Dock", bottom, "dock_home", Color.white);
-            TzxcUi.TopLeft(dock.rectTransform, 0f, 1689f, 1080f, 231f);
+            TzxcUi.Center(dock.rectTransform, 540f, 1817.5f, 2200f, 257f);
 
-            MakeTab(bottom, "Collect", "tab_collect", "图鉴", 180f, 1798f, 96f);
-            MakeTab(bottom, "Home", "tab_home_on", "主页", 540f, 1760f, 160f);
-            MakeTab(bottom, "Shop", "tab_shop", "商店", 900f, 1798f, 96f);
+            MakeTab(bottom, "Collect", "tab_collect", "tab_collect_on", "图鉴", 180f, 1798f, 1,
+                ShowGallery);
+            MakeTab(bottom, "Home", "tab_home", "tab_home_on", "主页", 540f, 1798f, 0,
+                () => SetActiveTab(0));
+            MakeTab(bottom, "Shop", "tab_shop", "tab_shop_on", "商店", 900f, 1798f, 2, ShowShop);
             FitStage();
         }
 
@@ -145,22 +135,32 @@ namespace Tzxc.Client
 
         private void Bind()
         {
-            mCoinText = FindText("CoinText");
             mHeartText = FindText("HeartText");
-            mHeartFullText = FindText("HeartFull");
             mStartSub = FindText("Sub");
             BindButton("ShareBadge", ClaimShare);
             BindButton("DailyBadge", ClaimDaily);
             BindButton("Start", OnStartClicked);
             BindButton("Settings", ShowSettings);
             BindButton("Collect", ShowGallery);
+            BindButton("Home", () => SetActiveTab(0));
             BindButton("Shop", ShowShop);
+            BindTabSelect(0, "Home");
+            BindTabSelect(1, "Collect");
+            BindTabSelect(2, "Shop");
+            SetActiveTab(0);
         }
 
         private Text FindText(string name)
         {
             var found = TzxcUi.FindNamed(transform, name);
             return found != null ? found.GetComponent<Text>() : null;
+        }
+
+        private void BindTabSelect(int index, string name)
+        {
+            var holder = TzxcUi.FindNamed(transform, name);
+            var select = holder != null ? holder.Find("select") : null;
+            mTabSelects[index] = select != null ? select.gameObject : null;
         }
 
         private void BindButton(string name, UnityEngine.Events.UnityAction action)
@@ -175,44 +175,83 @@ namespace Tzxc.Client
             TzxcUi.Center(button.image.rectTransform, x, y, 168f, 203f);
         }
 
-        private static void MakeTab(RectTransform root, string name, string sprite, string label, float x, float y,
-            float size)
+        private void MakeTab(RectTransform root, string name, string bg, string selected, string label,
+            float x, float y, int tab, UnityEngine.Events.UnityAction action)
         {
-            var button = TzxcUi.Button(name, root, sprite, Color.white, null);
-            TzxcUi.Center(button.image.rectTransform, x, y, size, size);
-            var text = TzxcUi.OutlinedText("Label", button.transform, label, 24, Color.white);
-            TzxcUi.Center(text.rectTransform, size * 0.5f, size - 8f, 140f, 40f);
+            var holder = TzxcUi.Rect(name, root);
+            TzxcUi.Center(holder, x, y, 360f, 326f);
+
+            var bgImage = TzxcUi.Image("bg", holder, bg, Color.white);
+            bgImage.raycastTarget = true;
+            TzxcUi.Center(bgImage.rectTransform, 180f, 163f, 365f, 326f);
+
+            var select = TzxcUi.Image("select", holder, selected, Color.white);
+            TzxcUi.Center(select.rectTransform, 180f, 163f, 365f, 326f);
+
+            var text = TzxcUi.OutlinedText("Label", holder, label, 34, Color.white);
+            TzxcUi.TopLeft(text.rectTransform, 105f, 207f, 166f, 91f);
+
+            var button = holder.gameObject.AddComponent<Button>();
+            button.targetGraphic = bgImage;
+            button.transition = Selectable.Transition.None;
+            if (action != null)
+            {
+                button.onClick.AddListener(() =>
+                {
+                    TzxcAudio.PlayClick();
+                    action();
+                });
+            }
+
+            select.gameObject.SetActive(tab == 0);
+            mTabSelects[tab] = select.gameObject;
+        }
+
+        private void SetActiveTab(int tab)
+        {
+            var names = new[] { "Home", "Collect", "Shop" };
+            for (var i = 0; i < mTabSelects.Length; i++)
+            {
+                if (mTabSelects[i] == null)
+                {
+                    var holder = TzxcUi.FindNamed(transform, names[i]);
+                    var select = holder != null ? holder.Find("select") : null;
+                    mTabSelects[i] = select != null ? select.gameObject : null;
+                }
+
+                if (mTabSelects[i] != null)
+                {
+                    mTabSelects[i].SetActive(i == tab);
+                }
+            }
         }
 
         public void Refresh()
         {
-            if (mCoinText != null)
-            {
-                mCoinText.text = TzxcPlayerData.Coins.ToString();
-            }
-
             if (mHeartText != null)
             {
                 mHeartText.text = TzxcPlayerData.Hearts.ToString();
-            }
-
-            if (mHeartFullText != null)
-            {
-                if (TzxcPlayerData.Hearts >= TzxcPlayerData.MaxHearts)
-                {
-                    mHeartFullText.text = "已满";
-                }
-                else
-                {
-                    var seconds = TzxcPlayerData.SecondsUntilRecover();
-                    mHeartFullText.text = (seconds / 60).ToString() + ":" + (seconds % 60).ToString("00");
-                }
             }
 
             if (mStartSub != null)
             {
                 mStartSub.text = "第 " + mEntry.CurrentLevelNumber + " 关";
             }
+        }
+
+        public void DebugShowShop()
+        {
+            ShowShop();
+        }
+
+        public void DebugShowDaily()
+        {
+            ShowDaily();
+        }
+
+        public void DebugShowGallery()
+        {
+            ShowGallery();
         }
 
         private void OnStartClicked()
@@ -235,15 +274,7 @@ namespace Tzxc.Client
 
         private void ClaimDaily()
         {
-            if (!TzxcPlayerData.TryClaimDaily(out var message))
-            {
-                mEntry.Toast(message);
-                return;
-            }
-
-            TzxcAudio.PlayCoin();
-            mEntry.Toast(message);
-            Refresh();
+            ShowDaily();
         }
 
         private RectTransform CreateOverlay()
@@ -273,6 +304,8 @@ namespace Tzxc.Client
                 Destroy(mOverlay);
                 mOverlay = null;
             }
+
+            SetActiveTab(0);
         }
 
         private void ShowSettings()
@@ -319,23 +352,65 @@ namespace Tzxc.Client
 
         private void ShowShop()
         {
+            SetActiveTab(2);
             var overlay = CreateOverlay();
-            var panel = CreatePanel(overlay, 820f, 1180f);
-            var title = TzxcUi.OutlinedText("Title", panel, "商店", 52, TzxcUi.Dark);
-            TzxcUi.Center(title.rectTransform, 410f, 70f, 500f, 80f);
+            SetActiveTab(2);
+            var title = TzxcUi.OutlinedText("Title", overlay, "商店", 54, Color.white);
+            TzxcUi.Center(title.rectTransform, 540f, 90f, 400f, 80f);
 
-            var coinText = TzxcUi.Text("Coins", panel, "当前金币：" + TzxcPlayerData.Coins, 32, new Color(0.45f, 0.32f, 0.22f));
-            TzxcUi.Center(coinText.rectTransform, 410f, 140f, 700f, 50f);
+            var coinText = TzxcUi.OutlinedText("Coins", overlay, "金币 " + TzxcPlayerData.Coins, 36, Color.white);
+            TzxcUi.Center(coinText.rectTransform, 540f, 170f, 500f, 60f);
 
-            AddShopButton(panel, coinText, "无人机 x1    720", 230f, 720, 1, 0, 0, 0);
-            AddShopButton(panel, coinText, "无人机 x2    1280", 340f, 1280, 2, 0, 0, 0);
-            AddShopButton(panel, coinText, "洗牌 x1    1080", 450f, 1080, 0, 1, 0, 0);
-            AddShopButton(panel, coinText, "洗牌 x2    1920", 560f, 1920, 0, 2, 0, 0);
-            AddShopButton(panel, coinText, "吸尘器 x1    1260", 670f, 1260, 0, 0, 1, 0);
-            AddShopButton(panel, coinText, "吸尘器 x2    2380", 780f, 2380, 0, 0, 2, 0);
+            var close = TzxcUi.Button("Close", overlay, "icon_close", Color.white, CloseOverlay);
+            TzxcUi.Center(close.image.rectTransform, 980f, 100f, 80f, 85f);
 
-            var close = TzxcUi.TextButton("Close", panel, "关闭", TzxcUi.Blue, 30, CloseOverlay);
-            TzxcUi.Center(close.image.rectTransform, 410f, 980f, 260f, 80f);
+            AddShopCard(overlay, coinText, 210f, 557f, "booster_drone", "无人机", 1, 720, 1, 0, 0, 0);
+            AddShopCard(overlay, coinText, 540f, 557f, "booster_shuffle", "洗牌", 1, 1080, 0, 1, 0, 0);
+            AddShopCard(overlay, coinText, 870f, 557f, "booster_vacuum", "吸尘器", 1, 1260, 0, 0, 1, 0);
+            AddShopCard(overlay, coinText, 210f, 1172f, "booster_drone", "无人机", 2, 1280, 2, 0, 0, 0);
+            AddShopCard(overlay, coinText, 540f, 1172f, "booster_shuffle", "洗牌", 2, 1920, 0, 2, 0, 0);
+            AddShopCard(overlay, coinText, 870f, 1172f, "booster_vacuum", "吸尘器", 2, 2380, 0, 0, 2, 0);
+            SetActiveTab(2);
+        }
+
+        private void AddShopCard(RectTransform overlay, Text coinText, float x, float y, string icon,
+            string label, int count, int price, int drones, int shuffles, int vacuums, int addSlots)
+        {
+            var card = TzxcUi.Image(label + count, overlay, "store_card", Color.white);
+            card.raycastTarget = true;
+            TzxcUi.Center(card.rectTransform, x, y, 317f, 595f);
+
+            var iconImage = TzxcUi.Image("Icon", card.transform, icon, Color.white);
+            TzxcUi.Center(iconImage.rectTransform, 158f, 268f, 190f, 190f);
+
+            var countText = TzxcUi.OutlinedText("Count", card.transform, "x" + count, 40, Color.white);
+            TzxcUi.TopLeft(countText.rectTransform, 32f, 308f, 241f, 80f);
+
+            var priceButton = TzxcUi.Button("Price", card.transform, "btn_price", Color.white, null);
+            TzxcUi.Center(priceButton.image.rectTransform, 159f, 481f, 264f, 124f);
+            var priceText = TzxcUi.OutlinedText("Label", priceButton.transform, price.ToString(), 34, Color.white);
+            TzxcUi.Center(priceText.rectTransform, 132f, 62f, 200f, 60f);
+
+            var capturedPrice = price;
+            var capturedDrones = drones;
+            var capturedShuffles = shuffles;
+            var capturedVacuums = vacuums;
+            var capturedAddSlots = addSlots;
+            priceButton.onClick.AddListener(() =>
+            {
+                TzxcAudio.PlayClick();
+                if (!TzxcPlayerData.SpendCoins(capturedPrice))
+                {
+                    mEntry.Toast("金币不够");
+                    return;
+                }
+
+                TzxcPlayerData.AddItems(capturedDrones, capturedShuffles, capturedVacuums, capturedAddSlots);
+                TzxcAudio.PlayShop();
+                coinText.text = "金币 " + TzxcPlayerData.Coins;
+                Refresh();
+                mEntry.Toast("购买成功");
+            });
         }
 
         private void AddShopButton(RectTransform panel, Text coinText, string caption, float y, int price,
@@ -360,16 +435,18 @@ namespace Tzxc.Client
 
         private void ShowGallery()
         {
+            SetActiveTab(1);
             var overlay = CreateOverlay();
-            var panel = CreatePanel(overlay, 940f, 1450f);
-            var title = TzxcUi.OutlinedText("Title", panel, "图鉴", 48, TzxcUi.Dark);
-            TzxcUi.Center(title.rectTransform, 470f, 70f, 500f, 70f);
+            SetActiveTab(1);
+            var panel = TzxcUi.Image("Panel", overlay, "collect_panel", Color.white);
+            panel.raycastTarget = true;
+            TzxcUi.Center(panel.rectTransform, 540f, 805f, 901f, 1243f);
 
-            var close = TzxcUi.Button("Close", panel, "icon_close", Color.white, CloseOverlay);
-            TzxcUi.Center(close.image.rectTransform, 860f, 66f, 74f, 74f);
+            var close = TzxcUi.Button("Close", overlay, "icon_close", Color.white, CloseOverlay);
+            TzxcUi.Center(close.image.rectTransform, 930f, 320f, 101f, 108f);
 
-            var scrollRoot = TzxcUi.Rect("Scroll", panel);
-            TzxcUi.TopLeft(scrollRoot, 50f, 130f, 840f, 1230f);
+            var scrollRoot = TzxcUi.Rect("Scroll", panel.transform);
+            TzxcUi.TopLeft(scrollRoot, 50f, 310f, 800f, 840f);
             var scroll = scrollRoot.gameObject.AddComponent<ScrollRect>();
             scroll.horizontal = false;
             scroll.vertical = true;
@@ -466,6 +543,83 @@ namespace Tzxc.Client
                     var lockLabel = TzxcUi.Text("LockLabel", item.transform, "未解锁", 24, new Color(0.35f, 0.28f, 0.22f));
                     TzxcUi.Center(lockLabel.rectTransform, 95f, 120f, 160f, 40f);
                 }
+            }
+
+            SetActiveTab(1);
+        }
+
+        private void ShowDaily()
+        {
+            var overlay = CreateOverlay();
+            var panel = TzxcUi.Image("DailyPanel", overlay, "daily_panel", Color.white);
+            panel.raycastTarget = true;
+            TzxcUi.Center(panel.rectTransform, 540f, 1059f, 972f, 1519f);
+
+            var close = TzxcUi.Button("Close", panel.transform, "icon_close", Color.white, CloseOverlay);
+            TzxcUi.Center(close.image.rectTransform, 912f, 109f, 101f, 108f);
+
+            var current = TzxcPlayerData.DailyIndex;
+            AddDailyCard(panel.transform, 0, 203f, 357f, 257f, 289f, "icon_coin", "x100", current > 0);
+            AddDailyCard(panel.transform, 1, 483f, 357f, 257f, 289f, "icon_coin", "x200", current > 1);
+            AddDailyCard(panel.transform, 2, 763f, 357f, 257f, 289f, "booster_shuffle", "x1", current > 2);
+            AddDailyCard(panel.transform, 3, 203f, 660f, 257f, 289f, "booster_drone", "x1", current > 3);
+            AddDailyCard(panel.transform, 4, 483f, 660f, 257f, 289f, "icon_coin", "x150", current > 4);
+            AddDailyCard(panel.transform, 5, 763f, 660f, 257f, 289f, "icon_coin", "x200", current > 5);
+            AddDailyCard(panel.transform, 6, 483f, 989f, 817f, 290f, "booster_vacuum", "x1", current > 6);
+
+            if (TzxcPlayerData.DailyClaimedToday)
+            {
+                var got = TzxcUi.Image("Got", panel.transform, "btn_got", Color.white);
+                TzxcUi.Center(got.rectTransform, 486f, 1327f, 547f, 186f);
+            }
+            else
+            {
+                var claim = TzxcUi.Button("Claim", panel.transform, "btn_claim", Color.white, null);
+                TzxcUi.Center(claim.image.rectTransform, 486f, 1327f, 547f, 186f);
+                claim.onClick.AddListener(() =>
+                {
+                    TzxcAudio.PlayClick();
+                    if (!TzxcPlayerData.TryClaimDaily(out var message))
+                    {
+                        mEntry.Toast(message);
+                        return;
+                    }
+
+                    TzxcAudio.PlayCoin();
+                    mEntry.Toast(message);
+                    Refresh();
+                    CloseOverlay();
+                    ShowDaily();
+                });
+            }
+        }
+
+        private static void AddDailyCard(Transform parent, int index, float x, float y, float width, float height,
+            string icon, string reward, bool claimed)
+        {
+            var card = TzxcUi.Image("Day" + (index + 1), parent,
+                index == 6 ? "daily_card7" : "daily_card", Color.white);
+            TzxcUi.Center(card.rectTransform, x, y, width, height);
+
+            var iconImage = TzxcUi.Image("Icon", card.transform, icon, Color.white);
+            TzxcUi.Center(iconImage.rectTransform, index == 6 ? 329f : 129f, index == 6 ? 171f : 170f, 150f, 150f);
+            var rewardText = TzxcUi.OutlinedText("Reward", card.transform, reward, 34, Color.white);
+            TzxcUi.Center(rewardText.rectTransform, index == 6 ? 360f : 159f, index == 6 ? 238f : 242f, 200f, 50f);
+            var dayText = TzxcUi.OutlinedText("Day", card.transform, "第" + (index + 1) + "天", 28, Color.white);
+            TzxcUi.Center(dayText.rectTransform, index == 6 ? 408f : 131f, 42f, 190f, 50f);
+
+            if (index == 6)
+            {
+                var second = TzxcUi.Image("Icon2", card.transform, "booster_addslot", Color.white);
+                TzxcUi.Center(second.rectTransform, 489f, 171f, 150f, 150f);
+                var secondText = TzxcUi.OutlinedText("Reward2", card.transform, "x1", 34, Color.white);
+                TzxcUi.Center(secondText.rectTransform, 520f, 238f, 200f, 50f);
+            }
+
+            if (claimed)
+            {
+                var tick = TzxcUi.Image("Tick", card.transform, "daily_tick", Color.white);
+                TzxcUi.Center(tick.rectTransform, width * 0.5f, height * 0.55f, 89f, 69f);
             }
         }
 
