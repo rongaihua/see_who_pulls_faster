@@ -444,32 +444,34 @@ namespace Tzxc.Client
             }
 
             mLinkUsed = 0;
-            var drawn = new HashSet<int>();
+            var groups = new Dictionary<int, List<TzxcBoxView>>();
             for (var i = 0; i < mBoxViewList.Count; i++)
             {
                 var view = mBoxViewList[i];
-                if (view.Box == null || view.Box.LinkGroup == 0 || view.Released ||
-                    view.Root == null || !view.Root.gameObject.activeInHierarchy)
+                if (view.Box == null || view.Box.LinkGroup == 0 ||
+                    view.Released || view.Root == null)
                 {
                     continue;
                 }
 
-                // 只用游戏认可的联动伙伴：同列下一行，或两只都在第 0 行。
-                // 不能把同 LinkGroup 但暂时不满足联动条件的盒子连起来。
-                var partner = mGame.FindLinkedPartner(view.Box);
-                if (partner == null || !drawn.Add(view.Box.LinkGroup))
+                if (!groups.TryGetValue(view.Box.LinkGroup, out var list))
                 {
-                    continue;
+                    list = new List<TzxcBoxView>();
+                    groups[view.Box.LinkGroup] = list;
                 }
 
-                if (!mBoxViews.TryGetValue(partner, out var partnerView) ||
-                    partnerView.Released || partnerView.Root == null ||
-                    !partnerView.Root.gameObject.activeInHierarchy)
-                {
-                    continue;
-                }
+                list.Add(view);
+            }
 
-                DrawLink(view.Center, partnerView.Center);
+            // 联动就是联动：同一个 LinkGroup 的盆之间一直有线，方便一眼看到伙伴。
+            // 能不能放仍然看队列位置和两个相邻空位。
+            foreach (var pair in groups)
+            {
+                var list = pair.Value;
+                for (var i = 0; i + 1 < list.Count; i++)
+                {
+                    DrawLink(list[i].Center, list[i + 1].Center);
+                }
             }
 
             for (var i = mLinkUsed; i < mLinkLines.Count; i++)

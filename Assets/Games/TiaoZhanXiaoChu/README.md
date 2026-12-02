@@ -45,7 +45,7 @@ Assets/Games/TiaoZhanXiaoChu/
 - 底纹：`Pattern` 只是一张 RawImage，材质球 `Tzxc/Materials/PatternScroll` 负责重复和 UV 滚动，不再逐行生成 Tile。
 - 关卡页：六个相框按关号轮换（100 关用狮子），原版道具徽章、关卡牌、底部 dock。
 - 盆：原版盆不是 PNG，而是 3D 网格 `BoxOpen-6d714.lm` 渲染出的 `can` / `can_rim`；`can` 只染盆身，`can_rim` 保留白色盆沿和深色开口，数字按盆身明暗自动切黑/白。
-- 联动盆：只有 `FindLinkedPartner` 成立的当前联动伙伴才画连接线（同列下一行，或两只都在第 0 行），不再按 LinkGroup 全连。
+- 联动盆：只要属于同一个 `LinkGroup` 就一直画连接线，一眼能看到伙伴；能不能放仍由队列位置和两个相邻空位决定。
 - 弹窗：通关、失败、复活、暂停、商店、签到、图鉴全部换成原版图。
 - 音频：`Resources/Tzxc/Audio` 下是原版 BGM 和音效，入口物体上挂 `AudioSource`，`OnDestroy` 停。
 
