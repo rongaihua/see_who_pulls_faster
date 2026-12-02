@@ -1,0 +1,64 @@
+# 游戏目录约定
+
+这个 Unity 工程准备放多个小游戏。每个游戏放在 `Assets/Games/<游戏名>/` 下，自成一块；
+以后要拆分工程时，把这个目录（连同 `Tools/<游戏名>/`）整体拷走即可。
+
+## 目录结构
+
+```
+Assets/
+  Games/
+    <游戏名>/                 每个游戏一个目录，用英文大驼峰
+      Scenes/                 场景（入口场景、关卡场景等）
+      Scripts/
+        Common/               纯 C#，不依赖 Unity（客户端 / 服务端 / 离线工具共用）
+        Client/               Unity 客户端逻辑（界面、表现）
+        Editor/               编辑器工具，只在 Editor 平台编译
+      Resources/<游戏名>/     运行时 Resources.Load 的资源（图、字体、预制体）
+      Res/                    按路径读的二进制 / 大资源（不进 Resources）
+      README.md               这个游戏的说明
+  Shared/                     多个游戏共用的 Unity 侧代码和资源
+```
+
+## 约定
+
+1. **游戏文件只放 `Assets/Games/<游戏名>/`**。`Assets` 根下不再放具体游戏的
+   `Scenes/`、`Scripts/`、`Resources/`、`Res/`，根目录只留 `Games/` 和 `Shared/`。
+2. **每个游戏用自己的 asmdef**，命名用 `<游戏名小写>_common`、`<游戏名小写>_client`、
+   `<游戏名小写>_editor`。游戏之间不要互相引用；跨游戏复用的代码放
+   `Packages/my-game-libra`（纯 C#）或 `Assets/Shared`（Unity 侧）。
+3. **Resources 的 key 用游戏名做前缀**，例如 `Resources.Load("SeeWho/Art/bg_level")`。
+   `Resources` 目录可以放在游戏目录里，Unity 会合并所有 `Resources` 目录，key 仍按
+   `Resources` 下面的子路径计算，所以不同游戏各用自己的前缀就不会撞名。
+4. **不走 Resources 的二进制 / 大资源放 `Res/`**，代码里写工程全路径，例如
+   `Assets/Games/SeeWho/Res/Levels.bytes`。
+5. **工具按游戏分目录**：`Tools/<游戏名>/...`。离线工具引用游戏 Common 源码时用相对路径，
+   例如 `..\..\..\Assets\Games\SeeWho\Scripts\Common\**\*.cs`。
+6. **一个游戏一个入口场景**，Build Settings 里只放当前要出的游戏的场景；多游戏共存时
+   各场景各自独立，不做隐式依赖。
+7. 目录名、asmdef 名、命名空间统一用英文；显示名、注释、文档可以用中文。
+
+## 新增一个游戏
+
+1. 在 `Assets/Games/` 下建 `<游戏名>/`，按上面的结构建 `Scenes`、`Scripts/{Common,Client,Editor}`、
+   `Resources/<游戏名>`、`Res`。
+2. 复制 `SeeWho` 的 asmdef 骨架，改 `name`、`rootNamespace`、`references`，保证不引用别的游戏。
+3. 资源放进 `Resources/<游戏名>/`，代码里用 `<游戏名>/...` 作 key；二进制资源放进 `Res/`。
+4. 建入口场景，加入 Build Settings（`File > Build Settings` 或改 `ProjectSettings/EditorBuildSettings.asset`）。
+5. 在 `Tools/<游戏名>/` 放这个游戏的离线工具和导表脚本。
+6. 在 `Assets/Games/<游戏名>/README.md` 写清楚玩法、场景、资源 key、工具用法。
+
+## 以后拆分工程
+
+1. 新建 Unity 工程，保留 `Packages/my-game-libra`（git submodule）。
+2. 把 `Assets/Games/<游戏名>` 拷到新工程同路径；如果用到 `Assets/Shared` 也一起拷。
+3. 把 `Tools/<游戏名>` 拷过去。
+4. Build Settings 只保留这个游戏的场景。
+5. 检查 asmdef 引用，去掉其他游戏的程序集和资源。
+6. 把 `Art/` 下属于这个游戏的缓存快照、文档按需带走（`Art/` 不随包发布）。
+
+## 现有游戏
+
+| 游戏 | 目录 | 入口场景 | 说明 |
+|---|---|---|---|
+| 看谁先上车（SeeWho） | `Assets/Games/SeeWho` | `Assets/Games/SeeWho/Scenes/entry.unity` | 见 `SeeWho/README.md` |

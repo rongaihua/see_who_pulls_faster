@@ -26,32 +26,38 @@ git submodule update --init --recursive
 
 ```
 Assets/
-  Scenes/                入口场景（entry.unity，由编辑器菜单生成）
-  Scripts/
-    Editor/              编辑器工具（seewho_editor）：入口场景、界面截图
-    Game/
-      Client/            客户端逻辑（seewho_client）
-        Entry/           入口 GameEntry
-        Game/            界面 GameView + uGUI 小工具 UiKit + 关卡读取 LevelLoader
-      Common/            纯 C# 公共逻辑，不依赖 Unity（seewho_common）
-        Balls/           当前的球堆玩法：球盘、发车、吸球、下落、生成器
-        Level/           第一版的排队上车规则（留着做备用玩法）
-        LevelPack.cs     关卡二进制包（2000 关，带 id 索引）
-  Res/SeeWho/            关卡包 Levels.bytes（不在 Resources 里，走 ResMgr 按路径读）
-  Resources/SeeWho/      字体、UI 图、拆出来的小人
-Art/                     缓存快照 + 工程文档
-  CACHE.md               快照说明（AppID、来源目录、校验）
-  PLAN.md                开发计划（现状、阶段、技术债）
-  README.md              本文件
-  icon/ local/ packages/ 缓存本体，只做本地对照，不打进包
+  Games/                    每个游戏一个独立目录，以后可以整目录拆成单独工程
+    SeeWho/                 《看谁先上车》
+      Scenes/               入口场景（entry.unity，由编辑器菜单生成）
+      Scripts/
+        Editor/             编辑器工具（seewho_editor）：入口场景、界面截图
+        Client/             客户端逻辑（seewho_client）
+          Entry/            入口 GameEntry
+          Game/             界面 GameView + uGUI 小工具 UiKit + 关卡读取 LevelLoader
+        Common/             纯 C# 公共逻辑，不依赖 Unity（seewho_common）
+          Balls/            当前的球堆玩法：球盘、发车、吸球、下落、生成器
+          Level/            第一版的排队上车规则（留着做备用玩法）
+          LevelPack.cs      关卡二进制包（2000 关，带 id 索引）
+      Res/                  按路径读的资源（不在 Resources 里，走 ResMgr 按路径读）
+        Levels.bytes        关卡包
+        ui_texture/         入口页背景
+      Resources/SeeWho/     字体、UI 图、拆出来的小人（Resources.Load 的 key 仍是 "SeeWho/..."）
+  Shared/                   以后多个游戏共用的 Unity 侧代码/资源（现在为空）
+  Games/README.md           多游戏目录约定、新增游戏和工程拆分的做法
+Art/                        缓存快照 + 工程文档
+  CACHE.md                  快照说明（AppID、来源目录、校验）
+  PLAN.md                   开发计划（现状、阶段、技术债）
+  README.md                 本文件
+  icon/ local/ packages/    缓存本体，只做本地对照，不打进包
 Packages/
-  manifest.json          Unity 包依赖
-  my-game-libra/         libra 子模块，嵌入式包
+  manifest.json             Unity 包依赖
+  my-game-libra/            libra 子模块，嵌入式包
 ProjectSettings/
-  ProjectVersion.txt     Unity 版本
+  ProjectVersion.txt        Unity 版本
 Tools/
-  LevelLab/              离线自检程序（dotnet，不依赖 Unity）
-  ArtExtract/            拆图 + 导关卡脚本
+  SeeWho/
+    LevelLab/               离线自检程序（dotnet，不依赖 Unity）
+    ArtExtract/             拆图 + 导关卡脚本
 ```
 
 ## libra 的引用方式
@@ -71,10 +77,10 @@ Tools/
 
 ## 美术资源（从缓存拆的）
 
-缓存快照已经放进工程的 `Art/` 目录（`Art/local/.../usr/gamecaches`），拆图脚本在 `Tools/ArtExtract/extract_art.py`：
+缓存快照已经放进工程的 `Art/` 目录（`Art/local/.../usr/gamecaches`），拆图脚本在 `Tools/SeeWho/ArtExtract/extract_art.py`：
 
 ```bash
-python Tools/ArtExtract/extract_art.py Art/local/wx641f825d5dce9ea9/usr/gamecaches Assets
+python Tools/SeeWho/ArtExtract/extract_art.py Art/local/wx641f825d5dce9ea9/usr/gamecaches Assets
 ```
 
 拆出来的东西：
@@ -97,11 +103,11 @@ python Tools/ArtExtract/extract_art.py Art/local/wx641f825d5dce9ea9/usr/gamecach
 
 ## 入口场景
 
-打开工程后点菜单 **SeeWho/生成入口场景**，会生成 `Assets/Scenes/entry.unity` 并加进 Build Settings。场景里只有一个挂着 `GameEntry` 的 Entry 物体，`GameEntry` 负责初始化 libra 的 `MyGame.G`、准备相机。
+打开工程后点菜单 **SeeWho/生成入口场景**，会生成 `Assets/Games/SeeWho/Scenes/entry.unity` 并加进 Build Settings。场景里只有一个挂着 `GameEntry` 的 Entry 物体，`GameEntry` 负责初始化 libra 的 `MyGame.G`、准备相机。
 
 现在启动流程是**两段**：
 
-1. **入口页直接序列化在 `entry.unity` 里**：全屏背景 `Assets/Res/ui_texture/loading_bg.jpeg`（按 **Sprite** 导入）+ 标题“看谁先上车” + **开始游戏**按钮，都是场景里的 UI 物体，不运行时加载；
+1. **入口页直接序列化在 `entry.unity` 里**：全屏背景 `Assets/Games/SeeWho/Res/ui_texture/loading_bg.jpeg`（按 **Sprite** 导入）+ 标题“看谁先上车” + **开始游戏**按钮，都是场景里的 UI 物体，不运行时加载；
 2. 点开始后 `GameEntry.OnStartClicked()` 把入口画布 `SetActive(false)`，再 `CreateView() + View.ShowHome()`，出现原来的**第 N 关**主页（大巴士 + 绿色关卡按钮），再点那个按钮才真正开局。
 
 入口页用菜单 **SeeWho/生成入口场景**（`EntrySceneBuilder`）生成：背景、标题、按钮、EventSystem、相机都摆进场景，按钮的 `onClick` 用**持久化监听**指向 `GameEntry.OnStartClicked`，`GameEntry.mEntryCanvas` 也由它序列化好。
@@ -140,7 +146,7 @@ Unity.exe -batchmode -quit -projectPath <工程路径> -executeMethod SeeWho.Edi
 | `BallGame` | 局面：发车（`PopBus`）、拉人（`Take`）、下落、补位、胜负判定 |
 | `BallGenerator` | 造关卡：先铺同色色块，再配够用的车队，最后用贪心验一遍能通关 |
 
-> 关卡的每种颜色的人数，是按车队里这种颜色的**总容量**铺的（`Tools/ArtExtract/export_levels.py`），
+> 关卡的每种颜色的人数，是按车队里这种颜色的**总容量**铺的（`Tools/SeeWho/ArtExtract/export_levels.py`），
 > 所以“每辆车都拉满”在数据上是刚好能对上的。
 
 生成器会保证**车队总容量严格等于球数**（每种颜色分别相等）：每辆车都必须发出去、发满，
@@ -172,7 +178,7 @@ Unity.exe -batchmode -quit -projectPath <工程路径> -executeMethod SeeWho.Edi
 - 上限 5，**15 分钟回 1**，离线也照常回（存 `seewho.energy` / `seewho.energy.next` 两个 PlayerPrefs，读的时候按时间补）；
 - **第 1 关免费**，第 2 关起每进一关扣 1；「重开」不扣；
 - 左上角随时显示 `体力 5/5` 或 `体力 3/5  12:34`，点一下相当于看广告 **+5**（微信激励视频还没接，先直接给）；
-- 纯逻辑在 `Assets/Scripts/Game/Common/Energy.cs`，`Tools/LevelLab` 里有离线用例（扣费、离线回复、封顶）。
+- 纯逻辑在 `Assets/Games/SeeWho/Scripts/Common/Energy.cs`，`Tools/SeeWho/LevelLab` 里有离线用例（扣费、离线回复、封顶）。
 
 ## 金币与选关
 
@@ -187,10 +193,10 @@ Unity.exe -batchmode -quit -projectPath <工程路径> -executeMethod SeeWho.Edi
 
 ## 真实关卡数据
 
-`Tools/ArtExtract/export_levels.py` 把缓存里 `zs_game_config.json` 的 `levelNCXHCfg` 导出成**一个二进制包**：
+`Tools/SeeWho/ArtExtract/export_levels.py` 把缓存里 `zs_game_config.json` 的 `levelNCXHCfg` 导出成**一个二进制包**：
 
 ```bash
-python Tools/ArtExtract/export_levels.py Art/local/wx641f825d5dce9ea9/usr/config/wx_ksxsc/zs_game_config.json Assets 1001 3000
+python Tools/SeeWho/ArtExtract/export_levels.py Art/local/wx641f825d5dce9ea9/usr/config/wx_ksxsc/zs_game_config.json Assets 1001 3000
 ```
 
 - 关号换算：**原作 id = 1000 + 界面关号**，第 22 关就是 1022；
@@ -201,7 +207,7 @@ python Tools/ArtExtract/export_levels.py Art/local/wx641f825d5dce9ea9/usr/config
 - `bus` 是分波的车队，`颜色_数字` 里的数字 **除以 10 就是容量**（100 → 10 人，200 → 20 人）；
 - 调色板现在是 **9 色**（多一个棕色），配置里队列最多就是 9 色，所以**没有关卡被跳过**了。
 
-导出结果是 **`Assets/Res/SeeWho/Levels.bytes`**（约 2.6 MB，**不在 Resources 里**），格式：
+导出结果是 **`Assets/Games/SeeWho/Res/Levels.bytes`**（约 2.6 MB，**不在 Resources 里**），格式：
 
 ```
 文件头 12 字节：magic "SWLV" + 版本 u8 + 标志 u8 + 保留 u16 + 关卡数 u32
@@ -214,7 +220,7 @@ python Tools/ArtExtract/export_levels.py Art/local/wx641f825d5dce9ea9/usr/config
 运行时 `LevelLoader` 通过 libra 的 `ResMgr` 一次读进 `TextAsset.bytes`，交给 `Common/LevelPack.cs` 解析索引：
 
 ```csharp
-var handle = MyGame.G.ResMgr.LoadResSync<TextAsset>("Assets/Res/SeeWho/Levels.bytes");
+var handle = MyGame.G.ResMgr.LoadResSync<TextAsset>("Assets/Games/SeeWho/Res/Levels.bytes");
 var pack = LevelPack.Parse((handle.Asset as TextAsset).bytes, out _);
 pack.TryDecode(1022, out var level);
 ```
@@ -224,7 +230,7 @@ pack.TryDecode(1022, out var level);
 ## 离线自检
 
 ```bash
-cd Tools/LevelLab
+cd Tools/SeeWho/LevelLab
 dotnet run -c Release
 ```
 
@@ -246,14 +252,14 @@ Unity.exe -batchmode -quit -projectPath <工程路径> -executeMethod SeeWho.Edi
 Unity.exe -batchmode -quit -projectPath <工程路径> -executeMethod SeeWho.Editor.UiPreview.Capture
 ```
 
-输出到工程根目录的 `Preview/ui_easy.png`、`ui_hard.png`、`ui_mid.png`，另外 `ui_color9.png` 是 9 色关卡的预览。
+输出到工程根目录的 `Preview/SeeWho/ui_easy.png`、`ui_hard.png`、`ui_mid.png`，另外 `ui_color9.png` 是 9 色关卡的预览。
 入口页单独出图：
 
 ```bash
 Unity.exe -batchmode -quit -projectPath <工程路径> -executeMethod SeeWho.Editor.UiPreview.CaptureEntry
 ```
 
-输出 `Preview/ui_entry.png`（读取 `entry.unity` 里的 EntryCanvas 渲染，不改场景）。
+输出 `Preview/SeeWho/ui_entry.png`（读取 `entry.unity` 里的 EntryCanvas 渲染，不改场景）。
 `ui_mid` 会先走几步、再把两辆车摆到盘内跑道上，方便检查车的大小和位置。
 
 > 预览工具里画布尺寸要**先**定成 1080×1920 再 `StartGame`：跑道折线的坐标是按画布尺寸算的，

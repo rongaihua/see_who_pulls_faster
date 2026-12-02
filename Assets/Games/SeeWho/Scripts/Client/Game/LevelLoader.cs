@@ -13,7 +13,7 @@ using UnityEngine;
 namespace SeeWho.Client
 {
     /// <summary>
-    /// 读 <c>Assets/Res/SeeWho/Levels.bytes</c>：一个二进制包，带 id 索引。
+    /// 读 <c>Assets/Games/SeeWho/Res/Levels.bytes</c>：一个二进制包，带 id 索引。
     /// 编辑器走 libra 的 ResMgr，没有资源管理器时直接读工程文件。
     /// </summary>
     public static class LevelLoader
@@ -21,7 +21,7 @@ namespace SeeWho.Client
         /// <summary>
         /// 关卡包路径
         /// </summary>
-        private const string PackPath = "Assets/Res/SeeWho/Levels.bytes";
+        private const string PackPath = "Assets/Games/SeeWho/Res/Levels.bytes";
 
         private static LevelPack sPack;
         private static bool sTriedLoad;
@@ -105,7 +105,7 @@ namespace SeeWho.Client
                 // 没有 libra 的场景（比如编辑器截图工具）直接读工程文件
                 try
                 {
-                    var path = Path.Combine(Application.dataPath, "Res", "SeeWho", "Levels.bytes");
+                    var path = Path.Combine(Application.dataPath, "Games", "SeeWho", "Res", "Levels.bytes");
                     if (File.Exists(path))
                     {
                         sPack = LevelPack.Parse(File.ReadAllBytes(path), out _);

@@ -22,12 +22,17 @@ namespace SeeWho.Editor
     public static class UiPreview
     {
         /// <summary>
+        /// 预览图输出目录（按游戏分目录，方便以后工程拆分时整目录带走）
+        /// </summary>
+        private const string PreviewDir = "Preview/SeeWho";
+
+        /// <summary>
         /// 渲染入口页：直接把 entry.unity 里的 EntryCanvas 渲染出来
         /// </summary>
         [MenuItem("SeeWho/截入口页预览")]
         public static void CaptureEntry()
         {
-            const string scenePath = "Assets/Scenes/entry.unity";
+            const string scenePath = "Assets/Games/SeeWho/Scenes/entry.unity";
             var existing = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(scenePath);
             var opened = !existing.IsValid();
             var scene = opened ? EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive) : existing;
@@ -84,11 +89,11 @@ namespace SeeWho.Editor
                 texture.Apply();
                 RenderTexture.active = null;
 
-                Directory.CreateDirectory("Preview");
-                File.WriteAllBytes("Preview/ui_entry.png", texture.EncodeToPNG());
+                Directory.CreateDirectory(PreviewDir);
+                File.WriteAllBytes(PreviewDir + "/ui_entry.png", texture.EncodeToPNG());
                 Object.DestroyImmediate(texture);
 
-                Debug.Log("入口页预览已输出：" + Path.GetFullPath("Preview/ui_entry.png"));
+                Debug.Log("入口页预览已输出：" + Path.GetFullPath(PreviewDir + "/ui_entry.png"));
             }
             finally
             {
@@ -117,10 +122,10 @@ namespace SeeWho.Editor
         [MenuItem("SeeWho/截界面预览")]
         public static void Capture()
         {
-            Render(1, "Preview/ui_easy.png", false);
-            Render(13, "Preview/ui_hard.png", false);
-            Render(6, "Preview/ui_mid.png", true);
-            Render(50, "Preview/ui_color9.png", true);
+            Render(1, PreviewDir + "/ui_easy.png", false);
+            Render(13, PreviewDir + "/ui_hard.png", false);
+            Render(6, PreviewDir + "/ui_mid.png", true);
+            Render(50, PreviewDir + "/ui_color9.png", true);
         }
 
         /// <summary>
@@ -264,7 +269,7 @@ namespace SeeWho.Editor
         [MenuItem("SeeWho/截选关页预览")]
         public static void CaptureSelect()
         {
-            RenderSelect("Preview/ui_select.png");
+            RenderSelect(PreviewDir + "/ui_select.png");
         }
 
         /// <summary>

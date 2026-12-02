@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <Compile Include="Program.cs" />
-    <Compile Include="..\..\Assets\Scripts\Game\Common\**\*.cs" />
+    <Compile Include="..\..\..\Assets\Games\SeeWho\Scripts\Common\**\*.cs" />
   </ItemGroup>
 
 </Project>

@@ -24,17 +24,17 @@ namespace SeeWho.Editor
         /// <summary>
         /// 入口场景路径
         /// </summary>
-        private const string ScenePath = "Assets/Scenes/entry.unity";
+        private const string ScenePath = "Assets/Games/SeeWho/Scenes/entry.unity";
 
         /// <summary>
         /// 背景图（已经按 Sprite 导入）
         /// </summary>
-        private const string BackgroundPath = "Assets/Res/ui_texture/loading_bg.jpeg";
+        private const string BackgroundPath = "Assets/Games/SeeWho/Res/ui_texture/loading_bg.jpeg";
 
         /// <summary>
         /// 圆角九宫格图
         /// </summary>
-        private const string RoundedPath = "Assets/Resources/SeeWho/UI/rounded_rect.png";
+        private const string RoundedPath = "Assets/Games/SeeWho/Resources/SeeWho/UI/rounded_rect.png";
 
         /// <summary>
         /// 新建场景，摆好入口页（背景 + 标题 + 开始按钮），存成 entry.unity 并加进 Build Settings

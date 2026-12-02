@@ -73,7 +73,7 @@ def main():
     cache_dir = sys.argv[1]
     assets_dir = sys.argv[2]
     src_dir = os.path.join(cache_dir, "pixelMap")
-    out_dir = os.path.join(assets_dir, "Resources", "SeeWho", "Art")
+    out_dir = os.path.join(assets_dir, "Games", "SeeWho", "Resources", "SeeWho", "Art")
     os.makedirs(out_dir, exist_ok=True)
 
     count = 0

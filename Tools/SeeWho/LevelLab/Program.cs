@@ -512,8 +512,8 @@ namespace LevelLab
         /// </summary>
         private static void TestLevelPack()
         {
-            var path = FindRepoFile("Assets/Res/SeeWho/Levels.bytes");
-            Check("关卡包：找到文件", path != null, "Assets/Res/SeeWho/Levels.bytes");
+            var path = FindRepoFile("Assets/Games/SeeWho/Res/Levels.bytes");
+            Check("关卡包：找到文件", path != null, "Assets/Games/SeeWho/Res/Levels.bytes");
             if (path == null)
             {
                 return;

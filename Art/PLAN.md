@@ -4,7 +4,7 @@
 再补上体力、广告、道具这些外围系统。
 
 - 美术/配置来源：`Art/`（微信小游戏缓存快照，只做本地对照，**不随包发布**）
-- 参考实现：`Assets/Scripts/Game/{Common,Client}`
+- 参考实现：`Assets/Games/SeeWho/Scripts/{Common,Client}`
 - 进度同步：每完成一块就更新本文件和 `README.md`
 
 ---
@@ -17,7 +17,7 @@
 | 球堆核心：吸球、下落、发车、胜负 | `Common/Balls/BallGame.cs` |
 | 掉落队列：初始盘面 + 从顶部补充 | `BallGame.PullRefill` |
 | 关卡生成器（色块 + 车队 + 贪心验关） | `Common/Balls/BallGenerator.cs` |
-| 真实关卡（1001–3000，2000 关） | `Assets/Res/SeeWho/Levels.bytes`（二进制包，一个文件） |
+| 真实关卡（1001–3000，2000 关） | `Assets/Games/SeeWho/Res/Levels.bytes`（二进制包，一个文件） |
 | 关卡加载走 libra `ResMgr` + 二进制索引 | `Client/Game/LevelLoader.cs`、`Common/LevelPack.cs` |
 | uGUI 界面（主页 / 球坑 / 循环跑道 / 四列车位 / 浮层） | `Client/Game/GameView.cs` |
 | 美术：主页背景、大巴士、18 色小人、9 张 pixelMap 底图 | `Resources/SeeWho/Art` |
@@ -28,7 +28,7 @@
 | 判负：跑道上 6 辆都绕完一圈拉不到人才算卡死（单车不再弹） | `UpdateRoadBuses` 末尾判定 |
 | 跑道顶边按球坑下沿现算（屏幕变高也不脱开） | `mLoopTopCanvas` |
 | 跑道按原作 `road` 分三档宽 | `LoopWidthForRoad` |
-| 关卡数据带 `road` + `roadCells`（20×20 跑道掩码）+ `roadPath`（车行折线） | `Tools/ArtExtract/export_levels.py` |
+| 关卡数据带 `road` + `roadCells`（20×20 跑道掩码）+ `roadPath`（车行折线） | `Tools/SeeWho/ArtExtract/export_levels.py` |
 | 盘内跑道：盘面 20×20，人铺满非跑道格，路画在人下面 | `GameView.RefreshBoard` / `BuildBoardRoad` |
 | 车沿原作 `loop_path_root` 的折线开，两端在盘底 | `GameView.BuildRoadPath` |
 | 车距 + 车头朝向：前车太近就跟着走，车身沿切线转 | `GameView.GapAhead` / `FindStartDistance` / `PathAngle` |
@@ -44,8 +44,8 @@
 | 下落 / 补位跳过跑道格（一列一个槽位） | `BallGame.Drop` / `PullRefill` / `FirstEmptySlot` |
 | 车队队列：车头在最上面，发走后往上补位 | `GameView.RefreshBuses` |
 | 点击输入（整列矩形判定，不依赖 Button 射线） | `GameView.Update` |
-| 离线自检（dotnet） | `Tools/LevelLab` |
-| 拆图 / 导关卡 / 渲染盘面脚本 | `Tools/ArtExtract` |
+| 离线自检（dotnet） | `Tools/SeeWho/LevelLab` |
+| 拆图 / 导关卡 / 渲染盘面脚本 | `Tools/SeeWho/ArtExtract` |
 
 ---
 
@@ -93,7 +93,7 @@
 
 ### E. 工程与上线
 
-- [ ] 真机资源包：`Assets/Res` 在 build 下读不到，要接 AssetBundle / 分包流程
+- [ ] 真机资源包：`Assets/Games/SeeWho/Res` 在 build 下读不到，要接 AssetBundle / 分包流程
 - [ ] 对象池：现在每次刷新重建 500+ 个 Image
 - [x] 关卡合并：2000 关导成一个带索引的二进制包 `Levels.bytes`（2.6 MB，一次读入）
 - [x] 自检：LevelLab（吸球/下落/生成/盘内跑道/体力）+ 自动打关（真实关卡解析）
@@ -128,7 +128,7 @@
 
 1. `Art/` 里的素材和配置版权属于原作者，只用于本地对照，发布包不能带；
 2. `.wxapkg` 是 `V1MMWX` 加密的，代码解不出来，规则只能靠配置反推；
-3. 关卡 JSON 走 `Assets/Res` + libra `ResMgr`，编辑器可用，**真机需要资源包流程**；
+3. 关卡 JSON 走 `Assets/Games/SeeWho/Res` + libra `ResMgr`，编辑器可用，**真机需要资源包流程**；
 4. 单次会话上下文有限，每轮结束都会提交并同步本文件，方便换会话接着做。
 
 ---
@@ -142,7 +142,7 @@
 **为什么是 20×20**：原作是 40×40（`pixelMap` 800×800 = 40×40 点阵），手机上每格只有 25px 太小；
 两格并一格后每格 39px（盘高 780 / 20），小人看得清，2 格宽的路面也够两辆车并排。
 
-### 6.1 导出（`Tools/ArtExtract/export_levels.py`）
+### 6.1 导出（`Tools/SeeWho/ArtExtract/export_levels.py`）
 
 - `width/height` 固定 20，`cells` 20×20；
 - `roadCells`：跑道路面掩码（1 = 路，不能站人）；
@@ -178,9 +178,9 @@
 
 1. 导出 1001–1100：96 关读到数据（1001 人少是原作本身人少），全部 20×20、人不在跑道格上、
    路面 4 邻接连通、折线两端都在盘底（y ≤ 1）；
-2. `Tools/LevelLab`：新增“盘内跑道”用例（槽位、下落跳过跑道、补位到最上面、路上始终没人），全过；
+2. `Tools/SeeWho/LevelLab`：新增“盘内跑道”用例（槽位、下落跳过跑道、补位到最上面、路上始终没人），全过；
 3. 客户端全量编译（临时 `dotnet` 工程引用 Unity 程序集）0 错误；
-4. 临时工程里跑 `UiPreview.Capture` 出截图，检查路、人、车位的相对位置（见 `Preview/`）。
+4. 临时工程里跑 `UiPreview.Capture` 出截图，检查路、人、车位的相对位置（见 `Preview/SeeWho/`）。
 
 ### 6.5 已知问题 / 下一步
 

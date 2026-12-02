@@ -12,7 +12,7 @@ using SeeWho.Common.Balls;
 namespace SeeWho.Common
 {
     /// <summary>
-    /// 关卡二进制包。格式和 <c>Tools/ArtExtract/export_levels.py</c> 里的 <c>pack_level</c> 一一对应，
+    /// 关卡二进制包。格式和 <c>Tools/SeeWho/ArtExtract/export_levels.py</c> 里的 <c>pack_level</c> 一一对应，
     /// 全部小端：
     /// <code>
     /// 文件头 12 字节：magic "SWLV" + 版本 u8 + 标志 u8 + 保留 u16 + 关卡数 u32

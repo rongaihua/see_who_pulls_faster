@@ -465,7 +465,7 @@ def main():
 
     levels = config["levelNCXHCfg"]
     roads = config.get("roadNCXHCfg", {})
-    out_dir = os.path.join(assets_dir, "Res", "SeeWho")
+    out_dir = os.path.join(assets_dir, "Games", "SeeWho", "Res")
     os.makedirs(out_dir, exist_ok=True)
 
     items = []

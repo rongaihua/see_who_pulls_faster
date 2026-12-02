@@ -8,8 +8,8 @@
     <缓存目录> 指 ...\local\wx641f825d5dce9ea9\usr\gamecaches
 
 拆出来的东西：
-    Resources/SeeWho/Art/bg_level.png        主背景（原文件是 webp，这里转成真 PNG）
-    Resources/SeeWho/Art/People/person_XX.png  18 个小人精灵（按颜色）
+    Assets/Games/SeeWho/Resources/SeeWho/Art/bg_level.png        主背景（原文件是 webp，这里转成真 PNG）
+    Assets/Games/SeeWho/Resources/SeeWho/Art/People/person_XX.png  18 个小人精灵（按颜色）
 """
 
 import os
@@ -111,7 +111,7 @@ def main():
 
     cache_dir = sys.argv[1]
     assets_dir = sys.argv[2]
-    art_dir = os.path.join(assets_dir, "Resources", "SeeWho", "Art")
+    art_dir = os.path.join(assets_dir, "Games", "SeeWho", "Resources", "SeeWho", "Art")
     os.makedirs(art_dir, exist_ok=True)
 
     extract_background(cache_dir, art_dir)
