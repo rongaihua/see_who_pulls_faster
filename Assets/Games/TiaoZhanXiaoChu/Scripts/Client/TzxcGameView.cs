@@ -444,31 +444,32 @@ namespace Tzxc.Client
             }
 
             mLinkUsed = 0;
-            var groups = new Dictionary<int, List<TzxcBoxView>>();
+            var drawn = new HashSet<int>();
             for (var i = 0; i < mBoxViewList.Count; i++)
             {
                 var view = mBoxViewList[i];
-                if (view.Box == null || view.Box.LinkGroup == 0 || view.Released || view.Root == null || !view.Root.gameObject.activeInHierarchy)
+                if (view.Box == null || view.Box.LinkGroup == 0 || view.Released ||
+                    view.Root == null || !view.Root.gameObject.activeInHierarchy)
                 {
                     continue;
                 }
 
-                if (!groups.TryGetValue(view.Box.LinkGroup, out var list))
+                // 只用游戏认可的联动伙伴：同列下一行，或两只都在第 0 行。
+                // 不能把同 LinkGroup 但暂时不满足联动条件的盒子连起来。
+                var partner = mGame.FindLinkedPartner(view.Box);
+                if (partner == null || !drawn.Add(view.Box.LinkGroup))
                 {
-                    list = new List<TzxcBoxView>();
-                    groups[view.Box.LinkGroup] = list;
+                    continue;
                 }
 
-                list.Add(view);
-            }
-
-            foreach (var pair in groups)
-            {
-                var list = pair.Value;
-                for (var i = 0; i + 1 < list.Count; i++)
+                if (!mBoxViews.TryGetValue(partner, out var partnerView) ||
+                    partnerView.Released || partnerView.Root == null ||
+                    !partnerView.Root.gameObject.activeInHierarchy)
                 {
-                    DrawLink(list[i].Center, list[i + 1].Center);
+                    continue;
                 }
+
+                DrawLink(view.Center, partnerView.Center);
             }
 
             for (var i = mLinkUsed; i < mLinkLines.Count; i++)
