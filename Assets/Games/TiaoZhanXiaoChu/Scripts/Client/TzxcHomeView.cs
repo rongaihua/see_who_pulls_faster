@@ -19,6 +19,9 @@ namespace Tzxc.Client
         private Text mHeartText;
         private Text mStartSub;
         private readonly GameObject[] mTabSelects = new GameObject[3];
+        private readonly Image[] mTabBackgrounds = new Image[3];
+        private static readonly string[] TabIdle = { "tab_home", "tab_collect", "tab_shop" };
+        private static readonly string[] TabActive = { "tab_home_on", "tab_collect_on", "tab_shop_on" };
         private GameObject mOverlay;
         private float mCanvasW = 1080f;
         private float mCanvasH = 1920f;
@@ -158,9 +161,16 @@ namespace Tzxc.Client
 
         private void BindTabSelect(int index, string name)
         {
-            var holder = TzxcUi.FindNamed(transform, name);
+            var holder = transform.Find("Stage/Bottom/" + name);
+            if (holder == null)
+            {
+                holder = TzxcUi.FindNamed(transform, name);
+            }
+
             var select = holder != null ? holder.Find("select") : null;
+            var bg = holder != null ? holder.Find("bg") : null;
             mTabSelects[index] = select != null ? select.gameObject : null;
+            mTabBackgrounds[index] = bg != null ? bg.GetComponent<Image>() : null;
         }
 
         private void BindButton(string name, UnityEngine.Events.UnityAction action)
@@ -205,6 +215,7 @@ namespace Tzxc.Client
 
             select.gameObject.SetActive(tab == 0);
             mTabSelects[tab] = select.gameObject;
+            mTabBackgrounds[tab] = bgImage;
         }
 
         private void SetActiveTab(int tab)
@@ -212,18 +223,31 @@ namespace Tzxc.Client
             var names = new[] { "Home", "Collect", "Shop" };
             for (var i = 0; i < mTabSelects.Length; i++)
             {
-                if (mTabSelects[i] == null)
+                if (mTabSelects[i] == null || mTabBackgrounds[i] == null)
                 {
-                    var holder = TzxcUi.FindNamed(transform, names[i]);
+                    var holder = transform.Find("Stage/Bottom/" + names[i]);
+                    if (holder == null)
+                    {
+                        holder = TzxcUi.FindNamed(transform, names[i]);
+                    }
+
                     var select = holder != null ? holder.Find("select") : null;
+                    var bg = holder != null ? holder.Find("bg") : null;
                     mTabSelects[i] = select != null ? select.gameObject : null;
+                    mTabBackgrounds[i] = bg != null ? bg.GetComponent<Image>() : null;
                 }
 
                 if (mTabSelects[i] != null)
                 {
                     mTabSelects[i].SetActive(i == tab);
                 }
+
+                if (mTabBackgrounds[i] != null)
+                {
+                    mTabBackgrounds[i].sprite = TzxcUi.Sprite(i == tab ? TabActive[i] : TabIdle[i]);
+                }
             }
+
         }
 
         public void Refresh()
