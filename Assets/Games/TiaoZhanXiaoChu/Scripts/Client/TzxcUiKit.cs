@@ -69,6 +69,64 @@ namespace Tzxc.Client
             return rect;
         }
 
+        /// <summary>
+        /// 1080×1920 的一层。贴在舞台顶或底，高屏时顶层不动、底层跟着底边走。
+        /// </summary>
+        public static RectTransform Sheet(string name, Transform parent, bool bottom)
+        {
+            var rect = Rect(name, parent);
+            var edge = bottom ? 0f : 1f;
+            rect.anchorMin = new Vector2(0.5f, edge);
+            rect.anchorMax = new Vector2(0.5f, edge);
+            rect.pivot = new Vector2(0.5f, edge);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(1080f, 1920f);
+            return rect;
+        }
+
+        public static Transform FindNamed(Transform root, string name)
+        {
+            if (root == null)
+            {
+                return null;
+            }
+
+            if (root.name == name)
+            {
+                return root;
+            }
+
+            for (var i = 0; i < root.childCount; i++)
+            {
+                var found = FindNamed(root.GetChild(i), name);
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+
+            return null;
+        }
+
+        public static void BindClick(Button button, UnityAction action, bool playClick)
+        {
+            if (button == null || action == null)
+            {
+                return;
+            }
+
+            button.onClick.RemoveAllListeners();
+            button.onClick.AddListener(() =>
+            {
+                if (playClick)
+                {
+                    TzxcAudio.PlayClick();
+                }
+
+                action();
+            });
+        }
+
         public static Image Image(string name, Transform parent, string sprite, Color color)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image));
@@ -126,7 +184,11 @@ namespace Tzxc.Client
             button.transition = Selectable.Transition.None;
             if (onClick != null)
             {
-                button.onClick.AddListener(onClick);
+                button.onClick.AddListener(() =>
+                {
+                    TzxcAudio.PlayClick();
+                    onClick();
+                });
             }
 
             return button;
@@ -167,6 +229,32 @@ namespace Tzxc.Client
             rect.pivot = new Vector2(0.5f, 0.5f);
             rect.offsetMin = new Vector2(left, bottom);
             rect.offsetMax = new Vector2(-right, -top);
+        }
+
+        private static readonly float[] PatternStartX = { 75f, -285f, -195f, -105f, -15f, -375f };
+
+        /// <summary>
+        /// 原版主页底：浅蓝渐变上铺一圈转过 45 度的小猪纹。
+        /// </summary>
+        public static void PatternBackground(Transform parent, float width, float height)
+        {
+            var background = Image("PatternBg", parent, "pattern_bg", Color.white);
+            Stretch(background.rectTransform);
+            var layer = Rect("Pattern", parent);
+            Stretch(layer);
+            layer.gameObject.AddComponent<RectMask2D>();
+            var row = 0;
+            for (var y = 120f; y < height + 360f; y += 360f)
+            {
+                var start = PatternStartX[row % PatternStartX.Length];
+                row++;
+                for (var x = start; x < width + 450f; x += 450f)
+                {
+                    var tile = Image("Tile", layer, "pattern_tile", Color.white);
+                    Center(tile.rectTransform, x, y, 141f, 126f);
+                    tile.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+                }
+            }
         }
 
         public static Color PaletteColor(byte[] palette, int index)

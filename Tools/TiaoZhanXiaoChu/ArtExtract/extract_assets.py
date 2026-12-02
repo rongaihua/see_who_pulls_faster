@@ -42,12 +42,9 @@ COPY = {
     r"packages\ui-result\resources\components\level-complete-popup\img_titleOriginal-053d7.png": "win_title.png",
     r"packages\ui-result\resources\components\game-over-popup\popup-2d771.png": "gameover_panel.png",
     r"packages\shared-core\resources\shared\ui\common\pattern-background\pattern_tile-3e800.png": "pattern_tile.png",
-}
-
-# 带文字的小徽章：裁掉下半部分的字，只留图标，文字在 Unity 里重新写
-CROP_TOP = {
-    r"packages\home\resources\components\home-page\btn_dailyReward-51144.png": ("icon_daily_badge.png", 140),
-    r"packages\home\resources\components\home-page\btn_share-164ff.png": ("icon_share_badge.png", 140),
+    # 整颗按钮，含底下的字。不要再裁成只剩圆标。
+    r"packages\home\resources\components\home-page\btn_share-164ff.png": "btn_share.png",
+    r"packages\home\resources\components\home-page\button2-344c6.png": "btn_daily.png",
 }
 
 
@@ -221,13 +218,6 @@ def main() -> int:
             print("MISS", rel)
             continue
         shutil.copyfile(src, os.path.join(out_art, name))
-
-    for rel, (name, top) in CROP_TOP.items():
-        src = os.path.join(src_root, rel)
-        if not os.path.exists(src):
-            continue
-        im = Image.open(src).convert("RGBA")
-        im.crop((0, 0, im.width, min(top, im.height))).save(os.path.join(out_art, name))
 
     tile = os.path.join(out_art, "pattern_tile.png")
     make_background(os.path.join(out_art, "bg_home.png"), (1080, 1920), (254, 209, 156), tile, 0.25)

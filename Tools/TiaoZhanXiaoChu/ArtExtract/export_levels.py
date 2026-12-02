@@ -36,6 +36,7 @@ def load_levels(packages_root, cache_root):
         os.path.join(packages_root, r"packages\ant-level-fallback-01-25\resources\ant\fallback\levels\*.json"),
         os.path.join(packages_root, r"packages\ant-level-fallback-26-50\resources\ant\fallback\levels\*.json"),
         os.path.join(cache_root, r"usr\layaCache\0\*.json"),
+        os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(cache_root))), "remote_levels", "*.json"),
     ]
     for pattern in sources:
         for path in glob.glob(pattern):

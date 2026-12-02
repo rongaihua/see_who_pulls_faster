@@ -45,11 +45,19 @@ namespace Tzxc.Common
         /// <summary>车位总数（下排 5 个 + 上排 4 个，上排中间是洞）</summary>
         public const int SlotCount = 9;
 
+        /// <summary>复活清掉的是下排中间到右边这三格（2、3、4）上的罐子。</summary>
+        public static readonly int[] ReviveSlots = { 2, 3, 4 };
+
+        /// <summary>画面上真正挨着的车位。下排最右和上排最左中间隔着洞，不算一对。</summary>
+        private static readonly int[] PairA = { 0, 1, 2, 3, 5, 7 };
+        private static readonly int[] PairB = { 1, 2, 3, 4, 6, 8 };
+
         /// <summary>车位在屏幕上的横向位置（0..1）</summary>
+        // 车位中心投到相框开口上的横向比例，和 MainPage 的 land 坐标一致
         private static readonly float[] SlotXNorm =
         {
-            0.176f, 0.338f, 0.5f, 0.662f, 0.824f,
-            0.176f, 0.338f, 0.662f, 0.824f
+            0f, 0.24f, 0.50f, 0.77f, 1f,
+            0f, 0.24f, 0.77f, 1f
         };
 
         public readonly TzxcLevel Level;
@@ -212,21 +220,22 @@ namespace Tzxc.Common
                     return null;
                 }
 
-                var pair = FindAdjacentFreeSlots();
-                if (pair == null)
+                var pairA = 0;
+                var pairB = 0;
+                if (!TryAdjacentFree(out pairA, out pairB))
                 {
                     return null;
                 }
 
                 var placements = new List<TzxcPlacement>
                 {
-                    new TzxcPlacement { Box = box, Slot = pair[0] },
-                    new TzxcPlacement { Box = partner, Slot = pair[1] }
+                    new TzxcPlacement { Box = box, Slot = pairA },
+                    new TzxcPlacement { Box = partner, Slot = pairB }
                 };
                 Queue[box.Column].Remove(box);
                 Queue[partner.Column].Remove(partner);
-                ApplyPlacement(box, pair[0]);
-                ApplyPlacement(partner, pair[1]);
+                ApplyPlacement(box, pairA);
+                ApplyPlacement(partner, pairB);
                 BreakGroup(box.LinkGroup);
                 RefreshRows();
                 return placements;
@@ -269,22 +278,25 @@ namespace Tzxc.Common
             return new List<TzxcPlacement> { new TzxcPlacement { Box = box, Slot = slot } };
         }
 
-        private int[] FindAdjacentFreeSlots()
+        private bool TryAdjacentFree(out int first, out int second)
         {
-            for (var i = 0; i < SlotCount - 1; i++)
+            for (var i = 0; i < PairA.Length; i++)
             {
-                if (!Unlocked[i] || !Unlocked[i + 1])
+                var a = PairA[i];
+                var b = PairB[i];
+                if (!Unlocked[a] || !Unlocked[b] || Slots[a] != null || Slots[b] != null)
                 {
                     continue;
                 }
 
-                if (Slots[i] == null && Slots[i + 1] == null)
-                {
-                    return new[] { i, i + 1 };
-                }
+                first = a;
+                second = b;
+                return true;
             }
 
-            return null;
+            first = -1;
+            second = -1;
+            return false;
         }
 
         private void ApplyPlacement(TzxcBox box, int slot)
@@ -460,20 +472,59 @@ namespace Tzxc.Common
         }
 
         /// <summary>
-        /// 解锁下一个车位。
+        /// 解锁点中的那一格，不是序号最靠前的那一格。
         /// </summary>
-        public bool UnlockNextSlot()
+        public bool UnlockSlot(int slot)
         {
-            for (var i = 0; i < SlotCount; i++)
+            if (slot < 0 || slot >= SlotCount || Unlocked[slot])
             {
-                if (!Unlocked[i])
+                return false;
+            }
+
+            Unlocked[slot] = true;
+            return true;
+        }
+
+        /// <summary>
+        /// 下排 2、3、4 上还有罐子时才能复活：这些罐子按剩余容量清掉同色像素后离场。
+        /// </summary>
+        public bool CanRevive()
+        {
+            foreach (var slot in ReviveSlots)
+            {
+                var box = Slots[slot];
+                if (box != null && !box.Released && box.Capacity > 0)
                 {
-                    Unlocked[i] = true;
                     return true;
                 }
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// 复活。清掉的格子写进 removed。
+        /// </summary>
+        public bool ReviveFromStall(List<TzxcGridPoint> removed)
+        {
+            if (!CanRevive())
+            {
+                return false;
+            }
+
+            foreach (var slot in ReviveSlots)
+            {
+                var box = Slots[slot];
+                if (box == null || box.Released || box.Capacity <= 0)
+                {
+                    continue;
+                }
+
+                Board.RemoveColorUpTo(box.Color, box.Capacity, removed);
+                ReleaseBox(box);
+            }
+
+            return true;
         }
 
         /// <summary>
@@ -514,7 +565,7 @@ namespace Tzxc.Common
                     return true;
                 }
 
-                if (FindLinkedPartner(box) != null && free >= 2 && FindAdjacentFreeSlots() != null)
+                if (FindLinkedPartner(box) != null && free >= 2 && TryAdjacentFree(out _, out _))
                 {
                     return true;
                 }

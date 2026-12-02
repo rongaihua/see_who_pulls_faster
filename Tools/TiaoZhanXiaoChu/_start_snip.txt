@@ -1,0 +1,12 @@
+
+NEEDLE refreshStartCostVisibility(){ 31087
+refreshStartCostVisibility(){this.startCost&&(this.startCost.visible=this.options.isStartCostVisible())}};return J=c,r(t({},"__esModule",{value:!0}),J)})();window.__setBundle_("imLPdXjOSfuERto89ljElg",__bundle__);
+                                 
+ 			}); 	require("packages/code-home-page/game.js");
+ 	
+
+NEEDLE refreshStartCostVisibility( 20124
+refreshStartCostVisibility()),Laya.timer.loop(1e3,this,this.refreshStartCostVisibility),this.refresh(),this.startButton&&(this.startShine=(0,G.attachButtonShine)(this.startButton,((t,i)=>{for(var e in i||(i={}))o.call(i,e)&&h(t,e,i[e]);if(s)for(var e of s(i))n.call(i,e)&&h(t,e,i[e]);return t})({kind:"roundRect"},et)),this.startShine.start(250));const i=this.startButton;i&&(this.stopStartButtonPulse=(0,z.startButtonPulse)(i,()=>this.startButtonEntering||!i.visible)),this.playHomeButtonsEntrance(),Laya.timer.frameLoop(1,this,this.updateRedDotPulse)})}refresh(){const t=!this.collectVisible&&!this.shopVisible;this.startText&&(this.startText.text=this.options.getStartText()),this.refreshStartCostVisibility(),this.coinText&&(this.coinText.text=`${this.options.getCurrencyCount("coin")}`),this.setVisible("ShareButton/RedDot",this.options.canClaimShareReward()),this.addDeskButton&&(this.addDeskBu
+
+NEEDLE getStartText() 20787
+getStartText()),this.refreshStartCostVisibility(),this.coinText&&(this.coinText.text=`${this.options.getCurrencyCount("coin")}`),this.setVisible("ShareButton/RedDot",this.options.canClaimShareReward()),this.addDeskButton&&(this.addDeskButton.visible=t&&this.options.isDesktopActionAvailable()&&!this.options.isDesktopRewardComplete()),this.setVisible("AddDeskButton/RedDot",this.options.isDesktopActionAvailable()&&this.options.shouldShowDesktopRewardRedDot()),this.dailyRewardButton&&(this.dailyRewardButton.visible=t&&this.options.isVisitorActionAvailable()&&!this.options.isVisitorRewardComplete()),this.setVisible("DailyRewardButton/RedDot",this.options.isVisitorActionAvailable()&&this.options.shouldShowVisitorRewardRedDot()),this.dailyCheckButton&&(this.dailyCheckButton.visible=t),this.setVisible("DailyCheckButton/RedDot",this.options.shouldShowDailyCheckInRedDot())}openShopTab(){this.handl

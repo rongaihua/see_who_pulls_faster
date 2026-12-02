@@ -64,7 +64,9 @@ Assets/Games/TiaoZhanXiaoChu/
 
 ## 关卡包
 
-`Levels.bytes` 共 54 关：`1–50`（离线 fallback）+ `100–103`（缓存里的线上关卡），
+`Levels.bytes` 共 830 关。1–50 里第 20 关仍用离线 fallback（线上这一关带冰、锁、钥匙、隧道，当前规则不跑）。
+51 关以后从 `https://sl233.com/ant/laya/new-props/manifest.json` 拉，单关地址是 `l/{关号}.{md5}.json`。
+清单目前 830 关，超过清单的关号会在 10 关之后循环。重新下载见缓存目录里的 `fetch_remote_levels.py`。
 格式见 `Tools/TiaoZhanXiaoChu/ArtExtract/export_levels.py`：
 
 ```
@@ -100,7 +102,7 @@ Unity.exe -batchMode -quit -projectPath <工程路径> \
 ## 验证结果
 
 - Unity batch 导入/编译：0 错误。
-- 自动打关：**54/54 通关**，单关最多用吸尘器 4 次。
+- 自动打关：改包之前的 54 关能过，单关最多用吸尘器 4 次。现在的 830 关没有再逐关自动打。
 - 入口页和游戏页截图：`Preview/TiaoZhanXiaoChu/home.png`、`game_100.png`，
   与参考截图同一套布局（1080×1920）。
 

@@ -29,6 +29,7 @@ namespace Tzxc.Client
 
         private TzxcHomeView mHome;
         private TzxcGameView mGame;
+        private TzxcLoadingView mLoading;
         private int mLastLevel = 1;
 
         /// <summary>
@@ -43,6 +44,9 @@ namespace Tzxc.Client
             }
 
             TzxcPlayerData.Load();
+            var audio = gameObject.AddComponent<AudioSource>();
+            audio.playOnAwake = false;
+            TzxcAudio.Bind(audio);
             SetupCamera();
             SetupCanvas();
             LoadPack();
@@ -53,7 +57,48 @@ namespace Tzxc.Client
                 mLastLevel = level.Number;
             }
 
-            ShowHome();
+            if (Application.isPlaying)
+            {
+                ShowLoading();
+                TzxcAudio.PlayHome();
+                StartCoroutine(Boot());
+            }
+            else
+            {
+                ShowHome();
+            }
+        }
+
+        /// <summary>
+        /// 关卡包在 Awake 里已经读完。进度条只为把原版加载图留在屏幕上。
+        /// </summary>
+        private IEnumerator Boot()
+        {
+            var elapsed = 0f;
+            const float duration = 0.7f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                if (mLoading == null)
+                {
+                    yield break;
+                }
+
+                mLoading.SetProgress(elapsed / duration);
+                yield return null;
+            }
+
+            if (mLoading != null)
+            {
+                ShowHome();
+            }
+        }
+
+        private void ShowLoading()
+        {
+            CloseViews();
+            mLoading = SpawnView<TzxcLoadingView>("LoadingView");
+            mLoading.Open(this);
         }
 
         /// <summary>
@@ -102,15 +147,12 @@ namespace Tzxc.Client
         public void ShowHome()
         {
             CloseViews();
-            var go = new GameObject("HomeView", typeof(RectTransform));
-            var rect = (RectTransform)go.transform;
-            rect.SetParent(Root, false);
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-            mHome = go.AddComponent<TzxcHomeView>();
-            mHome.Build(this);
+            mHome = SpawnView<TzxcHomeView>("HomeView");
+            mHome.Open(this);
+            if (Application.isPlaying)
+            {
+                TzxcAudio.PlayHome();
+            }
         }
 
         /// <summary>
@@ -130,23 +172,19 @@ namespace Tzxc.Client
                 return;
             }
 
+            TzxcPlayerData.ApplyRecover();
             if (TzxcPlayerData.Hearts <= 0)
             {
                 Toast("体力不足");
                 return;
             }
 
+            TzxcAudio.PlayGame();
+            TzxcAudio.PlayStart();
             mLastLevel = number;
             CloseViews();
-            var go = new GameObject("GameView", typeof(RectTransform));
-            var rect = (RectTransform)go.transform;
-            rect.SetParent(Root, false);
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-            mGame = go.AddComponent<TzxcGameView>();
-            mGame.Build(this, level, Pack.PaletteRgb);
+            mGame = SpawnView<TzxcGameView>("GameView");
+            mGame.Open(this, level, Pack.PaletteRgb);
         }
 
         public void RestartLevel()
@@ -179,10 +217,39 @@ namespace Tzxc.Client
             return Pack != null && index >= 0 && index + 1 < Pack.Levels.Count;
         }
 
+        /// <summary>
+        /// 从 Resources/Tzxc/UI 拿出界面预制。没有预制时现场挂一个空物体，Open 会把架子搭出来。
+        /// </summary>
+        private T SpawnView<T>(string prefabName) where T : Component
+        {
+            var prefab = Resources.Load<T>("Tzxc/UI/" + prefabName);
+            GameObject go;
+            if (prefab != null)
+            {
+                go = Instantiate(prefab.gameObject, Root);
+            }
+            else
+            {
+                go = new GameObject(prefabName, typeof(RectTransform));
+                go.transform.SetParent(Root, false);
+                go.AddComponent<T>();
+            }
+
+            go.name = prefabName;
+            var rect = (RectTransform)go.transform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            rect.localScale = Vector3.one;
+            return go.GetComponent<T>();
+        }
+
         public void CloseViews()
         {
             mHome = null;
             mGame = null;
+            mLoading = null;
             for (var i = Root.childCount - 1; i >= 0; i--)
             {
                 Kill(Root.GetChild(i).gameObject);
@@ -199,8 +266,9 @@ namespace Tzxc.Client
 
         private IEnumerator ToastRoutine(string message, float seconds)
         {
+            var size = ReferenceSize();
             var bar = TzxcUi.Image("Toast", Root, "land", new Color(0.16f, 0.12f, 0.1f, 0.88f));
-            TzxcUi.Center(bar.rectTransform, 540f, 1640f, 620f, 84f);
+            TzxcUi.Center(bar.rectTransform, size.x * 0.5f, size.y - 280f, 620f, 84f);
             bar.transform.SetAsLastSibling();
             var label = TzxcUi.Text("Label", bar.transform, message, 34, Color.white);
             TzxcUi.Stretch(label.rectTransform);
@@ -237,17 +305,45 @@ namespace Tzxc.Client
             }
         }
 
+        private int mRecoverShown = int.MinValue;
+
         private void Update()
         {
+            if (TzxcPlayerData.ApplyRecover() || RecoverLabelChanged())
+            {
+                if (mHome != null)
+                {
+                    mHome.Refresh();
+                }
+            }
+
             if (MyGame.G.IsReady)
             {
                 MyGame.G.App.Update(Mathf.RoundToInt(Time.deltaTime * 1000f));
             }
         }
 
+        private bool RecoverLabelChanged()
+        {
+            if (mHome == null)
+            {
+                return false;
+            }
+
+            var seconds = TzxcPlayerData.SecondsUntilRecover();
+            if (seconds == mRecoverShown)
+            {
+                return false;
+            }
+
+            mRecoverShown = seconds;
+            return true;
+        }
+
         private void OnDestroy()
         {
             sInstance = null;
+            TzxcAudio.Clear();
             MyGame.G.Destroy();
         }
 
@@ -302,6 +398,27 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 画布在参考分辨率下的宽高。比 16:9 高时宽度固定 1080，高度按屏幕拉长。
+        /// </summary>
+        public Vector2 ReferenceSize()
+        {
+            var width = Mathf.Max(1, Screen.width);
+            var height = Mathf.Max(1, Screen.height);
+            if (height / (float)width >= 1920f / 1080f)
+            {
+                return new Vector2(1080f, 1080f * height / width);
+            }
+
+            return new Vector2(1920f * width / height, 1920f);
+        }
+
+        private static bool ScreenIsTall()
+        {
+            var width = Mathf.Max(1, Screen.width);
+            return Screen.height / (float)width >= 1920f / 1080f;
+        }
+
         private void SetupCanvas()
         {
             var go = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -314,7 +431,8 @@ namespace Tzxc.Client
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1080f, 1920f);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0.5f;
+            // 比 16:9 高的屏幕锁宽度，多出来的高度留给棋盘和底栏；更宽的屏幕锁高度，左右留边
+            scaler.matchWidthOrHeight = ScreenIsTall() ? 0f : 1f;
 
             Root = (RectTransform)go.transform;
             Root.anchorMin = Vector2.zero;

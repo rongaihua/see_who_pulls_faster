@@ -25,6 +25,9 @@ namespace Tzxc.Common
         private readonly int[] mParent;
         private readonly int[] mHeapNodes;
         private readonly int[] mHeapCosts;
+        private readonly int[] mListIndex;
+        private readonly List<TzxcGridPoint> mPath = new List<TzxcGridPoint>(128);
+        private readonly TzxcTarget mTarget = new TzxcTarget();
         private int mHeapCount;
 
         private int mRemaining;
@@ -33,13 +36,20 @@ namespace Tzxc.Common
         {
             mLevel = level;
             mCells = (byte[])level.Cells.Clone();
+            var count = level.Width * level.Height;
+            mDist = new int[count];
+            mParent = new int[count];
+            mListIndex = new int[count];
+            mHeapNodes = new int[count * 8 + 16];
+            mHeapCosts = new int[count * 8 + 16];
             for (var i = 0; i < mByColor.Length; i++)
             {
                 mByColor[i] = new List<int>();
             }
 
-            for (var i = 0; i < mCells.Length; i++)
+            for (var i = 0; i < count; i++)
             {
+                mListIndex[i] = -1;
                 var color = mCells[i];
                 if (color == Empty)
                 {
@@ -48,14 +58,9 @@ namespace Tzxc.Common
 
                 mRemaining++;
                 mRemainingByColor[color]++;
+                mListIndex[i] = mByColor[color].Count;
                 mByColor[color].Add(i);
             }
-
-            var count = level.Width * level.Height;
-            mDist = new int[count];
-            mParent = new int[count];
-            mHeapNodes = new int[count * 8 + 16];
-            mHeapCosts = new int[count * 8 + 16];
         }
 
         public int Width => mLevel.Width;
@@ -103,46 +108,8 @@ namespace Tzxc.Common
 
             var width = mLevel.Width;
             var height = mLevel.Height;
-            var count = width * height;
             preferredX = preferredX < 0 ? 0 : (preferredX >= width ? width - 1 : preferredX);
-
-            for (var i = 0; i < count; i++)
-            {
-                mDist[i] = Infinite;
-                mParent[i] = -1;
-            }
-
-            mHeapCount = 0;
-            var bottom = (height - 1) * width;
-            for (var x = 0; x < width; x++)
-            {
-                var index = bottom + x;
-                if (!IsTraversable(index, reserved))
-                {
-                    continue;
-                }
-
-                var cost = x > preferredX ? x - preferredX : preferredX - x;
-                mDist[index] = cost;
-                HeapPush(index, cost);
-            }
-
-            while (mHeapCount > 0)
-            {
-                var current = HeapPop(out var currentCost);
-                if (currentCost != mDist[current])
-                {
-                    continue;
-                }
-
-                var x = current % width;
-                var y = current / width;
-
-                Relax(x + 1, y, currentCost + 1, current, reserved);
-                Relax(x - 1, y, currentCost + 1, current, reserved);
-                Relax(x, y + 1, currentCost + 1, current, reserved);
-                Relax(x, y - 1, currentCost + 1, current, reserved);
-            }
+            ComputeDistances(preferredX, reserved);
 
             var bestIndex = -1;
             var bestCost = Infinite;
@@ -216,30 +183,29 @@ namespace Tzxc.Common
                 return false;
             }
 
-            var path = new List<TzxcGridPoint>();
+            // 路径和目标对象都是这块盘面自己的，只活到下一次寻路。调用方要当场把格子抄走。
+            mPath.Clear();
             if (bestY == height - 1 && bestEntry < 0)
             {
-                path.Add(new TzxcGridPoint(bestX, bestY));
+                mPath.Add(new TzxcGridPoint(bestX, bestY));
             }
             else
             {
                 var walk = bestEntry;
                 while (walk >= 0)
                 {
-                    path.Add(new TzxcGridPoint(walk % width, walk / width));
+                    mPath.Add(new TzxcGridPoint(walk % width, walk / width));
                     walk = mParent[walk];
                 }
 
-                path.Reverse();
-                path.Add(new TzxcGridPoint(bestX, bestY));
+                mPath.Reverse();
+                mPath.Add(new TzxcGridPoint(bestX, bestY));
             }
 
-            target = new TzxcTarget
-            {
-                Cell = new TzxcGridPoint(bestX, bestY),
-                EntryX = path.Count > 0 ? path[0].X : bestX,
-                Path = path
-            };
+            mTarget.Cell = new TzxcGridPoint(bestX, bestY);
+            mTarget.EntryX = mPath.Count > 0 ? mPath[0].X : bestX;
+            mTarget.Path = mPath;
+            target = mTarget;
             return true;
         }
 
@@ -248,7 +214,85 @@ namespace Tzxc.Common
         /// </summary>
         public bool HasTarget(byte color, int preferredX, HashSet<int> reserved)
         {
-            return FindTarget(color, preferredX, reserved, out _);
+            if (color >= mRemainingByColor.Length || mRemainingByColor[color] <= 0)
+            {
+                return false;
+            }
+
+            var width = mLevel.Width;
+            var height = mLevel.Height;
+            preferredX = preferredX < 0 ? 0 : (preferredX >= width ? width - 1 : preferredX);
+            ComputeDistances(preferredX, reserved);
+
+            var candidates = mByColor[color];
+            for (var i = 0; i < candidates.Count; i++)
+            {
+                var index = candidates[i];
+                if (mCells[index] == Empty || (reserved != null && reserved.Contains(index)))
+                {
+                    continue;
+                }
+
+                var x = index % width;
+                var y = index / width;
+                if (y == height - 1)
+                {
+                    return true;
+                }
+
+                if (NeighbourCost(x + 1, y, reserved, out _) < Infinite
+                    || NeighbourCost(x - 1, y, reserved, out _) < Infinite
+                    || NeighbourCost(x, y + 1, reserved, out _) < Infinite
+                    || NeighbourCost(x, y - 1, reserved, out _) < Infinite)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void ComputeDistances(int preferredX, HashSet<int> reserved)
+        {
+            var width = mLevel.Width;
+            var height = mLevel.Height;
+            var count = width * height;
+            for (var i = 0; i < count; i++)
+            {
+                mDist[i] = Infinite;
+                mParent[i] = -1;
+            }
+
+            mHeapCount = 0;
+            var bottom = (height - 1) * width;
+            for (var x = 0; x < width; x++)
+            {
+                var index = bottom + x;
+                if (!IsTraversable(index, reserved))
+                {
+                    continue;
+                }
+
+                var cost = x > preferredX ? x - preferredX : preferredX - x;
+                mDist[index] = cost;
+                HeapPush(index, cost);
+            }
+
+            while (mHeapCount > 0)
+            {
+                var current = HeapPop(out var currentCost);
+                if (currentCost != mDist[current])
+                {
+                    continue;
+                }
+
+                var x = current % width;
+                var y = current / width;
+                Relax(x + 1, y, currentCost + 1, current, reserved);
+                Relax(x - 1, y, currentCost + 1, current, reserved);
+                Relax(x, y + 1, currentCost + 1, current, reserved);
+                Relax(x, y - 1, currentCost + 1, current, reserved);
+            }
         }
 
         private static bool IsBetter(int cost, int y, int distance, int x, int bestCost, int bestY, int bestDistance, int bestX)
@@ -334,7 +378,58 @@ namespace Tzxc.Common
                 mRemainingByColor[color]--;
             }
 
+            var list = color < mByColor.Length ? mByColor[color] : null;
+            var listIndex = mListIndex[index];
+            if (list != null && listIndex >= 0 && listIndex < list.Count)
+            {
+                var last = list.Count - 1;
+                var moved = list[last];
+                list[listIndex] = moved;
+                mListIndex[moved] = listIndex;
+                list.RemoveAt(last);
+            }
+
+            mListIndex[index] = -1;
             return true;
+        }
+
+        /// <summary>
+        /// 按列从左到右、列内从上到下，清掉这个颜色最多 count 格。复活用。
+        /// </summary>
+        public int RemoveColorUpTo(byte color, int count, List<TzxcGridPoint> removed)
+        {
+            if (count <= 0 || color >= mByColor.Length)
+            {
+                return 0;
+            }
+
+            var removedCount = 0;
+            var width = mLevel.Width;
+            var height = mLevel.Height;
+            for (var x = 0; x < width && removedCount < count; x++)
+            {
+                for (var y = 0; y < height && removedCount < count; y++)
+                {
+                    var index = y * width + x;
+                    if (mCells[index] != color)
+                    {
+                        continue;
+                    }
+
+                    if (!RemoveAt(index))
+                    {
+                        continue;
+                    }
+
+                    removedCount++;
+                    if (removed != null)
+                    {
+                        removed.Add(new TzxcGridPoint(x, y));
+                    }
+                }
+            }
+
+            return removedCount;
         }
 
         /// <summary>
@@ -349,7 +444,7 @@ namespace Tzxc.Common
 
             var count = 0;
             var candidates = mByColor[color];
-            for (var i = 0; i < candidates.Count; i++)
+            for (var i = candidates.Count - 1; i >= 0; i--)
             {
                 var index = candidates[i];
                 if (mCells[index] == Empty)

@@ -16,23 +16,31 @@ namespace Tzxc.Client
     /// </summary>
     public sealed class TzxcGameView : MonoBehaviour
     {
-        private const float FrameX = 160f;
-        private const float FrameY = 80f;
-        private const float FrameW = 760f;
-        private const float FrameH = 912f;
-
-        private const float SlotBottomY = 1245f;
-        private const float SlotTopY = 1105f;
-        private const float HoleX = 540f;
-        private const float HoleY = 1105f;
-        private const float QueueTop = 1360f;
-        private const float QueueRowStep = 122f;
+        private const float DesignW = 1080f;
+        private const float DesignH = 1920f;
+        private const float HoleX = 542f;
+        private const float QueueRowStep = 112f;
         private const float QueueColumnStep = 172f;
         private const float SpawnInterval = 0.24f;
-        private const int VisibleQueueRows = 3;
 
-        private static readonly float[] SlotX = { 190f, 365f, 540f, 715f, 890f, 190f, 365f, 715f, 890f };
-        private static readonly float[] SlotY = { SlotBottomY, SlotBottomY, SlotBottomY, SlotBottomY, SlotBottomY, SlotTopY, SlotTopY, SlotTopY, SlotTopY };
+        // 和原版 MainPage 同一套：下排 198/370/542/714/886，上排把中间让给洞
+        private static readonly float[] SlotX = { 198f, 370f, 542f, 714f, 886f, 198f, 370f, 714f, 886f };
+        private static readonly Vector2[] LegHip =
+        {
+            new Vector2(-8f, 12f), new Vector2(-12f, 0f), new Vector2(-8f, -12f),
+            new Vector2(8f, 12f), new Vector2(12f, 0f), new Vector2(8f, -12f)
+        };
+
+        private float mFrameX = 65f;
+        private float mFrameY = 57f;
+        private float mFrameW = 950f;
+        private float mFrameH = 1028f;
+        private float mHoleY = 1240f;
+        private float mQueueTop = 1496f;
+        private float mBoosterY = 1804f;
+        private float mCanvasH = DesignH;
+        private int mVisibleRows = 2;
+        private readonly float[] mSlotY = { 1370f, 1370f, 1370f, 1370f, 1370f, 1240f, 1240f, 1240f, 1240f };
 
         private TzxcGameEntry mEntry;
         private TzxcLevel mLevel;
@@ -57,19 +65,15 @@ namespace Tzxc.Client
         private readonly List<TzxcBoxView> mBoxViewList = new List<TzxcBoxView>();
         private readonly List<TzxcAnt> mAnts = new List<TzxcAnt>();
         private readonly List<TzxcFx> mFx = new List<TzxcFx>();
+        private readonly Stack<TzxcAnt> mAntPool = new Stack<TzxcAnt>();
+        private readonly Stack<Image> mFxPool = new Stack<Image>();
         private readonly HashSet<int> mReserved = new HashSet<int>();
         private readonly Image[] mSlotBacks = new Image[TzxcGame.SlotCount];
         private readonly GameObject[] mSlotLocks = new GameObject[TzxcGame.SlotCount];
 
         private Text mLevelText;
-        private Text mRemainText;
-        private Text mSpeedText;
         private readonly Text[] mBoosterCounts = new Text[4];
 
-        private int mDrone = 2;
-        private int mShuffle = 2;
-        private int mVacuum = 5;
-        private int mAddSlot = 2;
         private int mSpeed = 1;
 
         private bool mDroneMode;
@@ -82,43 +86,202 @@ namespace Tzxc.Client
         private GameObject mOverlay;
 
         /// <summary>
-        /// 建界面并开始这一关。
+        /// 预制里已经有架子时只接线，再按这一关铺墙和盒子。
         /// </summary>
-        public void Build(TzxcGameEntry entry, TzxcLevel level, byte[] palette)
+        public void Open(TzxcGameEntry entry, TzxcLevel level, byte[] palette)
         {
             mEntry = entry;
             mLevel = level;
             mPalette = palette;
             mGame = new TzxcGame(level);
-            mRoot = (RectTransform)transform;
+            var canvas = entry.ReferenceSize();
+            mCanvasH = Mathf.Max(DesignH, canvas.y);
+            if (transform.Find("Stage") == null)
+            {
+                BuildShell();
+            }
 
-            var background = TzxcUi.Image("Background", mRoot, "bg_game", Color.white);
-            TzxcUi.Stretch(background.rectTransform);
-
-            BuildWall();
-            BuildSlots();
+            FitStage();
+            EnsurePattern(canvas.x, mCanvasH);
+            ApplyLayout();
+            BindChrome();
+            BuildLevel();
             BuildQueue();
-
-            // 盒子和蚂蚁要盖在车位底图上面
-            mBoxRoot.SetAsLastSibling();
-            mAntRoot.SetAsLastSibling();
-            mFxRoot.SetAsLastSibling();
-
-            BuildHud();
-            BuildDock();
-            BuildSettingsButton();
-
             RefreshQueueLayout();
             RefreshSlots();
             UpdateHud();
         }
 
-        private void BuildWall()
+        /// <summary>
+        /// 搭关卡页架子：车位、底栏、道具。墙和盒子跟关卡走，不进预制。
+        /// </summary>
+        public void BuildShell()
         {
-            var innerX = FrameX + 169f / 1080f * FrameW;
-            var innerY = FrameY + 271f / 1296f * FrameH;
-            var innerW = 742f / 1080f * FrameW;
-            var innerH = 1025f / 1296f * FrameH;
+            StretchRoot();
+            var stage = TzxcUi.Rect("Stage", transform);
+            mRoot = stage;
+            var top = TzxcUi.Sheet("Top", stage, false);
+            var bottom = TzxcUi.Sheet("Bottom", stage, true);
+            var front = TzxcUi.Sheet("Front", stage, false);
+
+            mBoxRoot = TzxcUi.Rect("Boxes", stage);
+            TzxcUi.Stretch(mBoxRoot);
+            mAntRoot = TzxcUi.Rect("Ants", stage);
+            TzxcUi.Stretch(mAntRoot);
+            mFxRoot = TzxcUi.Rect("Fx", stage);
+            TzxcUi.Stretch(mFxRoot);
+
+            var hole = TzxcUi.Image("Hole", top, "hole", Color.white);
+            TzxcUi.Center(hole.rectTransform, HoleX, 1240f, 138f, 118f);
+            BuildSlots(top);
+
+            var dockHeight = DesignH - 1712f;
+            var dock = TzxcUi.Solid("Dock", bottom, new Color(0.82f, 0.72f, 0.63f));
+            TzxcUi.TopLeft(dock.rectTransform, 0f, 1712f, 1080f, dockHeight);
+            var line = TzxcUi.Solid("Line", bottom, new Color(0.68f, 0.57f, 0.47f));
+            TzxcUi.TopLeft(line.rectTransform, 0f, 1712f, 1080f, 5f);
+            MakeBooster(bottom, 0, 222f, 1804f, "booster_drone", "无人机");
+            MakeBooster(bottom, 1, 429f, 1804f, "icon_speed", "加速");
+            MakeBooster(bottom, 2, 640f, 1804f, "booster_shuffle", "洗牌");
+            MakeBooster(bottom, 3, 854f, 1804f, "booster_vacuum", "吸尘器");
+
+            var levelBar = TzxcUi.Image("LevelBar", front, "land", new Color(0.23f, 0.16f, 0.12f, 0.9f));
+            TzxcUi.TopLeft(levelBar.rectTransform, 35f, 281f, 254f, 69f);
+            var levelText = TzxcUi.OutlinedText("LevelText", front, "关卡", 42, Color.white);
+            TzxcUi.TopLeft(levelText.rectTransform, 35f, 281f, 254f, 69f);
+            var settings = TzxcUi.Button("Settings", front, "icon_settings", Color.white, null);
+            TzxcUi.Center(settings.image.rectTransform, 86f, 202f, 101f, 101f);
+
+            top.SetSiblingIndex(0);
+            mBoxRoot.SetSiblingIndex(1);
+            mAntRoot.SetSiblingIndex(2);
+            mFxRoot.SetSiblingIndex(3);
+            bottom.SetSiblingIndex(4);
+            front.SetSiblingIndex(5);
+            FitStage();
+        }
+
+        private void StretchRoot()
+        {
+            var full = (RectTransform)transform;
+            full.anchorMin = Vector2.zero;
+            full.anchorMax = Vector2.one;
+            full.offsetMin = Vector2.zero;
+            full.offsetMax = Vector2.zero;
+            full.localScale = Vector3.one;
+        }
+
+        private void FitStage()
+        {
+            mRoot = transform.Find("Stage") as RectTransform;
+            if (mRoot == null)
+            {
+                return;
+            }
+
+            mRoot.anchorMin = new Vector2(0.5f, 0.5f);
+            mRoot.anchorMax = new Vector2(0.5f, 0.5f);
+            mRoot.pivot = new Vector2(0.5f, 0.5f);
+            mRoot.anchoredPosition = Vector2.zero;
+            mRoot.sizeDelta = new Vector2(DesignW, mCanvasH);
+        }
+
+        private void EnsurePattern(float width, float height)
+        {
+            if (transform.Find("PatternBg") != null)
+            {
+                return;
+            }
+
+            TzxcUi.PatternBackground(transform, width, height);
+            var background = transform.Find("PatternBg");
+            var tiles = transform.Find("Pattern");
+            if (background != null)
+            {
+                background.SetAsFirstSibling();
+            }
+
+            if (tiles != null)
+            {
+                tiles.SetSiblingIndex(1);
+            }
+        }
+
+        private void BindChrome()
+        {
+            mRoot = (RectTransform)transform.Find("Stage");
+            mBoxRoot = (RectTransform)mRoot.Find("Boxes");
+            mAntRoot = (RectTransform)mRoot.Find("Ants");
+            mFxRoot = (RectTransform)mRoot.Find("Fx");
+            var level = TzxcUi.FindNamed(mRoot, "LevelText");
+            mLevelText = level != null ? level.GetComponent<Text>() : null;
+
+            var settings = TzxcUi.FindNamed(mRoot, "Settings");
+            TzxcUi.BindClick(settings != null ? settings.GetComponent<Button>() : null, ShowSettings, true);
+            BindBooster(0, ToggleDrone);
+            BindBooster(1, ToggleSpeed);
+            BindBooster(2, UseShuffle);
+            BindBooster(3, ToggleVacuum);
+
+            var top = mRoot.Find("Top");
+            for (var i = 0; i < TzxcGame.SlotCount; i++)
+            {
+                var slot = top.Find("Slot" + i);
+                mSlotBacks[i] = slot != null ? slot.GetComponent<Image>() : null;
+                var button = slot != null ? slot.GetComponent<Button>() : null;
+                var index = i;
+                TzxcUi.BindClick(button, () => OnSlotClicked(index), false);
+            }
+        }
+
+        private void BindBooster(int index, UnityEngine.Events.UnityAction action)
+        {
+            var booster = TzxcUi.FindNamed(mRoot, "Booster" + index);
+            TzxcUi.BindClick(booster != null ? booster.GetComponent<Button>() : null, action, true);
+            var count = booster != null ? booster.Find("Count") : null;
+            mBoosterCounts[index] = count != null ? count.GetComponent<Text>() : null;
+        }
+
+        /// <summary>
+        /// 相框和车位钉在原版坐标上。更高的屏幕只把底栏贴到底，队列留在车位和底栏之间。
+        /// </summary>
+        private void ApplyLayout()
+        {
+            var shift = mCanvasH - DesignH;
+            mFrameX = 65f;
+            mFrameY = 57f;
+            mFrameW = 950f;
+            mFrameH = 1028f;
+            mHoleY = 1240f;
+            mQueueTop = 1496f;
+            mBoosterY = 1804f + shift;
+            for (var i = 0; i < mSlotY.Length; i++)
+            {
+                mSlotY[i] = i < 5 ? 1370f : 1240f;
+            }
+
+            var room = mBoosterY - 80f - mQueueTop;
+            var rows = (int)(room / QueueRowStep);
+            if (rows < 2)
+            {
+                rows = 2;
+            }
+
+            if (rows > 3)
+            {
+                rows = 3;
+            }
+
+            mVisibleRows = rows;
+        }
+
+        private void BuildLevel()
+        {
+            var top = mRoot.Find("Top");
+            var innerX = mFrameX + 169f / 1080f * mFrameW;
+            var innerY = mFrameY + 271f / 1296f * mFrameH;
+            var innerW = 742f / 1080f * mFrameW;
+            var innerH = 1025f / 1296f * mFrameH;
 
             mCell = Mathf.Min(innerW / mLevel.Width, innerH / mLevel.Height);
             mWallW = mCell * mLevel.Width;
@@ -126,49 +289,37 @@ namespace Tzxc.Client
             mWallX = innerX + (innerW - mWallW) * 0.5f;
             mWallY = innerY + (innerH - mWallH) * 0.5f;
 
-            var paper = TzxcUi.Image("Paper", mRoot, "land", Color.white);
+            var paper = TzxcUi.Image("Paper", top, "land", Color.white);
             TzxcUi.TopLeft(paper.rectTransform, innerX, innerY, innerW, innerH);
 
             mWall = new TzxcWallTexture(mLevel, mPalette);
             var raw = new GameObject("Wall", typeof(RectTransform), typeof(RawImage));
             var rawRect = (RectTransform)raw.transform;
-            rawRect.SetParent(mRoot, false);
+            rawRect.SetParent(top, false);
             mWallRaw = raw.GetComponent<RawImage>();
             mWallRaw.texture = mWall.Texture;
             mWallRaw.raycastTarget = false;
             TzxcUi.TopLeft(rawRect, mWallX, mWallY, mWallW, mWallH);
 
-            var frame = TzxcUi.Image("Frame", mRoot, "wall_" + (mLevel.Number % 5).ToString("00"), Color.white);
-            TzxcUi.TopLeft(frame.rectTransform, FrameX, FrameY, FrameW, FrameH);
+            var frame = TzxcUi.Image("Frame", top, "wall_" + (mLevel.Number % 6).ToString("00"), Color.white);
+            TzxcUi.TopLeft(frame.rectTransform, mFrameX, mFrameY, mFrameW, mFrameH);
             frame.raycastTarget = false;
 
-            var hole = TzxcUi.Image("Hole", mRoot, "hole", Color.white);
-            TzxcUi.Center(hole.rectTransform, HoleX, HoleY, 122f, 95f);
-
-            mBoxRoot = TzxcUi.Rect("Boxes", mRoot);
-            TzxcUi.Stretch(mBoxRoot);
-
-            mAntRoot = TzxcUi.Rect("Ants", mRoot);
-            TzxcUi.Stretch(mAntRoot);
-
-            mFxRoot = TzxcUi.Rect("Fx", mRoot);
-            TzxcUi.Stretch(mFxRoot);
+            paper.rectTransform.SetAsFirstSibling();
+            rawRect.SetSiblingIndex(1);
+            frame.rectTransform.SetSiblingIndex(2);
         }
 
-        private void BuildSlots()
+        private void BuildSlots(Transform parent)
         {
             for (var i = 0; i < TzxcGame.SlotCount; i++)
             {
-                var back = TzxcUi.Image("Slot" + i, mRoot, "land", new Color(1f, 0.95f, 0.86f));
+                var back = TzxcUi.Image("Slot" + i, parent, "land", new Color(1f, 0.95f, 0.86f));
                 back.raycastTarget = true;
-                TzxcUi.Center(back.rectTransform, SlotX[i], SlotY[i], 150f, 128f);
-                mSlotBacks[i] = back;
-
+                TzxcUi.Center(back.rectTransform, SlotX[i], i < 5 ? 1370f : 1240f, 138f, 118f);
                 var button = back.gameObject.AddComponent<Button>();
                 button.targetGraphic = back;
                 button.transition = Selectable.Transition.None;
-                var slot = i;
-                button.onClick.AddListener(() => OnSlotClicked(slot));
             }
         }
 
@@ -183,10 +334,10 @@ namespace Tzxc.Client
 
                 if (mSlotLocks[i] == null)
                 {
-                    var lockRoot = TzxcUi.Rect("Lock" + i, mRoot);
-                    TzxcUi.Center(lockRoot, SlotX[i], SlotY[i], 150f, 128f);
+                    var lockRoot = TzxcUi.Rect("Lock" + i, mRoot.Find("Top"));
+                    TzxcUi.Center(lockRoot, SlotX[i], mSlotY[i], 138f, 118f);
                     var icon = TzxcUi.Image("Icon", lockRoot, "icon_unlock", Color.white);
-                    TzxcUi.Center(icon.rectTransform, 75f, 64f, 66f, 76f);
+                    TzxcUi.Center(icon.rectTransform, 69f, 59f, 66f, 76f);
                     var count = TzxcUi.OutlinedText("Count", lockRoot, "", 24, new Color(1f, 0.95f, 0.5f));
                     TzxcUi.Center(count.rectTransform, 126f, 20f, 44f, 34f);
                     mSlotLocks[i] = lockRoot.gameObject;
@@ -200,7 +351,7 @@ namespace Tzxc.Client
                     {
                         if (text.name == "Count")
                         {
-                            text.text = mAddSlot.ToString();
+                            text.text = TzxcPlayerData.AddSlots.ToString();
                         }
                     }
                 }
@@ -219,19 +370,20 @@ namespace Tzxc.Client
                 return;
             }
 
-            if (mAddSlot <= 0)
+            if (TzxcPlayerData.AddSlots <= 0)
             {
                 mEntry.Toast("没有加槽道具了");
                 return;
             }
 
-            if (!mGame.UnlockNextSlot())
+            if (!mGame.UnlockSlot(slot))
             {
-                mEntry.Toast("车位已经全开");
+                mEntry.Toast("这个车位已经开了");
                 return;
             }
 
-            mAddSlot--;
+            TzxcPlayerData.TrySpendAddSlot();
+            TzxcAudio.PlayItem();
             RefreshSlots();
             UpdateHud();
             mEntry.Toast("解锁一个车位");
@@ -289,57 +441,23 @@ namespace Tzxc.Client
             return view;
         }
 
-        private void BuildHud()
+        private static void MakeBooster(Transform parent, int index, float x, float y, string icon, string label)
         {
-            var levelBar = TzxcUi.Image("LevelBar", mRoot, "land", new Color(0.23f, 0.16f, 0.12f, 0.9f));
-            TzxcUi.TopLeft(levelBar.rectTransform, 30f, 34f, 270f, 78f);
-            mLevelText = TzxcUi.OutlinedText("LevelText", mRoot, "关卡 " + mLevel.Number, 34, Color.white);
-            TzxcUi.TopLeft(mLevelText.rectTransform, 52f, 42f, 240f, 64f);
-
-            var remainBar = TzxcUi.Image("RemainBar", mRoot, "land", new Color(0.23f, 0.16f, 0.12f, 0.9f));
-            TzxcUi.TopLeft(remainBar.rectTransform, 620f, 38f, 300f, 72f);
-            mRemainText = TzxcUi.OutlinedText("RemainText", mRoot, "", 28, Color.white);
-            TzxcUi.TopLeft(mRemainText.rectTransform, 640f, 46f, 262f, 58f);
-        }
-
-        private void BuildSettingsButton()
-        {
-            var settings = TzxcUi.Button("Settings", mRoot, "icon_settings", Color.white, ShowSettings);
-            TzxcUi.TopLeft(settings.image.rectTransform, 960f, 30f, 82f, 82f);
-        }
-
-        private void BuildDock()
-        {
-            var dock = TzxcUi.Solid("Dock", mRoot, new Color(0.82f, 0.72f, 0.63f));
-            TzxcUi.TopLeft(dock.rectTransform, 0f, 1712f, 1080f, 208f);
-            var line = TzxcUi.Solid("Line", mRoot, new Color(0.68f, 0.57f, 0.47f));
-            TzxcUi.TopLeft(line.rectTransform, 0f, 1712f, 1080f, 5f);
-
-            MakeBooster(0, 180f, "booster_drone", "无人机", () => ToggleDrone());
-            MakeBooster(1, 420f, "icon_speed", "加速", () => ToggleSpeed());
-            MakeBooster(2, 660f, "booster_shuffle", "洗牌", () => UseShuffle());
-            MakeBooster(3, 900f, "booster_vacuum", "吸尘器", () => ToggleVacuum());
-        }
-
-        private void MakeBooster(int index, float x, string icon, string label, UnityEngine.Events.UnityAction onClick)
-        {
-            var circle = TzxcUi.Image("Booster" + index, mRoot, "dot", new Color(1f, 0.94f, 0.83f));
+            var circle = TzxcUi.Image("Booster" + index, parent, "dot", new Color(1f, 0.94f, 0.83f));
             circle.raycastTarget = true;
-            TzxcUi.Center(circle.rectTransform, x, 1798f, 122f, 122f);
+            TzxcUi.Center(circle.rectTransform, x, y, 158f, 158f);
             var button = circle.gameObject.AddComponent<Button>();
             button.targetGraphic = circle;
             button.transition = Selectable.Transition.None;
-            button.onClick.AddListener(onClick);
 
             var image = TzxcUi.Image("Icon", circle.transform, icon, Color.white);
-            TzxcUi.Center(image.rectTransform, 61f, 61f, 92f, 92f);
+            TzxcUi.Center(image.rectTransform, 79f, 58f, 92f, 92f);
 
-            var labelText = TzxcUi.Text("Label", mRoot, label, 22, new Color(0.42f, 0.3f, 0.2f));
-            TzxcUi.Center(labelText.rectTransform, x, 1882f, 150f, 36f);
+            var labelText = TzxcUi.OutlinedText("Label", circle.transform, label, 28, Color.white);
+            TzxcUi.Center(labelText.rectTransform, 79f, 124f, 140f, 40f);
 
-            var count = TzxcUi.OutlinedText("Count", circle.transform, "", 22, Color.white);
-            TzxcUi.Center(count.rectTransform, 100f, 22f, 44f, 34f);
-            mBoosterCounts[index] = count;
+            var count = TzxcUi.OutlinedText("Count", circle.transform, "", 28, Color.white);
+            TzxcUi.Center(count.rectTransform, 126f, 28f, 48f, 36f);
         }
 
         private void ToggleDrone()
@@ -349,7 +467,7 @@ namespace Tzxc.Client
                 return;
             }
 
-            if (mDrone <= 0)
+            if (TzxcPlayerData.Drones <= 0)
             {
                 mEntry.Toast("没有无人机了");
                 return;
@@ -364,11 +482,6 @@ namespace Tzxc.Client
         private void ToggleSpeed()
         {
             mSpeed = mSpeed == 1 ? 2 : 1;
-            if (mSpeedText != null)
-            {
-                mSpeedText.text = "x" + mSpeed;
-            }
-
             UpdateHud();
         }
 
@@ -379,7 +492,7 @@ namespace Tzxc.Client
                 return;
             }
 
-            if (mShuffle <= 0)
+            if (TzxcPlayerData.Shuffles <= 0)
             {
                 mEntry.Toast("没有洗牌道具了");
                 return;
@@ -391,7 +504,8 @@ namespace Tzxc.Client
                 return;
             }
 
-            mShuffle--;
+            TzxcPlayerData.TrySpendShuffle();
+            TzxcAudio.PlayItem();
             foreach (var view in mBoxViewList)
             {
                 view.Refresh(mPalette);
@@ -408,7 +522,7 @@ namespace Tzxc.Client
                 return;
             }
 
-            if (mVacuum <= 0)
+            if (TzxcPlayerData.Vacuums <= 0)
             {
                 mEntry.Toast("没有吸尘器了");
                 return;
@@ -442,9 +556,12 @@ namespace Tzxc.Client
             var placements = mGame.PlaceBox(box);
             if (placements == null)
             {
+                TzxcAudio.PlayTapFail();
                 mEntry.Toast(box.Row != 0 ? "只能点每列最前面的盒子" : "没有空车位");
                 return;
             }
+
+            TzxcAudio.PlayTap();
 
             foreach (var placement in placements)
             {
@@ -479,8 +596,9 @@ namespace Tzxc.Client
                 return;
             }
 
-            mDrone--;
             mDroneMode = false;
+            TzxcPlayerData.TrySpendDrone();
+            TzxcAudio.PlayItem();
             foreach (var placement in placements)
             {
                 if (mBoxViews.TryGetValue(placement.Box, out var view))
@@ -497,14 +615,14 @@ namespace Tzxc.Client
         {
             var removed = new List<TzxcGridPoint>();
             var count = mGame.VacuumColor(color, removed);
-            mVacuum--;
+            TzxcPlayerData.TrySpendVacuum();
+            TzxcAudio.PlayVacuum();
             mVacuumMode = false;
             mDroneMode = false;
 
             foreach (var point in removed)
             {
                 mWall.Clear(point.X, point.Y);
-                AddFlash(point.X, point.Y, TzxcUi.PaletteColor(mPalette, color));
             }
 
             mWallDirty = true;
@@ -655,11 +773,6 @@ namespace Tzxc.Client
                 mCheckTimer = 0f;
                 CheckState(0.4f);
             }
-
-            if (mRemainText != null)
-            {
-                mRemainText.text = "剩余 " + mGame.Remaining;
-            }
         }
 
         private void SpawnTick()
@@ -696,51 +809,127 @@ namespace Tzxc.Client
 
         private void SpawnAnt(TzxcBox box, TzxcTarget target, byte color)
         {
-            if (!mBoxViews.TryGetValue(box, out var view))
+            if (!mBoxViews.TryGetValue(box, out var view) || target == null || target.Path == null)
             {
-                // 盒子刚被释放，用它的最后一个位置兜底
                 return;
             }
 
-            var points = new List<Vector2>();
-            AddPoint(points, view.Center);
-            AddPoint(points, new Vector2(HoleX, HoleY));
+            var ant = RentAnt();
+            ant.CellX = target.Cell.X;
+            ant.CellY = target.Cell.Y;
+            ant.Color = color;
+            ant.Carry.color = TzxcUi.PaletteColor(mPalette, color);
+            ant.ReservedKey = target.Cell.Y * mGame.Width + target.Cell.X;
+            ant.Points.Clear();
+            AddPoint(ant.Points, view.Center);
+            AddPoint(ant.Points, new Vector2(HoleX, mHoleY));
             var entry = new Vector2(mWallX + (target.EntryX + 0.5f) * mCell, mWallY + mWallH);
-            AddPoint(points, entry);
+            AddPoint(ant.Points, entry);
             for (var i = 0; i < target.Path.Count; i++)
             {
                 var cell = target.Path[i];
-                AddPoint(points, new Vector2(mWallX + (cell.X + 0.5f) * mCell, mWallY + (cell.Y + 0.5f) * mCell));
+                AddPoint(ant.Points, new Vector2(mWallX + (cell.X + 0.5f) * mCell, mWallY + (cell.Y + 0.5f) * mCell));
+            }
+
+            ant.Index = 0;
+            ant.Position = ant.Points.Count > 0 ? ant.Points[0] : view.Center;
+            ant.Speed = 980f;
+            ant.Root.anchoredPosition = new Vector2(ant.Position.x, -ant.Position.y);
+            ant.Root.SetAsLastSibling();
+            mAnts.Add(ant);
+        }
+
+        private TzxcAnt RentAnt()
+        {
+            if (mAntPool.Count > 0)
+            {
+                var pooled = mAntPool.Pop();
+                pooled.Root.gameObject.SetActive(true);
+                pooled.Returning = false;
+                pooled.Fade = 0f;
+                pooled.Phase = 0f;
+                pooled.Facing = 0f;
+                pooled.Carry.gameObject.SetActive(false);
+                pooled.Back.color = Color.white;
+                pooled.Index = 0;
+                if (pooled.Group != null)
+                {
+                    pooled.Group.alpha = 1f;
+                }
+
+                if (pooled.Body != null)
+                {
+                    pooled.Body.localScale = Vector3.one;
+                    pooled.Body.localRotation = Quaternion.identity;
+                }
+
+                return pooled;
             }
 
             var antRoot = TzxcUi.Rect("Ant", mAntRoot);
             antRoot.anchorMin = new Vector2(0f, 1f);
             antRoot.anchorMax = new Vector2(0f, 1f);
             antRoot.pivot = new Vector2(0.5f, 0.5f);
-            antRoot.sizeDelta = new Vector2(46f, 46f);
+            antRoot.sizeDelta = new Vector2(64f, 64f);
+            var group = antRoot.gameObject.AddComponent<CanvasGroup>();
 
-            var body = TzxcUi.Image("Body", antRoot, "ant", Color.white);
-            TzxcUi.Center(body.rectTransform, 23f, 23f, 46f, 46f);
-            var carry = TzxcUi.Image("Carry", antRoot, "dot", TzxcUi.PaletteColor(mPalette, color));
-            TzxcUi.Center(carry.rectTransform, 23f, 6f, 18f, 18f);
+            var pivot = TzxcUi.Rect("Pivot", antRoot);
+            pivot.anchorMin = new Vector2(0.5f, 0.5f);
+            pivot.anchorMax = new Vector2(0.5f, 0.5f);
+            pivot.pivot = new Vector2(0.5f, 0.5f);
+            pivot.sizeDelta = new Vector2(64f, 64f);
+
+            var legs = new RectTransform[LegHip.Length];
+            var legColor = new Color(0.36f, 0.2f, 0.1f);
+            for (var i = 0; i < LegHip.Length; i++)
+            {
+                var leg = TzxcUi.Image("Leg" + i, pivot, "dot", legColor);
+                var legRect = leg.rectTransform;
+                legRect.anchorMin = new Vector2(0.5f, 0.5f);
+                legRect.anchorMax = new Vector2(0.5f, 0.5f);
+                legRect.pivot = new Vector2(0.5f, 1f);
+                legRect.sizeDelta = new Vector2(4f, 18f);
+                legRect.anchoredPosition = LegHip[i];
+                legs[i] = legRect;
+            }
+
+            var body = TzxcUi.Image("Body", pivot, "ant", Color.white);
+            var bodyRect = body.rectTransform;
+            bodyRect.anchorMin = new Vector2(0.5f, 0.5f);
+            bodyRect.anchorMax = new Vector2(0.5f, 0.5f);
+            bodyRect.pivot = new Vector2(0.5f, 0.5f);
+            bodyRect.sizeDelta = new Vector2(40f, 40f);
+            bodyRect.anchoredPosition = Vector2.zero;
+
+            var carry = TzxcUi.Image("Carry", pivot, "dot", Color.white);
+            var carryRect = carry.rectTransform;
+            carryRect.anchorMin = new Vector2(0.5f, 0.5f);
+            carryRect.anchorMax = new Vector2(0.5f, 0.5f);
+            carryRect.pivot = new Vector2(0.5f, 0.5f);
+            carryRect.sizeDelta = new Vector2(16f, 16f);
+            carryRect.anchoredPosition = new Vector2(0f, 18f);
             carry.gameObject.SetActive(false);
-
-            var ant = new TzxcAnt
+            return new TzxcAnt
             {
                 Root = antRoot,
+                Body = pivot,
                 Back = body,
                 Carry = carry,
-                Target = target,
-                Color = color,
-                Points = points,
-                Index = 0,
-                Position = points[0],
-                Speed = 980f,
-                ReservedKey = target.Cell.Y * mGame.Width + target.Cell.X
+                Legs = legs,
+                Group = group,
+                Points = new List<Vector2>(64)
             };
-            antRoot.anchoredPosition = new Vector2(ant.Position.x, -ant.Position.y);
-            antRoot.SetAsLastSibling();
-            mAnts.Add(ant);
+        }
+
+        private void RecycleAnt(TzxcAnt ant)
+        {
+            if (ant.Root != null)
+            {
+                ant.Root.gameObject.SetActive(false);
+            }
+
+            ant.Points.Clear();
+            mAntPool.Push(ant);
         }
 
         private void UpdateAnts(float dt)
@@ -759,14 +948,16 @@ namespace Tzxc.Client
                     ant.Fade += dt * 2.6f;
                     if (ant.Fade >= 1f)
                     {
-                        Kill(ant.Root.gameObject);
                         mAnts.RemoveAt(i);
+                        RecycleAnt(ant);
                         continue;
                     }
 
-                    var fade = 1f - ant.Fade;
-                    ant.Back.color = new Color(1f, 1f, 1f, fade);
-                    ant.Carry.color = new Color(ant.Carry.color.r, ant.Carry.color.g, ant.Carry.color.b, fade);
+                    if (ant.Group != null)
+                    {
+                        ant.Group.alpha = 1f - ant.Fade;
+                    }
+
                     continue;
                 }
 
@@ -794,17 +985,57 @@ namespace Tzxc.Client
                     ant.Position += delta / distance * step;
                 }
 
-                ant.Root.anchoredPosition = new Vector2(ant.Position.x, -ant.Position.y);
-                if (distance > 0.01f)
-                {
-                    var angle = Mathf.Atan2(-delta.y, delta.x) * Mathf.Rad2Deg - 90f;
-                    ant.Back.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle);
-                }
+                PoseAnt(ant, dt, delta, distance <= step ? distance : step);
 
                 if (ant.Index >= ant.Points.Count && !ant.Returning)
                 {
                     BeginReturn(ant);
                 }
+            }
+        }
+
+        /// <summary>
+        /// 原版蚂蚁是 Walk / WalkHold：身体朝路转，六条腿交替迈，过洞时跳一下。
+        /// </summary>
+        private void PoseAnt(TzxcAnt ant, float dt, Vector2 delta, float moved)
+        {
+            if (ant.Body == null)
+            {
+                ant.Root.anchoredPosition = new Vector2(ant.Position.x, -ant.Position.y);
+                return;
+            }
+
+            if (moved > 0.01f)
+            {
+                var angle = Mathf.Atan2(-delta.y, delta.x) * Mathf.Rad2Deg - 90f;
+                ant.Facing = Mathf.LerpAngle(ant.Facing, angle, 1f - Mathf.Exp(-14f * dt));
+                ant.Phase += moved * (ant.Returning ? 0.42f : 0.55f);
+            }
+
+            var holeDistance = Vector2.Distance(ant.Position, new Vector2(HoleX, mHoleY));
+            var hop = 0f;
+            if (holeDistance < 90f)
+            {
+                hop = Mathf.Sin((1f - holeDistance / 90f) * Mathf.PI) * 42f;
+            }
+
+            ant.Root.anchoredPosition = new Vector2(ant.Position.x, -(ant.Position.y - hop));
+            var step = Mathf.Sin(ant.Phase);
+            ant.Body.localRotation = Quaternion.Euler(0f, 0f, ant.Facing + step * 8f);
+            var stretch = 1f + hop / 220f;
+            ant.Body.localScale = new Vector3((1f - step * 0.08f) / stretch, (1f + step * 0.08f) * stretch, 1f);
+            ant.Body.anchoredPosition = new Vector2(step * 1.5f, Mathf.Abs(step) * 3f);
+            var legRects = ant.Legs;
+            if (legRects == null)
+            {
+                return;
+            }
+
+            for (var i = 0; i < legRects.Length; i++)
+            {
+                var side = i < 3 ? 1f : -1f;
+                var swing = Mathf.Sin(ant.Phase + i * 2.094f) * 36f * side;
+                legRects[i].localRotation = Quaternion.Euler(0f, 0f, swing);
             }
         }
 
@@ -815,36 +1046,36 @@ namespace Tzxc.Client
                 return;
             }
 
-            if (ant.Target != null)
+            var x = ant.CellX;
+            var y = ant.CellY;
+            if (mGame.Board.RemoveAt(new TzxcGridPoint(x, y)))
             {
-                var x = ant.Target.Cell.X;
-                var y = ant.Target.Cell.Y;
-                if (mGame.Pickup(ant.Target))
-                {
-                    mWall.Clear(x, y);
-                    mWallDirty = true;
-                    AddFlash(x, y, TzxcUi.PaletteColor(mPalette, ant.Color));
-                }
-
-                mReserved.Remove(ant.ReservedKey);
-                ant.Target = null;
+                mWall.Clear(x, y);
+                mWallDirty = true;
+                AddFlash(x, y, TzxcUi.PaletteColor(mPalette, ant.Color));
+                TzxcAudio.PlayPop();
             }
+
+            mReserved.Remove(ant.ReservedKey);
 
             ant.Returning = true;
             ant.Carry.gameObject.SetActive(true);
-            var back = new List<Vector2>();
-            for (var i = ant.Points.Count - 1; i >= 0; i--)
+            ant.Carry.color = TzxcUi.PaletteColor(mPalette, ant.Color);
+            var points = ant.Points;
+            for (int left = 0, right = points.Count - 1; left < right; left++, right--)
             {
-                back.Add(ant.Points[i]);
+                var swap = points[left];
+                points[left] = points[right];
+                points[right] = swap;
             }
 
-            ant.Points = back;
-            ant.Index = 0;
-            ant.Position = back.Count > 0 ? back[0] : ant.Position;
+            ant.Index = points.Count > 1 ? 1 : 0;
+            ant.Position = points.Count > 0 ? points[0] : ant.Position;
         }
 
         private void ReleaseView(TzxcBox box)
         {
+            TzxcAudio.PlayHole();
             if (!mBoxViews.TryGetValue(box, out var view))
             {
                 return;
@@ -892,7 +1123,7 @@ namespace Tzxc.Client
                         continue;
                     }
 
-                    view.Target = new Vector2(left + c * QueueColumnStep, QueueTop + r * QueueRowStep);
+                    view.Target = new Vector2(left + c * QueueColumnStep, mQueueTop + r * QueueRowStep);
                     if (!view.Positioned)
                     {
                         view.Positioned = true;
@@ -900,7 +1131,7 @@ namespace Tzxc.Client
                         view.Root.anchoredPosition = new Vector2(view.Target.x, -view.Target.y);
                     }
 
-                    view.Root.gameObject.SetActive(r < (mDroneMode ? 2 : VisibleQueueRows));
+                    view.Root.gameObject.SetActive(r < (mDroneMode ? 2 : mVisibleRows));
                     view.Refresh(mPalette);
                 }
             }
@@ -933,24 +1164,19 @@ namespace Tzxc.Client
 
         private Vector2 SlotPoint(int slot)
         {
-            return new Vector2(SlotX[slot], SlotY[slot]);
+            return new Vector2(SlotX[slot], mSlotY[slot]);
         }
 
         private void UpdateHud()
         {
             if (mLevelText != null)
             {
-                mLevelText.text = "关卡 " + mLevel.Number;
-            }
-
-            if (mRemainText != null)
-            {
-                mRemainText.text = "剩余 " + mGame.Remaining;
+                mLevelText.text = "关卡" + mLevel.Number;
             }
 
             if (mBoosterCounts[0] != null)
             {
-                mBoosterCounts[0].text = mDrone.ToString();
+                mBoosterCounts[0].text = TzxcPlayerData.Drones.ToString();
             }
 
             if (mBoosterCounts[1] != null)
@@ -960,12 +1186,12 @@ namespace Tzxc.Client
 
             if (mBoosterCounts[2] != null)
             {
-                mBoosterCounts[2].text = mShuffle.ToString();
+                mBoosterCounts[2].text = TzxcPlayerData.Shuffles.ToString();
             }
 
             if (mBoosterCounts[3] != null)
             {
-                mBoosterCounts[3].text = mVacuum.ToString();
+                mBoosterCounts[3].text = TzxcPlayerData.Vacuums.ToString();
             }
         }
 
@@ -982,15 +1208,16 @@ namespace Tzxc.Client
                 return;
             }
 
-            if (mGame.BoxesRemaining() == 0 && mGame.Remaining > 0)
-            {
-                Finish(false);
-                return;
-            }
-
+            // 容量在蚂蚁出发时就扣掉。最后几只还在飞时盒子数已经是 0，不能这时判负。
             if (mAnts.Count > 0)
             {
                 mStuckTimer = 0f;
+                return;
+            }
+
+            if (mGame.BoxesRemaining() == 0 && mGame.Remaining > 0)
+            {
+                Finish(false);
                 return;
             }
 
@@ -1006,10 +1233,10 @@ namespace Tzxc.Client
                 return;
             }
 
-            if (mVacuum > 0)
+            mStuckTimer = 0f;
+            if (mGame.CanRevive())
             {
-                mStuckTimer = 0f;
-                mEntry.Toast("卡住了：用吸尘器清掉一个颜色");
+                ShowRevive();
                 return;
             }
 
@@ -1025,6 +1252,7 @@ namespace Tzxc.Client
 
             mFinished = true;
             mPaused = true;
+            CloseOverlay();
 
             var levelIndex = mEntry.LevelIndex(mLevel.Number);
             var coins = 0;
@@ -1034,24 +1262,121 @@ namespace Tzxc.Client
                 coins = first ? 50 : 10;
                 TzxcPlayerData.MarkCleared(mLevel.Number, levelIndex);
                 TzxcPlayerData.AddCoins(coins);
+                TzxcAudio.PlayCoin();
+                TzxcAudio.PlayWin();
             }
             else
             {
                 TzxcPlayerData.LoseHeart();
+                TzxcAudio.PlayLose();
             }
 
             ShowResult(won, coins);
         }
 
+        private void ShowRevive()
+        {
+            if (mFinished || mOverlay != null)
+            {
+                return;
+            }
+
+            mPaused = true;
+            TzxcAudio.PlayPopup();
+            var overlay = TzxcUi.Image("Revive", mRoot, null, new Color(0.08f, 0.05f, 0.04f, 0.55f));
+            overlay.raycastTarget = true;
+            TzxcUi.Stretch(overlay.rectTransform);
+            mOverlay = overlay.gameObject;
+
+            var panel = TzxcUi.Image("Panel", overlay.transform, "panel", Color.white);
+            TzxcUi.Center(panel.rectTransform, 540f, mCanvasH * 0.5f, 740f, 560f);
+            var title = TzxcUi.OutlinedText("Title", panel.transform, "卡住了", 56, new Color(0.72f, 0.2f, 0.15f));
+            TzxcUi.Center(title.rectTransform, 370f, 90f, 500f, 90f);
+            var line = TzxcUi.Text("Line", panel.transform, "花 " + TzxcPlayerData.ReviveCost + " 金币，清掉下排右侧三格", 32,
+                new Color(0.45f, 0.32f, 0.22f));
+            TzxcUi.Center(line.rectTransform, 370f, 200f, 640f, 80f);
+
+            var revive = TzxcUi.TextButton("Revive", panel.transform, "继续", TzxcUi.Green, 34, ConfirmRevive);
+            TzxcUi.Center(revive.image.rectTransform, 370f, 340f, 360f, 92f);
+            var giveUp = TzxcUi.TextButton("GiveUp", panel.transform, "放弃", TzxcUi.Red, 34, () => Finish(false));
+            TzxcUi.Center(giveUp.image.rectTransform, 370f, 460f, 360f, 88f);
+        }
+
+        private void ConfirmRevive()
+        {
+            if (mFinished)
+            {
+                return;
+            }
+
+            if (!mGame.CanRevive())
+            {
+                Finish(false);
+                return;
+            }
+
+            if (!TzxcPlayerData.SpendCoins(TzxcPlayerData.ReviveCost))
+            {
+                mEntry.Toast("金币不够");
+                return;
+            }
+
+            TzxcAudio.PlayRevive();
+
+            var removed = new List<TzxcGridPoint>();
+            if (!mGame.ReviveFromStall(removed))
+            {
+                TzxcPlayerData.AddCoins(TzxcPlayerData.ReviveCost);
+                Finish(false);
+                return;
+            }
+
+            foreach (var point in removed)
+            {
+                mWall.Clear(point.X, point.Y);
+            }
+
+            mWallDirty = true;
+            for (var i = mBoxViewList.Count - 1; i >= 0; i--)
+            {
+                var view = mBoxViewList[i];
+                if (view.Box.Released)
+                {
+                    RemoveBoxView(view);
+                }
+            }
+
+            mSpeed = 1;
+            mStuckTimer = 0f;
+            mPaused = false;
+            CloseOverlay();
+            RefreshQueueLayout();
+            RefreshSlots();
+            UpdateHud();
+        }
+
+        private void CloseOverlay()
+        {
+            if (mOverlay == null)
+            {
+                return;
+            }
+
+            TzxcAudio.PlayPopupClose();
+            Kill(mOverlay);
+            mOverlay = null;
+        }
+
         private void ShowResult(bool won, int coins)
         {
+            TzxcAudio.PlayPopup();
             var overlay = TzxcUi.Image("Result", mRoot, null, new Color(0.08f, 0.05f, 0.04f, 0.55f));
             overlay.raycastTarget = true;
             TzxcUi.Stretch(overlay.rectTransform);
             mOverlay = overlay.gameObject;
 
             var panel = TzxcUi.Image("Panel", overlay.transform, "panel", Color.white);
-            TzxcUi.Center(panel.rectTransform, 540f, 950f, 740f, 620f);
+            TzxcUi.Center(panel.rectTransform, 540f, mCanvasH * 0.5f, 740f, 620f);
 
             if (won)
             {
@@ -1095,19 +1420,20 @@ namespace Tzxc.Client
 
         private void ShowSettings()
         {
-            if (mFinished)
+            if (mFinished || mOverlay != null)
             {
                 return;
             }
 
             mPaused = true;
+            TzxcAudio.PlayPopup();
             var overlay = TzxcUi.Image("Pause", mRoot, null, new Color(0.08f, 0.05f, 0.04f, 0.55f));
             overlay.raycastTarget = true;
             TzxcUi.Stretch(overlay.rectTransform);
             mOverlay = overlay.gameObject;
 
             var panel = TzxcUi.Image("Panel", overlay.transform, "panel", Color.white);
-            TzxcUi.Center(panel.rectTransform, 540f, 950f, 700f, 620f);
+            TzxcUi.Center(panel.rectTransform, 540f, mCanvasH * 0.5f, 700f, 620f);
             var title = TzxcUi.OutlinedText("Title", panel.transform, "暂停", 52, TzxcUi.Dark);
             TzxcUi.Center(title.rectTransform, 350f, 90f, 400f, 80f);
 
@@ -1125,18 +1451,25 @@ namespace Tzxc.Client
 
         private void Resume()
         {
-            if (mOverlay != null)
-            {
-                Kill(mOverlay);
-                mOverlay = null;
-            }
-
+            CloseOverlay();
             mPaused = false;
         }
 
         private void AddFlash(int gridX, int gridY, Color color)
         {
-            var glow = TzxcUi.Image("Flash", mFxRoot, "glow", new Color(color.r, color.g, color.b, 0.85f));
+            Image glow;
+            if (mFxPool.Count > 0)
+            {
+                glow = mFxPool.Pop();
+                glow.gameObject.SetActive(true);
+            }
+            else
+            {
+                glow = TzxcUi.Image("Flash", mFxRoot, "glow", Color.white);
+            }
+
+            glow.color = new Color(color.r, color.g, color.b, 0.85f);
+            glow.rectTransform.localScale = Vector3.one;
             TzxcUi.Center(glow.rectTransform, mWallX + (gridX + 0.5f) * mCell, mWallY + (gridY + 0.5f) * mCell,
                 mCell * 2.4f, mCell * 2.4f);
             mFx.Add(new TzxcFx { Image = glow, Time = 0f });
@@ -1153,7 +1486,8 @@ namespace Tzxc.Client
                 {
                     if (fx.Image != null)
                     {
-                        Kill(fx.Image.gameObject);
+                        fx.Image.gameObject.SetActive(false);
+                        mFxPool.Push(fx.Image);
                     }
 
                     mFx.RemoveAt(i);
@@ -1236,10 +1570,16 @@ namespace Tzxc.Client
         private sealed class TzxcAnt
         {
             public RectTransform Root;
+            public RectTransform Body;
+            public RectTransform[] Legs;
+            public CanvasGroup Group;
             public Image Back;
             public Image Carry;
-            public TzxcTarget Target;
+            public float Phase;
+            public float Facing;
             public byte Color;
+            public int CellX;
+            public int CellY;
             public List<Vector2> Points;
             public int Index;
             public Vector2 Position;

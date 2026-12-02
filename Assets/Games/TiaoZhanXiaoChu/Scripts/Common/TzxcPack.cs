@@ -11,9 +11,9 @@ using System.Text;
 
 namespace Tzxc.Common
 {
-    /// <summary>
-    /// 关卡包：4 字节头 "TZXC" + 调色板 + 54 关。
-    /// </summary>
+        /// <summary>
+        /// 关卡包：4 字节头 "TZXC" + 调色板 + 全部关卡。
+        /// </summary>
     public sealed class TzxcPack
     {
         /// <summary>调色板，每 3 字节一个 RGB</summary>

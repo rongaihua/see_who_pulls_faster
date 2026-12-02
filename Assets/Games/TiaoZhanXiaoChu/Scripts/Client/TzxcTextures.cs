@@ -81,7 +81,7 @@ namespace Tzxc.Client
                     var color = level.Cells[y * Width + x];
                     if (color != 255)
                     {
-                        Paint(x, y, color, false);
+                        Paint(x, y, color);
                     }
                 }
             }
@@ -91,19 +91,19 @@ namespace Tzxc.Client
         }
 
         /// <summary>
-        /// 吃掉一格：把这一块涂成透明。
+        /// 吃掉一格：只改像素缓冲。上传由调用方在这一帧结束时 Apply 一次。
         /// </summary>
         public void Clear(int x, int y)
         {
-            Paint(x, y, 255, true);
+            Paint(x, y, 255);
         }
 
         /// <summary>
-        /// 重置一格（用于重开）。
+        /// 重置一格（用于重开）。同样不在这里上传。
         /// </summary>
         public void Restore(int x, int y, byte color)
         {
-            Paint(x, y, color, true);
+            Paint(x, y, color);
         }
 
         public void Apply()
@@ -112,7 +112,7 @@ namespace Tzxc.Client
             Texture.Apply(false, false);
         }
 
-        private void Paint(int x, int y, byte color, bool apply)
+        private void Paint(int x, int y, byte color)
         {
             if (x < 0 || y < 0 || x >= Width || y >= Height)
             {
@@ -151,11 +151,6 @@ namespace Tzxc.Client
 
                     mPixels[(startY + py) * Texture.width + startX + px] = value;
                 }
-            }
-
-            if (apply)
-            {
-                Apply();
             }
         }
     }

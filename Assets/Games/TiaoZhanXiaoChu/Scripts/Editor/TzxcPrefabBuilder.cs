@@ -1,0 +1,83 @@
+//---------------------------------------------------------------------------------------
+// Copyright (c) rongaihua 2023-2030
+// Author: rongaihua
+// Date: 2026-12-02
+// Desc: 把加载页、主页、关卡页架子存成预制
+//---------------------------------------------------------------------------------------
+
+using System.IO;
+using Tzxc.Client;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace Tzxc.Editor
+{
+    /// <summary>
+    /// 菜单：TiaoZhanXiaoChu/生成界面预制。
+    /// </summary>
+    public static class TzxcPrefabBuilder
+    {
+        private const string Dir = "Assets/Games/TiaoZhanXiaoChu/Resources/Tzxc/UI";
+
+        [MenuItem("TiaoZhanXiaoChu/生成界面预制")]
+        public static void Build()
+        {
+            TzxcImportSettings.Ensure();
+            Directory.CreateDirectory(Dir);
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            SaveLoading();
+            SaveHome();
+            SaveGame();
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("[Tzxc] 界面预制已生成：" + Dir);
+            if (Application.isBatchMode)
+            {
+                EditorApplication.Exit(0);
+            }
+        }
+
+        private static void SaveLoading()
+        {
+            var go = NewRoot("LoadingView");
+            go.AddComponent<TzxcLoadingView>().BuildShell();
+            Save(go, "LoadingView");
+        }
+
+        private static void SaveHome()
+        {
+            var go = NewRoot("HomeView");
+            go.AddComponent<TzxcHomeView>().BuildShell();
+            Save(go, "HomeView");
+        }
+
+        private static void SaveGame()
+        {
+            var go = NewRoot("GameView");
+            go.AddComponent<TzxcGameView>().BuildShell();
+            Save(go, "GameView");
+        }
+
+        private static GameObject NewRoot(string name)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            var rect = (RectTransform)go.transform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            rect.localScale = Vector3.one;
+            return go;
+        }
+
+        private static void Save(GameObject go, string name)
+        {
+            var path = Dir + "/" + name + ".prefab";
+            PrefabUtility.SaveAsPrefabAsset(go, path);
+            Object.DestroyImmediate(go);
+        }
+    }
+}
