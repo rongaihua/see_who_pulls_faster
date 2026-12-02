@@ -44,6 +44,8 @@ Assets/Games/TiaoZhanXiaoChu/
 - 主页：原版 logo、开始按钮、分享/签到按钮、底部 plaid 底栏和三个页签（选中态切换）。
 - 底纹：`Pattern` 只是一张 RawImage，材质球 `Tzxc/Materials/PatternScroll` 负责重复和 UV 滚动，不再逐行生成 Tile。
 - 关卡页：六个相框按关号轮换（100 关用狮子），原版道具徽章、关卡牌、底部 dock。
+- 盆：`can` 只把盆身染成颜料色，`can_rim` 叠回白色盆沿和深色开口；数字按盆身明暗自动切黑/白。
+- 联动盆：同一个 `LinkGroup` 的盆之间画连接线，队列和车位上都会跟随移动。
 - 弹窗：通关、失败、复活、暂停、商店、签到、图鉴全部换成原版图。
 - 音频：`Resources/Tzxc/Audio` 下是原版 BGM 和音效，入口物体上挂 `AudioSource`，`OnDestroy` 停。
 

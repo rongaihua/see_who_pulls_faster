@@ -36,6 +36,12 @@ namespace Tzxc.Editor
             Capture("game_100", 100, null);
         }
 
+        [MenuItem("TiaoZhanXiaoChu/截联动线预览")]
+        public static void CaptureLink()
+        {
+            Capture("game_link", 7, null);
+        }
+
         [MenuItem("TiaoZhanXiaoChu/截商店预览")]
         public static void CaptureShop()
         {

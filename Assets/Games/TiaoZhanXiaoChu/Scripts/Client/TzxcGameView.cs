@@ -49,6 +49,9 @@ namespace Tzxc.Client
 
         private RectTransform mRoot;
         private RectTransform mBoxRoot;
+        private RectTransform mLinkRoot;
+        private readonly List<Image> mLinkLines = new List<Image>();
+        private int mLinkUsed;
         private RectTransform mAntRoot;
         private RectTransform mFxRoot;
 
@@ -126,6 +129,8 @@ namespace Tzxc.Client
             var bottom = TzxcUi.Sheet("Bottom", stage, true);
             var front = TzxcUi.Sheet("Front", stage, false);
 
+            mLinkRoot = TzxcUi.Rect("Links", stage);
+            TzxcUi.Stretch(mLinkRoot);
             mBoxRoot = TzxcUi.Rect("Boxes", stage);
             TzxcUi.Stretch(mBoxRoot);
             mAntRoot = TzxcUi.Rect("Ants", stage);
@@ -156,11 +161,12 @@ namespace Tzxc.Client
             TzxcUi.Center(settings.image.rectTransform, 86f, 202f, 101f, 101f);
 
             top.SetSiblingIndex(0);
-            mBoxRoot.SetSiblingIndex(1);
-            mAntRoot.SetSiblingIndex(2);
-            mFxRoot.SetSiblingIndex(3);
-            bottom.SetSiblingIndex(4);
-            front.SetSiblingIndex(5);
+            mLinkRoot.SetSiblingIndex(1);
+            mBoxRoot.SetSiblingIndex(2);
+            mAntRoot.SetSiblingIndex(3);
+            mFxRoot.SetSiblingIndex(4);
+            bottom.SetSiblingIndex(5);
+            front.SetSiblingIndex(6);
             FitStage();
         }
 
@@ -245,6 +251,13 @@ namespace Tzxc.Client
             mBoxRoot = (RectTransform)mRoot.Find("Boxes");
             mAntRoot = (RectTransform)mRoot.Find("Ants");
             mFxRoot = (RectTransform)mRoot.Find("Fx");
+            mLinkRoot = (RectTransform)mRoot.Find("Links");
+            if (mLinkRoot == null)
+            {
+                mLinkRoot = TzxcUi.Rect("Links", mRoot);
+                TzxcUi.Stretch(mLinkRoot);
+                mLinkRoot.SetSiblingIndex(mBoxRoot.GetSiblingIndex());
+            }
             var level = TzxcUi.FindNamed(mRoot, "LevelText");
             mLevelText = level != null ? level.GetComponent<Text>() : null;
 
@@ -423,6 +436,78 @@ namespace Tzxc.Client
             mEntry.Toast("解锁一个车位");
         }
 
+        private void RefreshLinks()
+        {
+            if (mLinkRoot == null || mGame == null)
+            {
+                return;
+            }
+
+            mLinkUsed = 0;
+            var groups = new Dictionary<int, List<TzxcBoxView>>();
+            for (var i = 0; i < mBoxViewList.Count; i++)
+            {
+                var view = mBoxViewList[i];
+                if (view.Box == null || view.Box.LinkGroup == 0 || view.Released || view.Root == null || !view.Root.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                if (!groups.TryGetValue(view.Box.LinkGroup, out var list))
+                {
+                    list = new List<TzxcBoxView>();
+                    groups[view.Box.LinkGroup] = list;
+                }
+
+                list.Add(view);
+            }
+
+            foreach (var pair in groups)
+            {
+                var list = pair.Value;
+                for (var i = 0; i + 1 < list.Count; i++)
+                {
+                    DrawLink(list[i].Center, list[i + 1].Center);
+                }
+            }
+
+            for (var i = mLinkUsed; i < mLinkLines.Count; i++)
+            {
+                mLinkLines[i].gameObject.SetActive(false);
+            }
+        }
+
+        private void DrawLink(Vector2 from, Vector2 to)
+        {
+            var line = RentLinkLine();
+            var delta = to - from;
+            var length = Mathf.Max(1f, delta.magnitude);
+            var rect = line.rectTransform;
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2((from.x + to.x) * 0.5f, -(from.y + to.y) * 0.5f);
+            rect.sizeDelta = new Vector2(length, 6f);
+            rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+            line.color = new Color(1f, 0.96f, 0.78f, 0.92f);
+            line.gameObject.SetActive(true);
+            line.transform.SetAsLastSibling();
+        }
+
+        private Image RentLinkLine()
+        {
+            if (mLinkUsed < mLinkLines.Count)
+            {
+                return mLinkLines[mLinkUsed++];
+            }
+
+            var image = TzxcUi.Image("LinkLine", mLinkRoot, "dot", Color.white);
+            image.raycastTarget = false;
+            mLinkLines.Add(image);
+            mLinkUsed++;
+            return image;
+        }
+
         private void BuildQueue()
         {
             foreach (var box in mGame.AllBoxes)
@@ -448,11 +533,15 @@ namespace Tzxc.Client
             can.raycastTarget = true;
             TzxcUi.Center(can.rectTransform, 74f, 59f, 148f, 118f);
 
-            var cap = TzxcUi.OutlinedText("Cap", root, "0", 40, Color.white);
-            TzxcUi.Center(cap.rectTransform, 74f, 78f, 120f, 50f);
+            var rim = TzxcUi.Image("Rim", root, "can_rim", Color.white);
+            rim.raycastTarget = false;
+            TzxcUi.Center(rim.rectTransform, 74f, 59f, 148f, 118f);
+
+            var cap = TzxcUi.OutlinedText("Cap", root, "0", 38, Color.white);
+            TzxcUi.Center(cap.rectTransform, 74f, 86f, 104f, 46f);
 
             var mark = TzxcUi.OutlinedText("Mark", root, "?", 54, Color.white);
-            TzxcUi.Center(mark.rectTransform, 74f, 58f, 100f, 80f);
+            TzxcUi.Center(mark.rectTransform, 74f, 86f, 100f, 80f);
 
             var link = TzxcUi.Text("Link", root, "∞", 30, new Color(1f, 1f, 1f, 0.9f));
             TzxcUi.Center(link.rectTransform, 122f, 18f, 40f, 40f);
@@ -819,6 +908,8 @@ namespace Tzxc.Client
                     }
                 }
             }
+
+            RefreshLinks();
 
             mSpawnTimer += dt * mSpeed;
             var guard = 0;
@@ -1671,6 +1762,18 @@ namespace Tzxc.Client
                 var hidden = Box.Hidden && Box.Row != 0;
                 var color = hidden ? new Color(0.55f, 0.53f, 0.5f) : TzxcUi.PaletteColor(palette, Box.Color);
                 Can.color = color;
+                var luminance = color.r * 0.299f + color.g * 0.587f + color.b * 0.114f;
+                var darkText = luminance > 0.55f;
+                Capacity.color = darkText ? new Color(0.12f, 0.1f, 0.14f) : Color.white;
+                var outline = Capacity.GetComponent<Outline>();
+                if (outline != null)
+                {
+                    outline.effectColor = darkText
+                        ? new Color(1f, 0.97f, 0.9f, 0.9f)
+                        : new Color(0.12f, 0.08f, 0.14f, 0.9f);
+                }
+
+                Mark.color = Color.white;
                 Capacity.text = hidden ? string.Empty : Box.Capacity.ToString();
                 Mark.gameObject.SetActive(hidden);
                 Link.gameObject.SetActive(!hidden && Box.LinkGroup != 0);
