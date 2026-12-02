@@ -21,7 +21,7 @@ namespace Tzxc.Client
         private const float HoleX = 542f;
         private const float QueueRowStep = 112f;
         private const float QueueColumnStep = 172f;
-        private const float SpawnInterval = 0.24f;
+        private const float SpawnInterval = 0.18f;
 
         // 和原版 MainPage 同一套：下排 198/370/542/714/886，上排把中间让给洞
         private static readonly float[] SlotX = { 198f, 370f, 542f, 714f, 886f, 198f, 370f, 714f, 886f };
@@ -889,6 +889,8 @@ namespace Tzxc.Client
             ant.CellY = target.Cell.Y;
             ant.Color = color;
             ant.Carry.color = TzxcUi.PaletteColor(mPalette, color);
+            ant.Back.color = TzxcUi.PaletteColor(mPalette, color);
+            ant.Phase = Random.value * Mathf.PI * 2f;
             ant.ReservedKey = target.Cell.Y * mGame.Width + target.Cell.X;
             ant.Points.Clear();
             ant.ReturnPoints.Clear();
@@ -935,6 +937,11 @@ namespace Tzxc.Client
                 pooled.Facing = 0f;
                 pooled.Carry.gameObject.SetActive(false);
                 pooled.Back.color = Color.white;
+                if (pooled.Face != null)
+                {
+                    pooled.Face.color = Color.white;
+                }
+
                 pooled.Index = 0;
                 pooled.ReturnPoints.Clear();
                 if (pooled.Group != null)
@@ -955,44 +962,39 @@ namespace Tzxc.Client
             antRoot.anchorMin = new Vector2(0f, 1f);
             antRoot.anchorMax = new Vector2(0f, 1f);
             antRoot.pivot = new Vector2(0.5f, 0.5f);
-            antRoot.sizeDelta = new Vector2(64f, 64f);
+            antRoot.sizeDelta = new Vector2(72f, 72f);
             var group = antRoot.gameObject.AddComponent<CanvasGroup>();
 
             var pivot = TzxcUi.Rect("Pivot", antRoot);
             pivot.anchorMin = new Vector2(0.5f, 0.5f);
             pivot.anchorMax = new Vector2(0.5f, 0.5f);
             pivot.pivot = new Vector2(0.5f, 0.5f);
-            pivot.sizeDelta = new Vector2(64f, 64f);
+            pivot.sizeDelta = new Vector2(72f, 72f);
 
-            var legs = new RectTransform[LegHip.Length];
-            var legColor = new Color(0.36f, 0.2f, 0.1f);
-            for (var i = 0; i < LegHip.Length; i++)
-            {
-                var leg = TzxcUi.Image("Leg" + i, pivot, "dot", legColor);
-                var legRect = leg.rectTransform;
-                legRect.anchorMin = new Vector2(0.5f, 0.5f);
-                legRect.anchorMax = new Vector2(0.5f, 0.5f);
-                legRect.pivot = new Vector2(0.5f, 1f);
-                legRect.sizeDelta = new Vector2(4f, 18f);
-                legRect.anchoredPosition = LegHip[i];
-                legs[i] = legRect;
-            }
-
-            var body = TzxcUi.Image("Body", pivot, "ant", Color.white);
+            // 身体/表情用两张图：身体染成罐子颜色，脸部保留白眼睛和笑嘴
+            var body = TzxcUi.Image("Body", pivot, "ant_body", Color.white);
             var bodyRect = body.rectTransform;
             bodyRect.anchorMin = new Vector2(0.5f, 0.5f);
             bodyRect.anchorMax = new Vector2(0.5f, 0.5f);
             bodyRect.pivot = new Vector2(0.5f, 0.5f);
-            bodyRect.sizeDelta = new Vector2(40f, 40f);
+            bodyRect.sizeDelta = new Vector2(56f, 56f);
             bodyRect.anchoredPosition = Vector2.zero;
+
+            var face = TzxcUi.Image("Face", pivot, "ant_face", Color.white);
+            var faceRect = face.rectTransform;
+            faceRect.anchorMin = new Vector2(0.5f, 0.5f);
+            faceRect.anchorMax = new Vector2(0.5f, 0.5f);
+            faceRect.pivot = new Vector2(0.5f, 0.5f);
+            faceRect.sizeDelta = new Vector2(56f, 56f);
+            faceRect.anchoredPosition = Vector2.zero;
 
             var carry = TzxcUi.Image("Carry", pivot, "dot", Color.white);
             var carryRect = carry.rectTransform;
             carryRect.anchorMin = new Vector2(0.5f, 0.5f);
             carryRect.anchorMax = new Vector2(0.5f, 0.5f);
             carryRect.pivot = new Vector2(0.5f, 0.5f);
-            carryRect.sizeDelta = new Vector2(16f, 16f);
-            carryRect.anchoredPosition = new Vector2(0f, 18f);
+            carryRect.sizeDelta = new Vector2(18f, 18f);
+            carryRect.anchoredPosition = new Vector2(0f, 24f);
             carry.gameObject.SetActive(false);
             return new TzxcAnt
             {
@@ -1000,7 +1002,8 @@ namespace Tzxc.Client
                 Body = pivot,
                 Back = body,
                 Carry = carry,
-                Legs = legs,
+                Legs = new RectTransform[0],
+                Face = face,
                 Group = group,
                 Points = new List<Vector2>(64),
                 ReturnPoints = new List<Vector2>(64)
@@ -1063,7 +1066,7 @@ namespace Tzxc.Client
                 var distance = delta.magnitude;
                 // 靠近洞口这一段按 Jump 的节奏放慢，2D 蚂蚁用抬升代替 3D 跳跃
                 var nearHole = Vector2.Distance(ant.Position, new Vector2(HoleX, mHoleY)) < 120f;
-                var speed = nearHole ? ant.Speed * 0.22f : ant.Speed;
+                var speed = nearHole ? ant.Speed * 0.55f : ant.Speed;
                 var step = speed * mSpeed * dt;
                 if (distance <= step || distance <= 0.01f)
                 {
@@ -1099,7 +1102,7 @@ namespace Tzxc.Client
             {
                 var angle = Mathf.Atan2(-delta.y, delta.x) * Mathf.Rad2Deg - 90f;
                 ant.Facing = Mathf.LerpAngle(ant.Facing, angle, 1f - Mathf.Exp(-14f * dt));
-                ant.Phase += dt * Mathf.PI * 2f / (ant.Returning ? 0.86f : 0.79f);
+                ant.Phase += dt * Mathf.PI * 2f / (ant.Returning ? 0.52f : 0.46f);
             }
 
             var holeDistance = Vector2.Distance(ant.Position, new Vector2(HoleX, mHoleY));
@@ -1109,11 +1112,14 @@ namespace Tzxc.Client
                 hop = Mathf.Sin((1f - holeDistance / 90f) * Mathf.PI) * 42f;
             }
 
-            ant.Root.anchoredPosition = new Vector2(ant.Position.x, -(ant.Position.y - hop));
-            var step = Mathf.Sin(ant.Phase);
-            ant.Body.localRotation = Quaternion.Euler(0f, 0f, ant.Facing + step * 8f);
-            var stretch = 1f + hop / 220f;
-            ant.Body.localScale = new Vector3((1f - step * 0.08f) / stretch, (1f + step * 0.08f) * stretch, 1f);
+            // 欢快的小碎跳：每只蚂蚁相位错开，走路时一直弹
+            var bounce = Mathf.Abs(Mathf.Sin(ant.Phase)) * 18f;
+            var lift = Mathf.Max(hop, bounce);
+            var step = Mathf.Sin(ant.Phase * 2f);
+            ant.Root.anchoredPosition = new Vector2(ant.Position.x, -(ant.Position.y - lift));
+            ant.Body.localRotation = Quaternion.Euler(0f, 0f, ant.Facing + step * 9f);
+            var stretch = 1f + lift / 240f;
+            ant.Body.localScale = new Vector3((1f - step * 0.07f) / stretch, (1f + step * 0.07f) * stretch, 1f);
             ant.Body.anchoredPosition = new Vector2(step * 1.5f, Mathf.Abs(step) * 3f);
             var legRects = ant.Legs;
             if (legRects == null)
@@ -1698,6 +1704,7 @@ namespace Tzxc.Client
             public RectTransform Root;
             public RectTransform Body;
             public RectTransform[] Legs;
+            public Image Face;
             public CanvasGroup Group;
             public Image Back;
             public Image Carry;
