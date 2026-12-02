@@ -91,6 +91,13 @@ namespace Tzxc.Editor
             Capture("gallery", 0, "gallery");
         }
 
+        [MenuItem("TiaoZhanXiaoChu/截蚂蚁出洞回洞")]
+        public static void CaptureAnt()
+        {
+            Capture("ant_out", 100, "ant_out");
+            Capture("ant_return", 100, "ant_return");
+        }
+
         [MenuItem("TiaoZhanXiaoChu/截全部界面")]
         public static void CaptureStates()
         {
@@ -201,6 +208,12 @@ namespace Tzxc.Editor
                             break;
                         case "pause":
                             gameView.DebugShowPause();
+                            break;
+                        case "ant_out":
+                            gameView.DebugAutoPlay(1.0f);
+                            break;
+                        case "ant_return":
+                            gameView.DebugAutoPlay(2.4f);
                             break;
                         default:
                             gameView.DebugAutoPlay(1.2f);

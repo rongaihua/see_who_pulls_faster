@@ -862,8 +862,12 @@ namespace Tzxc.Client
             ant.Carry.color = TzxcUi.PaletteColor(mPalette, color);
             ant.ReservedKey = target.Cell.Y * mGame.Width + target.Cell.X;
             ant.Points.Clear();
-            AddPoint(ant.Points, view.Center);
-            AddPoint(ant.Points, new Vector2(HoleX, mHoleY));
+            ant.ReturnPoints.Clear();
+
+            // 出洞：从盆里向上，越过自己所在的槽位后再奔墙上的目标
+            var pot = view.Center;
+            AddPoint(ant.Points, pot);
+            AddPoint(ant.Points, new Vector2(pot.x, pot.y - 90f));
             var entry = new Vector2(mWallX + (target.EntryX + 0.5f) * mCell, mWallY + mWallH);
             AddPoint(ant.Points, entry);
             for (var i = 0; i < target.Path.Count; i++)
@@ -871,6 +875,16 @@ namespace Tzxc.Client
                 var cell = target.Path[i];
                 AddPoint(ant.Points, new Vector2(mWallX + (cell.X + 0.5f) * mCell, mWallY + (cell.Y + 0.5f) * mCell));
             }
+
+            // 回程：沿原路回到墙底入口，再回到中间圆洞消失，不再回盆位
+            for (var i = target.Path.Count - 1; i >= 0; i--)
+            {
+                var cell = target.Path[i];
+                AddPoint(ant.ReturnPoints, new Vector2(mWallX + (cell.X + 0.5f) * mCell, mWallY + (cell.Y + 0.5f) * mCell));
+            }
+
+            AddPoint(ant.ReturnPoints, entry);
+            AddPoint(ant.ReturnPoints, new Vector2(HoleX, mHoleY));
 
             ant.Index = 0;
             ant.Position = ant.Points.Count > 0 ? ant.Points[0] : view.Center;
@@ -893,6 +907,7 @@ namespace Tzxc.Client
                 pooled.Carry.gameObject.SetActive(false);
                 pooled.Back.color = Color.white;
                 pooled.Index = 0;
+                pooled.ReturnPoints.Clear();
                 if (pooled.Group != null)
                 {
                     pooled.Group.alpha = 1f;
@@ -958,7 +973,8 @@ namespace Tzxc.Client
                 Carry = carry,
                 Legs = legs,
                 Group = group,
-                Points = new List<Vector2>(64)
+                Points = new List<Vector2>(64),
+                ReturnPoints = new List<Vector2>(64)
             };
         }
 
@@ -970,6 +986,7 @@ namespace Tzxc.Client
             }
 
             ant.Points.Clear();
+            ant.ReturnPoints.Clear();
             mAntPool.Push(ant);
         }
 
@@ -1105,16 +1122,13 @@ namespace Tzxc.Client
             ant.Returning = true;
             ant.Carry.gameObject.SetActive(true);
             ant.Carry.color = TzxcUi.PaletteColor(mPalette, ant.Color);
-            var points = ant.Points;
-            for (int left = 0, right = points.Count - 1; left < right; left++, right--)
+            ant.Points.Clear();
+            ant.Points.AddRange(ant.ReturnPoints);
+            ant.Index = ant.Points.Count > 1 ? 1 : 0;
+            if (ant.Points.Count > 0)
             {
-                var swap = points[left];
-                points[left] = points[right];
-                points[right] = swap;
+                ant.Position = ant.Points[0];
             }
-
-            ant.Index = points.Count > 1 ? 1 : 0;
-            ant.Position = points.Count > 0 ? points[0] : ant.Position;
         }
 
         private void ReleaseView(TzxcBox box)
@@ -1664,6 +1678,7 @@ namespace Tzxc.Client
             public int CellX;
             public int CellY;
             public List<Vector2> Points;
+            public List<Vector2> ReturnPoints;
             public int Index;
             public Vector2 Position;
             public float Speed;
