@@ -189,12 +189,23 @@ namespace Tzxc.Client
             mRoot.sizeDelta = new Vector2(DesignW, mCanvasH);
         }
 
+        /// <summary>预制生成时把滚动底纹也一起存进去。</summary>
+        public void BuildPatternForEditor()
+        {
+            EnsurePattern(1080f, 1920f);
+        }
+
         private void EnsurePattern(float width, float height)
         {
-            if (transform.Find("PatternBg") != null)
+            var pattern = transform.Find("Pattern");
+            var oldBackground = transform.Find("PatternBg");
+            if (pattern != null && pattern.GetComponent<TzxcPatternScroller>() != null && oldBackground != null)
             {
                 return;
             }
+
+            DestroyPatternChild(pattern);
+            DestroyPatternChild(oldBackground);
 
             TzxcUi.PatternBackground(transform, width, height);
             var background = transform.Find("PatternBg");
@@ -207,6 +218,24 @@ namespace Tzxc.Client
             if (tiles != null)
             {
                 tiles.SetSiblingIndex(1);
+            }
+        }
+
+        private static void DestroyPatternChild(Transform child)
+        {
+            if (child == null)
+            {
+                return;
+            }
+
+            child.gameObject.SetActive(false);
+            if (Application.isPlaying)
+            {
+                Object.Destroy(child.gameObject);
+            }
+            else
+            {
+                Object.DestroyImmediate(child.gameObject);
             }
         }
 

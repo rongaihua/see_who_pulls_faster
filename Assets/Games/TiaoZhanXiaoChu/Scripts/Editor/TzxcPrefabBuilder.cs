@@ -46,14 +46,18 @@ namespace Tzxc.Editor
         private static void SaveHome()
         {
             var go = NewRoot("HomeView");
-            go.AddComponent<TzxcHomeView>().BuildShell();
+            var view = go.AddComponent<TzxcHomeView>();
+            view.BuildShell();
+            view.BuildPatternForEditor();
             Save(go, "HomeView");
         }
 
         private static void SaveGame()
         {
             var go = NewRoot("GameView");
-            go.AddComponent<TzxcGameView>().BuildShell();
+            var view = go.AddComponent<TzxcGameView>();
+            view.BuildShell();
+            view.BuildPatternForEditor();
             Save(go, "GameView");
         }
 

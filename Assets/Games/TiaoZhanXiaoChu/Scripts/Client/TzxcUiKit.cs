@@ -231,30 +231,41 @@ namespace Tzxc.Client
             rect.offsetMax = new Vector2(-right, -top);
         }
 
-        private static readonly float[] PatternStartX = { 75f, -285f, -195f, -105f, -15f, -375f };
-
         /// <summary>
-        /// 原版主页底：浅蓝渐变上铺一圈转过 45 度的小猪纹。
+        /// 原版主页底：浅蓝渐变 + 一张重复小猪纹 RawImage，由材质滚动 UV。
         /// </summary>
         public static void PatternBackground(Transform parent, float width, float height)
         {
             var background = Image("PatternBg", parent, "pattern_bg", Color.white);
             Stretch(background.rectTransform);
-            var layer = Rect("Pattern", parent);
-            Stretch(layer);
-            layer.gameObject.AddComponent<RectMask2D>();
-            var row = 0;
-            for (var y = 120f; y < height + 360f; y += 360f)
+
+            var texture = PatternTexture();
+            if (texture == null)
             {
-                var start = PatternStartX[row % PatternStartX.Length];
-                row++;
-                for (var x = start; x < width + 450f; x += 450f)
-                {
-                    var tile = Image("Tile", layer, "pattern_tile", Color.white);
-                    Center(tile.rectTransform, x, y, 141f, 126f);
-                    tile.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-                }
+                Debug.LogWarning("[Tzxc] 缺少 pattern_tile_repeat，无法生成滚动底纹");
+                return;
             }
+
+            var layerObject = new GameObject("Pattern", typeof(RectTransform), typeof(RawImage));
+            var layer = (RectTransform)layerObject.transform;
+            layer.SetParent(parent, false);
+            Stretch(layer);
+            var raw = layerObject.GetComponent<RawImage>();
+            raw.raycastTarget = false;
+            raw.color = Color.white;
+            var scroller = layerObject.AddComponent<TzxcPatternScroller>();
+            scroller.Bind(raw, texture);
+        }
+
+        private static Texture2D PatternTexture()
+        {
+            var sprite = Resources.Load<Sprite>("Tzxc/Art/pattern_tile_repeat");
+            if (sprite != null)
+            {
+                return sprite.texture;
+            }
+
+            return Resources.Load<Texture2D>("Tzxc/Art/pattern_tile_repeat");
         }
 
         public static Color PaletteColor(byte[] palette, int index)
