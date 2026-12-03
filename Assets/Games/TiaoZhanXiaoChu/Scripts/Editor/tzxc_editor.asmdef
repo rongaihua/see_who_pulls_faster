@@ -5,7 +5,8 @@
         "tzxc_client",
         "tzxc_common",
         "MyGame.Shared",
-        "MyGame.Client"
+        "MyGame.Client",
+        "Unity.TextMeshPro"
     ],
     "includePlatforms": [
         "Editor"

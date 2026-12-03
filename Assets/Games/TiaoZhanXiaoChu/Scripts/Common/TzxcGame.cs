@@ -48,9 +48,16 @@ namespace Tzxc.Common
         /// <summary>复活清掉的是下排中间到右边这三格（2、3、4）上的罐子。</summary>
         public static readonly int[] ReviveSlots = { 2, 3, 4 };
 
-        /// <summary>画面上真正挨着的车位。下排最右和上排最左中间隔着洞，不算一对。</summary>
-        private static readonly int[] PairA = { 0, 1, 2, 3, 5, 7 };
-        private static readonly int[] PairB = { 1, 2, 3, 4, 6, 8 };
+        /// <summary>
+        /// 画面上连成一排的车位。下排 5 格是一排，上排被中间的洞分成左右两段。
+        /// 联动只在同一排里腾位置，不跨洞挪。
+        /// </summary>
+        private static readonly int[][] SlotLines =
+        {
+            new[] { 0, 1, 2, 3, 4 },
+            new[] { 5, 6 },
+            new[] { 7, 8 }
+        };
 
         /// <summary>车位在屏幕上的横向位置（0..1）</summary>
         // 车位中心投到相框开口上的横向比例，和 MainPage 的 land 坐标一致
@@ -193,7 +200,7 @@ namespace Tzxc.Common
         }
 
         /// <summary>
-        /// 点队列里的盒子：落到车位。联动盒子要两个相邻空位。
+        /// 点队列里的盒子：落到车位。联动盒子要同一排里两个空位，不挨着就先把空位前面的罐子往前挪。
         /// </summary>
         public List<TzxcPlacement> PlaceBox(TzxcBox box)
         {
@@ -222,20 +229,23 @@ namespace Tzxc.Common
 
                 var pairA = 0;
                 var pairB = 0;
-                if (!TryAdjacentFree(out pairA, out pairB))
+                if (!TrySeatLinked(out pairA, out pairB))
                 {
                     return null;
                 }
 
+                // 左边那罐进靠前的空位，右边那罐进靠后的，和点的是哪一个无关。
+                var left = box.Column <= partner.Column ? box : partner;
+                var right = left == box ? partner : box;
                 var placements = new List<TzxcPlacement>
                 {
-                    new TzxcPlacement { Box = box, Slot = pairA },
-                    new TzxcPlacement { Box = partner, Slot = pairB }
+                    new TzxcPlacement { Box = left, Slot = pairA },
+                    new TzxcPlacement { Box = right, Slot = pairB }
                 };
                 Queue[box.Column].Remove(box);
                 Queue[partner.Column].Remove(partner);
-                ApplyPlacement(box, pairA);
-                ApplyPlacement(partner, pairB);
+                ApplyPlacement(left, pairA);
+                ApplyPlacement(right, pairB);
                 BreakGroup(box.LinkGroup);
                 RefreshRows();
                 return placements;
@@ -278,25 +288,175 @@ namespace Tzxc.Common
             return new List<TzxcPlacement> { new TzxcPlacement { Box = box, Slot = slot } };
         }
 
-        private bool TryAdjacentFree(out int first, out int second)
+        /// <summary>
+        /// 给一对联动罐找两个车位。同一排已经有两个挨着的空位就直接用；
+        /// 空位够两个但不挨着，就把空位紧后面的罐子往前挪，空出一对再放下。
+        /// 例如 [空, 罐, 空, 罐, 空] 先把第二个挪到第一个，联动就落在第二、三格。
+        /// </summary>
+        private bool TrySeatLinked(out int first, out int second)
         {
-            for (var i = 0; i < PairA.Length; i++)
+            if (TryExistingPair(out first, out second))
             {
-                var a = PairA[i];
-                var b = PairB[i];
-                if (!Unlocked[a] || !Unlocked[b] || Slots[a] != null || Slots[b] != null)
-                {
-                    continue;
-                }
-
-                first = a;
-                second = b;
                 return true;
+            }
+
+            for (var i = 0; i < SlotLines.Length; i++)
+            {
+                if (ShiftLineUntilPair(SlotLines[i], out first, out second))
+                {
+                    return true;
+                }
             }
 
             first = -1;
             second = -1;
             return false;
+        }
+
+        /// <summary>只读：某一排上有没有两个空车位（不必挨着）。</summary>
+        private bool CanSeatLinked()
+        {
+            for (var i = 0; i < SlotLines.Length; i++)
+            {
+                var line = SlotLines[i];
+                var start = 0;
+                while (start < line.Length)
+                {
+                    while (start < line.Length && !Unlocked[line[start]])
+                    {
+                        start++;
+                    }
+
+                    var end = start;
+                    while (end < line.Length && Unlocked[line[end]])
+                    {
+                        end++;
+                    }
+
+                    if (FreeCount(line, start, end) >= 2)
+                    {
+                        return true;
+                    }
+
+                    start = end;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>已经有两个挨着的空位就用最靠前的那对，不再挪罐子。</summary>
+        private bool TryExistingPair(out int first, out int second)
+        {
+            for (var i = 0; i < SlotLines.Length; i++)
+            {
+                var line = SlotLines[i];
+                for (var n = 0; n < line.Length - 1; n++)
+                {
+                    var a = line[n];
+                    var b = line[n + 1];
+                    if (!Unlocked[a] || !Unlocked[b] || Slots[a] != null || Slots[b] != null)
+                    {
+                        continue;
+                    }
+
+                    first = a;
+                    second = b;
+                    return true;
+                }
+            }
+
+            first = -1;
+            second = -1;
+            return false;
+        }
+
+        /// <summary>
+        /// 这一排空位够两个但不挨着时，反复把空位紧后面的那一罐挪进空位，直到出现两个连续空位。
+        /// 每挪一次空位都往右走一格，所以一定会停。
+        /// </summary>
+        private bool ShiftLineUntilPair(int[] line, out int first, out int second)
+        {
+            var start = 0;
+            while (start < line.Length)
+            {
+                while (start < line.Length && !Unlocked[line[start]])
+                {
+                    start++;
+                }
+
+                var end = start;
+                while (end < line.Length && Unlocked[line[end]])
+                {
+                    end++;
+                }
+
+                if (FreeCount(line, start, end) >= 2 && OpenPair(line, start, end, out first, out second))
+                {
+                    return true;
+                }
+
+                start = end;
+            }
+
+            first = -1;
+            second = -1;
+            return false;
+        }
+
+        private int FreeCount(int[] line, int start, int end)
+        {
+            var count = 0;
+            for (var i = start; i < end; i++)
+            {
+                if (Slots[line[i]] == null)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        private bool OpenPair(int[] line, int start, int end, out int first, out int second)
+        {
+            while (true)
+            {
+                for (var i = start; i < end - 1; i++)
+                {
+                    if (Slots[line[i]] != null || Slots[line[i + 1]] != null)
+                    {
+                        continue;
+                    }
+
+                    first = line[i];
+                    second = line[i + 1];
+                    return true;
+                }
+
+                var moved = false;
+                for (var i = start; i < end - 1; i++)
+                {
+                    if (Slots[line[i]] != null || Slots[line[i + 1]] == null)
+                    {
+                        continue;
+                    }
+
+                    var sitting = Slots[line[i + 1]];
+                    Slots[line[i]] = sitting;
+                    Slots[line[i + 1]] = null;
+                    sitting.Slot = line[i];
+                    moved = true;
+                    break;
+                }
+
+                if (!moved)
+                {
+                    first = -1;
+                    second = -1;
+                    return false;
+                }
+            }
         }
 
         private void ApplyPlacement(TzxcBox box, int slot)
@@ -565,7 +725,7 @@ namespace Tzxc.Common
                     return true;
                 }
 
-                if (FindLinkedPartner(box) != null && free >= 2 && TryAdjacentFree(out _, out _))
+                if (FindLinkedPartner(box) != null && CanSeatLinked())
                 {
                     return true;
                 }

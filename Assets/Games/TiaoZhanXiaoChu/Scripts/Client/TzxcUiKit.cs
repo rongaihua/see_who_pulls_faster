@@ -5,6 +5,7 @@
 //---------------------------------------------------------------------------------------
 
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -17,7 +18,10 @@ namespace Tzxc.Client
     public static class TzxcUi
     {
         private static readonly Dictionary<string, Sprite> Sprites = new Dictionary<string, Sprite>();
-        private static Font sFont;
+        private static TMP_FontAsset sFont;
+        private static readonly Material[] sOutlines = new Material[8];
+        private static int sOutlineCount;
+        private static bool sOutlinesLoaded;
 
         public static readonly Color Green = new Color(0.37f, 0.79f, 0.24f);
         public static readonly Color Blue = new Color(0.31f, 0.55f, 0.96f);
@@ -26,17 +30,24 @@ namespace Tzxc.Client
         public static readonly Color Cream = new Color(1f, 0.97f, 0.91f);
         public static readonly Color Dark = new Color(0.29f, 0.18f, 0.11f);
         public static readonly Color Beige = new Color(0.82f, 0.72f, 0.63f);
+        public static readonly Color OutlineBrown = new Color(0.18f, 0.1f, 0.06f, 0.95f);
+        public static readonly Color OutlineSub = new Color(0.706f, 0.322f, 0.227f, 1f);
+        public static readonly Color OutlineLoading = new Color(36f / 255f, 40f / 255f, 59f / 255f, 1f);
+        public static readonly Color OutlineInk = new Color(0.12f, 0.08f, 0.14f, 0.9f);
+        public static readonly Color OutlinePaper = new Color(1f, 0.97f, 0.9f, 0.9f);
+        public const float OutlineWidth = 0.2f;
 
-        public static Font Font
+        public static TMP_FontAsset Font
         {
             get
             {
                 if (sFont == null)
                 {
-                    sFont = Resources.Load<Font>("Tzxc/Fonts/HYYouYuan");
+                    var set = Resources.Load<TzxcFont>("Tzxc/Fonts/TzxcFont");
+                    sFont = set != null ? set.Font : null;
                     if (sFont == null)
                     {
-                        sFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                        Debug.LogWarning("[Tzxc] 缺少 Libra 字体");
                     }
                 }
 
@@ -133,10 +144,16 @@ namespace Tzxc.Client
             var rect = (RectTransform)go.transform;
             rect.SetParent(parent, false);
             var image = go.GetComponent<Image>();
-            image.sprite = sprite == null ? null : Sprite(sprite);
+            var spriteAsset = sprite == null ? null : Sprite(sprite);
+            image.sprite = spriteAsset;
             image.color = color;
             image.raycastTarget = false;
             image.preserveAspect = false;
+            if (spriteAsset != null && spriteAsset.border.sqrMagnitude > 0.01f)
+            {
+                image.type = UnityEngine.UI.Image.Type.Sliced;
+            }
+
             return image;
         }
 
@@ -145,34 +162,55 @@ namespace Tzxc.Client
             return Image(name, parent, null, color);
         }
 
-        public static Text Text(string name, Transform parent, string content, int size, Color color,
+        public static TextMeshProUGUI Text(string name, Transform parent, string content, int size, Color color,
             TextAnchor anchor = TextAnchor.MiddleCenter)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Text));
+            var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
             var rect = (RectTransform)go.transform;
             rect.SetParent(parent, false);
-            var text = go.GetComponent<Text>();
+            var text = go.GetComponent<TextMeshProUGUI>();
             text.font = Font;
             text.fontSize = size;
             text.text = content;
             text.color = color;
-            text.alignment = anchor;
-            text.horizontalOverflow = HorizontalWrapMode.Overflow;
-            text.verticalOverflow = VerticalWrapMode.Overflow;
+            text.alignment = ToAlign(anchor);
+            text.enableWordWrapping = false;
+            text.overflowMode = TextOverflowModes.Overflow;
             text.raycastTarget = false;
-            text.supportRichText = false;
+            text.richText = false;
             return text;
         }
 
-        public static Text OutlinedText(string name, Transform parent, string content, int size, Color color,
+        public static TextMeshProUGUI OutlinedText(string name, Transform parent, string content, int size, Color color,
             TextAnchor anchor = TextAnchor.MiddleCenter)
         {
+            return OutlinedText(name, parent, content, size, color, OutlineBrown, anchor);
+        }
+
+        public static TextMeshProUGUI OutlinedText(string name, Transform parent, string content, int size, Color color,
+            Color outline, TextAnchor anchor = TextAnchor.MiddleCenter)
+        {
             var text = Text(name, parent, content, size, color, anchor);
-            var outline = text.gameObject.AddComponent<Outline>();
-            outline.effectColor = new Color(0.18f, 0.1f, 0.06f, 0.95f);
-            outline.effectDistance = new Vector2(2.5f, -2.5f);
-            outline.useGraphicAlpha = true;
+            text.extraPadding = true;
+            SetOutline(text, outline);
             return text;
+        }
+
+        /// <summary>
+        /// 换一份已经做好的描边材质。同一种颜色共用一张，不给每个字各做一份。
+        /// </summary>
+        public static void SetOutline(TextMeshProUGUI text, Color outline)
+        {
+            if (text == null)
+            {
+                return;
+            }
+
+            var material = OutlineMaterial(outline);
+            if (material != null && text.fontSharedMaterial != material)
+            {
+                text.fontSharedMaterial = material;
+            }
         }
 
         public static Button Button(string name, Transform parent, string sprite, Color color, UnityAction onClick)
@@ -232,6 +270,27 @@ namespace Tzxc.Client
         }
 
         /// <summary>
+        /// 按比例铺满画布，多出来的边裁掉，不拉变形。
+        /// </summary>
+        public static void Cover(RectTransform rect, Sprite sprite, float canvasW, float canvasH)
+        {
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            var width = 720f;
+            var height = 1440f;
+            if (sprite != null && sprite.rect.height > 1f)
+            {
+                width = sprite.rect.width;
+                height = sprite.rect.height;
+            }
+
+            var scale = Mathf.Max(canvasW / width, canvasH / height);
+            rect.sizeDelta = new Vector2(width * scale, height * scale);
+        }
+
+        /// <summary>
         /// 原版主页底：浅蓝渐变 + 一张重复小猪纹 RawImage，由材质滚动 UV。
         /// </summary>
         public static void PatternBackground(Transform parent, float width, float height)
@@ -266,6 +325,73 @@ namespace Tzxc.Client
             }
 
             return Resources.Load<Texture2D>("Tzxc/Art/pattern_tile_repeat");
+        }
+
+        private static TextAlignmentOptions ToAlign(TextAnchor anchor)
+        {
+            switch (anchor)
+            {
+                case TextAnchor.UpperLeft: return TextAlignmentOptions.TopLeft;
+                case TextAnchor.UpperCenter: return TextAlignmentOptions.Top;
+                case TextAnchor.UpperRight: return TextAlignmentOptions.TopRight;
+                case TextAnchor.MiddleLeft: return TextAlignmentOptions.MidlineLeft;
+                case TextAnchor.MiddleRight: return TextAlignmentOptions.MidlineRight;
+                case TextAnchor.LowerLeft: return TextAlignmentOptions.BottomLeft;
+                case TextAnchor.LowerCenter: return TextAlignmentOptions.Bottom;
+                case TextAnchor.LowerRight: return TextAlignmentOptions.BottomRight;
+                default: return TextAlignmentOptions.Center;
+            }
+        }
+
+        private static Material OutlineMaterial(Color outline)
+        {
+            LoadOutlines();
+            for (var i = 0; i < sOutlineCount; i++)
+            {
+                var material = sOutlines[i];
+                if (material != null && material.HasProperty(ShaderUtilities.ID_OutlineWidth)
+                    && material.GetFloat(ShaderUtilities.ID_OutlineWidth) >= 0.05f
+                    && SameColor(material.GetColor(ShaderUtilities.ID_OutlineColor), outline))
+                {
+                    return material;
+                }
+            }
+
+            if (Font == null || Font.material == null || sOutlineCount >= sOutlines.Length)
+            {
+                return Font != null ? Font.material : null;
+            }
+
+            var created = new Material(Font.material);
+            created.name = "Tzxc Outline Runtime";
+            created.SetFloat(ShaderUtilities.ID_OutlineWidth, OutlineWidth);
+            created.SetColor(ShaderUtilities.ID_OutlineColor, outline);
+            created.EnableKeyword(ShaderUtilities.Keyword_Outline);
+            sOutlines[sOutlineCount++] = created;
+            return created;
+        }
+
+        private static void LoadOutlines()
+        {
+            if (sOutlinesLoaded)
+            {
+                return;
+            }
+
+            sOutlinesLoaded = true;
+            var loaded = Resources.LoadAll<Material>("Tzxc/Fonts/TzxcFont");
+            for (var i = 0; i < loaded.Length && sOutlineCount < sOutlines.Length; i++)
+            {
+                sOutlines[sOutlineCount++] = loaded[i];
+            }
+        }
+
+        private static bool SameColor(Color a, Color b)
+        {
+            return Mathf.Abs(a.r - b.r) < 0.004f
+                && Mathf.Abs(a.g - b.g) < 0.004f
+                && Mathf.Abs(a.b - b.b) < 0.004f
+                && Mathf.Abs(a.a - b.a) < 0.004f;
         }
 
         public static Color PaletteColor(byte[] palette, int index)

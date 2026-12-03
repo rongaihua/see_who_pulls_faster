@@ -23,6 +23,11 @@ namespace Tzxc.Editor
         [MenuItem("TiaoZhanXiaoChu/生成界面预制")]
         public static void Build()
         {
+            TzxcFontBuilder.EnsureThen(BuildViews);
+        }
+
+        private static void BuildViews()
+        {
             TzxcImportSettings.Ensure();
             Directory.CreateDirectory(Dir);
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -33,6 +38,11 @@ namespace Tzxc.Editor
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
+            if (System.IO.File.Exists("Assets/Games/TiaoZhanXiaoChu/Scenes/entry.unity"))
+            {
+                EditorSceneManager.OpenScene("Assets/Games/TiaoZhanXiaoChu/Scenes/entry.unity");
+            }
+
             Debug.Log("[Tzxc] 界面预制已生成：" + Dir);
         }
 

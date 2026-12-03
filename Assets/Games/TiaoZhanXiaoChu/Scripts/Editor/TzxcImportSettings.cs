@@ -19,7 +19,7 @@ namespace Tzxc.Editor
 
         public override uint GetVersion()
         {
-            return 2;
+            return 3;
         }
 
         private void OnPreprocessTexture()
@@ -38,6 +38,54 @@ namespace Tzxc.Editor
             importer.alphaIsTransparency = true;
             importer.spritePixelsPerUnit = 100f;
             importer.maxTextureSize = 2048;
+            if (TryBorder(assetPath, out var border))
+            {
+                importer.spriteBorder = border;
+                var settings = new TextureImporterSettings();
+                importer.ReadTextureSettings(settings);
+                settings.spriteMeshType = SpriteMeshType.FullRect;
+                importer.SetTextureSettings(settings);
+            }
+        }
+
+        /// <summary>
+        /// 原版 sizeGrid 是上、右、下、左。这里换成 Unity 的左、下、右、上。
+        /// 只收会被拉大的框、底栏和圆角按钮。图标和整图不切。
+        /// </summary>
+        private static bool TryBorder(string assetPath, out Vector4 border)
+        {
+            var name = System.IO.Path.GetFileName(assetPath);
+            switch (name)
+            {
+                case "dock_home.png":
+                    border = new Vector4(177f, 0f, 264f, 0f);
+                    return true;
+                case "img_bottom_dock.png":
+                    border = new Vector4(0f, 0f, 0f, 57f);
+                    return true;
+                case "settings_panel.png":
+                    border = new Vector4(0f, 307f, 0f, 680f);
+                    return true;
+                case "revive_panel.png":
+                    border = new Vector4(0f, 125f, 0f, 447f);
+                    return true;
+                case "btn_restart.png":
+                case "btn_revive.png":
+                    border = new Vector4(103f, 0f, 73f, 0f);
+                    return true;
+                case "btn.png":
+                    border = new Vector4(56f, 36f, 56f, 36f);
+                    return true;
+                case "land.png":
+                    border = new Vector4(58f, 50f, 57f, 49f);
+                    return true;
+                case "panel.png":
+                    border = new Vector4(171f, 183f, 171f, 167f);
+                    return true;
+                default:
+                    border = Vector4.zero;
+                    return false;
+            }
         }
     }
 

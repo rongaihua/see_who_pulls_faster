@@ -4,6 +4,7 @@
 // Desc: 《挑战消除》启动页：原版底图、标题和进度条
 //---------------------------------------------------------------------------------------
 
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -17,7 +18,7 @@ namespace Tzxc.Client
         private static readonly string[] PercentText = BuildPercentText();
 
         private Image mFill;
-        private Text mPercentText;
+        private TextMeshProUGUI mPercentText;
         private int mPercent = -1;
 
         /// <summary>
@@ -35,13 +36,13 @@ namespace Tzxc.Client
             if (background != null)
             {
                 var image = background.GetComponent<Image>();
-                Cover(image.rectTransform, image.sprite, canvas.x, canvas.y);
+                TzxcUi.Cover(image.rectTransform, image.sprite, canvas.x, canvas.y);
             }
 
             var fill = TzxcUi.FindNamed(transform, "Fill");
             mFill = fill != null ? fill.GetComponent<Image>() : null;
             var percent = TzxcUi.FindNamed(transform, "Percent");
-            mPercentText = percent != null ? percent.GetComponent<Text>() : null;
+            mPercentText = percent != null ? percent.GetComponent<TextMeshProUGUI>() : null;
             mPercent = -1;
             SetProgress(0f);
         }
@@ -59,7 +60,7 @@ namespace Tzxc.Client
             full.localScale = Vector3.one;
 
             var background = TzxcUi.Image("Background", full, "loading_bg", Color.white);
-            Cover(background.rectTransform, background.sprite, 1080f, 1920f);
+            TzxcUi.Cover(background.rectTransform, background.sprite, 1080f, 1920f);
 
             var stage = TzxcUi.Rect("Stage", full);
             stage.anchorMin = new Vector2(0.5f, 0.5f);
@@ -82,13 +83,7 @@ namespace Tzxc.Client
             fill.fillAmount = 0f;
             TzxcUi.Center(fill.rectTransform, 540f, 1657f, 786f, 66f);
 
-            var percent = TzxcUi.OutlinedText("Percent", stage, PercentText[0], 38, Color.white);
-            var outline = percent.GetComponent<Outline>();
-            if (outline != null)
-            {
-                outline.effectColor = new Color(36f / 255f, 40f / 255f, 59f / 255f, 1f);
-            }
-
+            var percent = TzxcUi.OutlinedText("Percent", stage, PercentText[0], 38, Color.white, TzxcUi.OutlineLoading);
             TzxcUi.Center(percent.rectTransform, 540f, 1657f, 200f, 66f);
         }
 
@@ -107,24 +102,6 @@ namespace Tzxc.Client
 
             mPercent = percent;
             mPercentText.text = PercentText[percent];
-        }
-
-        private static void Cover(RectTransform rect, Sprite sprite, float canvasW, float canvasH)
-        {
-            rect.anchorMin = new Vector2(0.5f, 0.5f);
-            rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = Vector2.zero;
-            var width = 720f;
-            var height = 1440f;
-            if (sprite != null && sprite.rect.height > 1f)
-            {
-                width = sprite.rect.width;
-                height = sprite.rect.height;
-            }
-
-            var scale = Mathf.Max(canvasW / width, canvasH / height);
-            rect.sizeDelta = new Vector2(width * scale, height * scale);
         }
 
         private static string[] BuildPercentText()

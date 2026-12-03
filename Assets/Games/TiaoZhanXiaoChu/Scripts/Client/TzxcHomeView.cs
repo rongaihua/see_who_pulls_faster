@@ -5,6 +5,7 @@
 // Desc: 《挑战消除》主页：开始游戏、金币体力、选关、商店
 //---
 
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -16,8 +17,8 @@ namespace Tzxc.Client
     public sealed class TzxcHomeView : MonoBehaviour
     {
         private TzxcGameEntry mEntry;
-        private Text mHeartText;
-        private Text mStartSub;
+        private TextMeshProUGUI mHeartText;
+        private TextMeshProUGUI mStartSub;
         private readonly GameObject[] mTabSelects = new GameObject[3];
         private readonly Image[] mTabBackgrounds = new Image[3];
         private static readonly string[] TabIdle = { "tab_home", "tab_collect", "tab_shop" };
@@ -69,10 +70,8 @@ namespace Tzxc.Client
             var start = TzxcUi.Button("Start", bottom, "btn_start", Color.white, null);
             TzxcUi.Center(start.image.rectTransform, 540f, 1425f, 544f, 284f);
             // 文字区在「开始游戏」下面。心挂在按钮左上 (452, -61)，数字写在心里。
-            var sub = TzxcUi.OutlinedText("Sub", start.transform, "第 1 关", 52, Color.white);
+            var sub = TzxcUi.OutlinedText("Sub", start.transform, "第 1 关", 52, Color.white, TzxcUi.OutlineSub);
             TzxcUi.TopLeft(sub.rectTransform, 25f, 72f, 494f, 200f);
-            var subOutline = sub.GetComponent<Outline>();
-            subOutline.effectColor = new Color(0.706f, 0.322f, 0.227f, 1f);
 
             var heart = TzxcUi.Image("HeartIcon", start.transform, "icon_heart", Color.white);
             TzxcUi.TopLeft(heart.rectTransform, 452f, -61f, 128f, 128f);
@@ -182,10 +181,10 @@ namespace Tzxc.Client
             SetActiveTab(0);
         }
 
-        private Text FindText(string name)
+        private TextMeshProUGUI FindText(string name)
         {
             var found = TzxcUi.FindNamed(transform, name);
-            return found != null ? found.GetComponent<Text>() : null;
+            return found != null ? found.GetComponent<TextMeshProUGUI>() : null;
         }
 
         private void BindTabSelect(int index, string name)
@@ -378,7 +377,7 @@ namespace Tzxc.Client
                 TzxcPlayerData.Sound = !TzxcPlayerData.Sound;
                 TzxcPlayerData.Save();
                 TzxcAudio.ApplySound();
-                var label = sound.GetComponentInChildren<Text>();
+                var label = sound.GetComponentInChildren<TextMeshProUGUI>();
                 if (label != null)
                 {
                     label.text = SoundCaption();
@@ -426,7 +425,7 @@ namespace Tzxc.Client
             SetActiveTab(2);
         }
 
-        private void AddShopCard(RectTransform overlay, Text coinText, float x, float y, string icon,
+        private void AddShopCard(RectTransform overlay, TextMeshProUGUI coinText, float x, float y, string icon,
             string label, int count, int price, int drones, int shuffles, int vacuums, int addSlots)
         {
             var card = TzxcUi.Image(label + count, overlay, "store_card", Color.white);
@@ -466,7 +465,7 @@ namespace Tzxc.Client
             });
         }
 
-        private void AddShopButton(RectTransform panel, Text coinText, string caption, float y, int price,
+        private void AddShopButton(RectTransform panel, TextMeshProUGUI coinText, string caption, float y, int price,
             int drones, int shuffles, int vacuums, int addSlots)
         {
             var button = TzxcUi.TextButton("Buy", panel, caption, TzxcUi.Green, 30, () =>

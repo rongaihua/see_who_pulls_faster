@@ -5,6 +5,7 @@
 //---------------------------------------------------------------------------------------
 
 using System.Collections.Generic;
+using TMPro;
 using Tzxc.Common;
 using UnityEngine;
 using UnityEngine.UI;
@@ -19,8 +20,13 @@ namespace Tzxc.Client
         private const float DesignW = 1080f;
         private const float DesignH = 1920f;
         private const float HoleX = 542f;
-        private const float QueueRowStep = 112f;
+        // 桶高 118，左右缝是 172-148=24。行距按同样的缝留，上下联动线才露在两桶之间。
+        private const float QueueRowStep = 142f;
         private const float QueueColumnStep = 172f;
+        private const float QueueBoxHeight = 118f;
+        private const float QueueDesignTop = 1496f;
+        /// <summary>底栏上最高那颗道具徽章的上沿，底栏本地坐标。</summary>
+        private const float BoosterTop = 1708.5f;
         private const float SpawnInterval = 0.18f;
 
         // 和原版 MainPage 同一套：下排 198/370/542/714/886，上排把中间让给洞
@@ -35,9 +41,15 @@ namespace Tzxc.Client
         private float mFrameY = 57f;
         private float mFrameW = 950f;
         private float mFrameH = 1028f;
+        // wall_XX 是 1080×1296。直边开口到侧框消失为止，再往下是透明，纸和墙不能铺出去。
+        private const float FrameSpriteW = 1080f;
+        private const float FrameSpriteH = 1296f;
+        private const float HoleSpriteX = 168f;
+        private const float HoleSpriteY = 280f;
+        private const float HoleSpriteW = 744f;
+        private const float HoleSpriteH = 984f;
         private float mHoleY = 1240f;
         private float mQueueTop = 1496f;
-        private float mBoosterY = 1804f;
         private float mCanvasH = DesignH;
         private int mVisibleRows = 2;
         private readonly float[] mSlotY = { 1370f, 1370f, 1370f, 1370f, 1370f, 1240f, 1240f, 1240f, 1240f };
@@ -74,8 +86,8 @@ namespace Tzxc.Client
         private readonly Image[] mSlotBacks = new Image[TzxcGame.SlotCount];
         private readonly GameObject[] mSlotLocks = new GameObject[TzxcGame.SlotCount];
 
-        private Text mLevelText;
-        private readonly Text[] mBoosterCounts = new Text[4];
+        private TextMeshProUGUI mLevelText;
+        private readonly TextMeshProUGUI[] mBoosterCounts = new TextMeshProUGUI[4];
 
         private int mSpeed = 1;
 
@@ -259,7 +271,7 @@ namespace Tzxc.Client
                 mLinkRoot.SetSiblingIndex(mBoxRoot.GetSiblingIndex());
             }
             var level = TzxcUi.FindNamed(mRoot, "LevelText");
-            mLevelText = level != null ? level.GetComponent<Text>() : null;
+            mLevelText = level != null ? level.GetComponent<TextMeshProUGUI>() : null;
 
             var settings = TzxcUi.FindNamed(mRoot, "Settings");
             TzxcUi.BindClick(settings != null ? settings.GetComponent<Button>() : null, ShowSettings, true);
@@ -284,11 +296,11 @@ namespace Tzxc.Client
             var booster = TzxcUi.FindNamed(mRoot, "Booster" + index);
             TzxcUi.BindClick(booster != null ? booster.GetComponent<Button>() : null, action, true);
             var count = booster != null ? TzxcUi.FindNamed(booster, "Count") : null;
-            mBoosterCounts[index] = count != null ? count.GetComponent<Text>() : null;
+            mBoosterCounts[index] = count != null ? count.GetComponent<TextMeshProUGUI>() : null;
         }
 
         /// <summary>
-        /// 相框和车位钉在原版坐标上。更高的屏幕只把底栏贴到底，队列留在车位和底栏之间。
+        /// 相框、纸、像素墙贴在顶层开口上。底栏贴屏幕底，队列在车位和道具之间往下排，最后一排贴住道具上沿。
         /// </summary>
         private void ApplyLayout()
         {
@@ -298,43 +310,55 @@ namespace Tzxc.Client
             mFrameW = 950f;
             mFrameH = 1028f;
             mHoleY = 1240f;
-            mQueueTop = 1496f;
-            mBoosterY = 1804f + shift;
             for (var i = 0; i < mSlotY.Length; i++)
             {
                 mSlotY[i] = i < 5 ? 1370f : 1240f;
             }
 
-            var room = mBoosterY - 80f - mQueueTop;
-            var rows = (int)(room / QueueRowStep);
+            var lastCenter = shift + BoosterTop - QueueBoxHeight * 0.5f;
+            var rows = (int)((lastCenter - QueueDesignTop) / QueueRowStep) + 1;
             if (rows < 2)
             {
                 rows = 2;
             }
 
-            if (rows > 3)
+            mVisibleRows = rows;
+            mQueueTop = lastCenter - (rows - 1) * QueueRowStep;
+            StretchBottomSand();
+        }
+
+        /// <summary>
+        /// 沙地从原版上沿铺到屏幕底，盖住加高后的队列。
+        /// </summary>
+        private void StretchBottomSand()
+        {
+            var sand = mRoot.Find("Top/BottomBg") as RectTransform;
+            if (sand == null)
             {
-                rows = 3;
+                return;
             }
 
-            mVisibleRows = rows;
+            const float sandTop = 1447f;
+            var height = Mathf.Max(894f, mCanvasH - sandTop);
+            TzxcUi.Center(sand, 540f, sandTop + height * 0.5f, 1722f, height);
         }
 
         private void BuildLevel()
         {
             var top = mRoot.Find("Top");
-            var innerX = mFrameX + 169f / 1080f * mFrameW;
-            var innerY = mFrameY + 271f / 1296f * mFrameH;
-            var innerW = 742f / 1080f * mFrameW;
-            var innerH = 1025f / 1296f * mFrameH;
+            var innerX = mFrameX + HoleSpriteX / FrameSpriteW * mFrameW;
+            var innerY = mFrameY + HoleSpriteY / FrameSpriteH * mFrameH;
+            var innerW = HoleSpriteW / FrameSpriteW * mFrameW;
+            var innerH = HoleSpriteH / FrameSpriteH * mFrameH;
 
             mCell = Mathf.Min(innerW / mLevel.Width, innerH / mLevel.Height);
             mWallW = mCell * mLevel.Width;
             mWallH = mCell * mLevel.Height;
             mWallX = innerX + (innerW - mWallW) * 0.5f;
-            mWallY = innerY + (innerH - mWallH) * 0.5f;
+            mWallY = innerY;
 
             var paper = TzxcUi.Image("Paper", top, "land", Color.white);
+            paper.type = Image.Type.Sliced;
             TzxcUi.TopLeft(paper.rectTransform, innerX, innerY, innerW, innerH);
 
             mWall = new TzxcWallTexture(mLevel, mPalette);
@@ -392,7 +416,7 @@ namespace Tzxc.Client
                 mSlotLocks[i].SetActive(!unlocked);
                 if (!unlocked)
                 {
-                    var labels = mSlotLocks[i].GetComponentsInChildren<Text>();
+                    var labels = mSlotLocks[i].GetComponentsInChildren<TextMeshProUGUI>();
                     foreach (var text in labels)
                     {
                         if (text.name == "Count")
@@ -464,7 +488,7 @@ namespace Tzxc.Client
             }
 
             // 联动就是联动：同一个 LinkGroup 的盆之间一直有线，方便一眼看到伙伴。
-            // 能不能放仍然看队列位置和两个相邻空位。
+            // 能不能放仍然看队列位置，以及同一排有没有两个空车位。
             foreach (var pair in groups)
             {
                 var list = pair.Value;
@@ -491,7 +515,8 @@ namespace Tzxc.Client
             rect.pivot = new Vector2(0.5f, 0.5f);
             rect.anchoredPosition = new Vector2((from.x + to.x) * 0.5f, -(from.y + to.y) * 0.5f);
             rect.sizeDelta = new Vector2(length, 6f);
-            rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+            // Center 的 y 向下为正，UI 旋转的 y 向上为正。斜线若直接用 delta.y，会翻到另一条对角。
+            rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(-delta.y, delta.x) * Mathf.Rad2Deg);
             line.color = new Color(1f, 0.96f, 0.78f, 0.92f);
             line.gameObject.SetActive(true);
             line.transform.SetAsLastSibling();
@@ -706,7 +731,7 @@ namespace Tzxc.Client
                 mEntry.Toast(box.Row != 0
                     ? "只能点每列最前面的盒子"
                     : box.LinkGroup != 0
-                        ? "联动盒子需要两个相邻空车位"
+                        ? "联动盒子需要两个空车位"
                         : "没有空车位");
                 return;
             }
@@ -1768,9 +1793,9 @@ namespace Tzxc.Client
             public TzxcBox Box;
             public RectTransform Root;
             public Image Can;
-            public Text Capacity;
-            public Text Mark;
-            public Text Link;
+            public TextMeshProUGUI Capacity;
+            public TextMeshProUGUI Mark;
+            public TextMeshProUGUI Link;
             public Vector2 Target;
             public Vector2 Center;
             public bool Released;
@@ -1790,13 +1815,7 @@ namespace Tzxc.Client
                 var luminance = color.r * 0.299f + color.g * 0.587f + color.b * 0.114f;
                 var darkText = luminance > 0.55f;
                 Capacity.color = darkText ? new Color(0.12f, 0.1f, 0.14f) : Color.white;
-                var outline = Capacity.GetComponent<Outline>();
-                if (outline != null)
-                {
-                    outline.effectColor = darkText
-                        ? new Color(1f, 0.97f, 0.9f, 0.9f)
-                        : new Color(0.12f, 0.08f, 0.14f, 0.9f);
-                }
+                TzxcUi.SetOutline(Capacity, darkText ? TzxcUi.OutlinePaper : TzxcUi.OutlineInk);
 
                 Mark.color = Color.white;
                 Capacity.text = hidden ? string.Empty : Box.Capacity.ToString();

@@ -1,7 +1,7 @@
 //---------------------------------------------------------------------------------------
 // Copyright (c) rongaihua 2023-2030
 // Author: rongaihua
-// Desc: 《挑战消除》客户端入口：读关卡包、建画布、主页/游戏之间切换
+// Desc: 《挑战消除》客户端入口：场景里的加载页走完进度再进主页
 //---------------------------------------------------------------------------------------
 
 using System.Collections;
@@ -14,7 +14,7 @@ using UnityEngine.UI;
 namespace Tzxc.Client
 {
     /// <summary>
-    /// 挂在 entry 场景的 Entry 物体上。
+    /// 挂在 entry 场景的 Entry 物体上。场景里已经摆着加载页，进度走完再进主页。
     /// </summary>
     public sealed class TzxcGameEntry : MonoBehaviour
     {
@@ -27,17 +27,43 @@ namespace Tzxc.Client
         public RectTransform Root { get; private set; }
         public Canvas Canvas { get; private set; }
 
+        /// <summary>
+        /// 场景里的加载页。进度走完关掉，主页和关卡不挂在它下面。
+        /// </summary>
+        [SerializeField]
+        private GameObject mLoadingCanvas;
+
         private TzxcHomeView mHome;
         private TzxcGameView mGame;
         private TzxcLoadingView mLoading;
         private int mLastLevel = 1;
 
         /// <summary>
-        /// 初始化 libra、相机、画布。
+        /// 运行时先走场景里的加载页。编辑器预览不播进度，直接搭主页。
         /// </summary>
         private void Awake()
         {
             sInstance = this;
+            SetupCamera();
+            if (Application.isPlaying)
+            {
+                FitLoadingScaler();
+                PrepareSession(mLoadingCanvas == null);
+                OpenLoading();
+                TzxcAudio.PlayHome();
+                StartCoroutine(Boot());
+                return;
+            }
+
+            PrepareSession(true);
+            ShowHome();
+        }
+
+        /// <summary>
+        /// 读档、声音、关卡包。主页画布等加载页走完再搭，避免先露出纯色底。
+        /// </summary>
+        private void PrepareSession(bool createCanvas)
+        {
             if (Application.isPlaying)
             {
                 MyGame.G.Init();
@@ -47,8 +73,11 @@ namespace Tzxc.Client
             var audio = gameObject.AddComponent<AudioSource>();
             audio.playOnAwake = false;
             TzxcAudio.Bind(audio);
-            SetupCamera();
-            SetupCanvas();
+            if (createCanvas)
+            {
+                SetupCanvas();
+            }
+
             LoadPack();
 
             var level = Pack != null && Pack.Levels.Count > 0 ? Pack.Levels[TzxcPlayerData.MaxLevelIndex] : null;
@@ -56,21 +85,44 @@ namespace Tzxc.Client
             {
                 mLastLevel = level.Number;
             }
+        }
 
-            if (Application.isPlaying)
+        private void FitLoadingScaler()
+        {
+            if (mLoadingCanvas == null)
             {
-                ShowLoading();
-                TzxcAudio.PlayHome();
-                StartCoroutine(Boot());
+                return;
             }
-            else
+
+            var scaler = mLoadingCanvas.GetComponent<CanvasScaler>();
+            if (scaler != null)
             {
-                ShowHome();
+                scaler.matchWidthOrHeight = ScreenIsTall() ? 0f : 1f;
             }
         }
 
         /// <summary>
-        /// 关卡包在 Awake 里已经读完。进度条只为把原版加载图留在屏幕上。
+        /// 用场景里的加载页。场景只有画布时把预制挂上去。
+        /// </summary>
+        private void OpenLoading()
+        {
+            if (mLoadingCanvas != null)
+            {
+                mLoading = mLoadingCanvas.GetComponentInChildren<TzxcLoadingView>(true);
+                if (mLoading == null)
+                {
+                    mLoading = SpawnView<TzxcLoadingView>("LoadingView", mLoadingCanvas.transform);
+                }
+
+                mLoading.Open(this);
+                return;
+            }
+
+            ShowLoading();
+        }
+
+        /// <summary>
+        /// 关卡包在 Awake 里已经读完。进度条把场景里的加载页留在屏幕上。
         /// </summary>
         private IEnumerator Boot()
         {
@@ -88,9 +140,24 @@ namespace Tzxc.Client
                 yield return null;
             }
 
-            if (mLoading != null)
+            HideLoading();
+            if (Root == null)
             {
-                ShowHome();
+                SetupCanvas();
+            }
+
+            ShowHome();
+        }
+
+        /// <summary>
+        /// 关掉场景加载页。主页和关卡走 CloseViews，不拆这张画布。
+        /// </summary>
+        private void HideLoading()
+        {
+            mLoading = null;
+            if (mLoadingCanvas != null)
+            {
+                mLoadingCanvas.SetActive(false);
             }
         }
 
@@ -227,16 +294,21 @@ namespace Tzxc.Client
         /// </summary>
         private T SpawnView<T>(string prefabName) where T : Component
         {
+            return SpawnView<T>(prefabName, Root);
+        }
+
+        private T SpawnView<T>(string prefabName, Transform parent) where T : Component
+        {
             var prefab = Resources.Load<T>("Tzxc/UI/" + prefabName);
             GameObject go;
             if (prefab != null)
             {
-                go = Instantiate(prefab.gameObject, Root);
+                go = Instantiate(prefab.gameObject, parent);
             }
             else
             {
                 go = new GameObject(prefabName, typeof(RectTransform));
-                go.transform.SetParent(Root, false);
+                go.transform.SetParent(parent, false);
                 go.AddComponent<T>();
             }
 
