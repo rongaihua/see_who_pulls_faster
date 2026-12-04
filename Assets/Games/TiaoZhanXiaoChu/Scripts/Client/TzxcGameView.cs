@@ -1116,7 +1116,7 @@ namespace Tzxc.Client
         }
 
         /// <summary>
-        /// 蚂蚁从罐子出发，经墙底入口走到目标。回程沿原路回到中间圆洞。
+        /// 蚂蚁出现在自己所在槽位的上沿，经墙底入口走到目标。回程沿原路回到中间圆洞。
         /// </summary>
         private bool SpawnAnt(TzxcBox box, TzxcTarget target, byte color)
         {
@@ -1136,10 +1136,10 @@ namespace Tzxc.Client
             ant.Points.Clear();
             ant.ReturnPoints.Clear();
 
-            // 出洞：从盆里向上，越过自己所在的槽位后再奔墙上的目标
+            // 槽高 118、蚂蚁身体 56。y 向下为正，中心再往上半个槽加半个身体，脚落在槽位上沿。
             var pot = view.Center;
-            AddPoint(ant.Points, pot);
-            AddPoint(ant.Points, new Vector2(pot.x, pot.y - 90f));
+            var above = new Vector2(pot.x, pot.y - 87f);
+            AddPoint(ant.Points, above);
             var entry = new Vector2(mWallX + (target.EntryX + 0.5f) * mCell, mWallY + mWallH);
             AddPoint(ant.Points, entry);
             for (var i = 0; i < target.Path.Count; i++)
@@ -1159,7 +1159,7 @@ namespace Tzxc.Client
             AddPoint(ant.ReturnPoints, new Vector2(HoleX, mHoleY));
 
             ant.Index = 0;
-            ant.Position = ant.Points.Count > 0 ? ant.Points[0] : view.Center;
+            ant.Position = ant.Points.Count > 0 ? ant.Points[0] : above;
             ant.Speed = 980f;
             ant.Root.anchoredPosition = new Vector2(ant.Position.x, -ant.Position.y);
             ant.Root.SetAsLastSibling();
@@ -1320,8 +1320,8 @@ namespace Tzxc.Client
                 var target = ant.Points[ant.Index];
                 var delta = target - ant.Position;
                 var distance = delta.magnitude;
-                // 靠近洞口这一段按 Jump 的节奏放慢，2D 蚂蚁用抬升代替 3D 跳跃
-                var nearHole = Vector2.Distance(ant.Position, new Vector2(HoleX, mHoleY)) < 120f;
+                // 回洞靠近洞口才放慢。出场若也算，下排正中的蚂蚁会在槽位上沿被当成过洞。
+                var nearHole = ant.Returning && Vector2.Distance(ant.Position, new Vector2(HoleX, mHoleY)) < 120f;
                 var speed = nearHole ? ant.Speed * 0.55f : ant.Speed;
                 var step = speed * mSpeed * dt;
                 if (distance <= step || distance <= 0.01f)
@@ -1361,11 +1361,14 @@ namespace Tzxc.Client
                 ant.Phase += dt * Mathf.PI * 2f / (ant.Returning ? 0.52f : 0.46f);
             }
 
-            var holeDistance = Vector2.Distance(ant.Position, new Vector2(HoleX, mHoleY));
             var hop = 0f;
-            if (holeDistance < 90f)
+            if (ant.Returning)
             {
-                hop = Mathf.Sin((1f - holeDistance / 90f) * Mathf.PI) * 42f;
+                var holeDistance = Vector2.Distance(ant.Position, new Vector2(HoleX, mHoleY));
+                if (holeDistance < 90f)
+                {
+                    hop = Mathf.Sin((1f - holeDistance / 90f) * Mathf.PI) * 42f;
+                }
             }
 
             // 欢快的小碎跳：每只蚂蚁相位错开，走路时一直弹
@@ -1782,7 +1785,7 @@ namespace Tzxc.Client
 
                 var next = TzxcUi.Button("Next", overlay.transform, "btn_next_original", Color.white,
                     () => mEntry.NextLevel());
-                TzxcUi.Center(next.image.rectTransform, 788f, 1580f, 433f, 221f);
+                TzxcUi.Center(next.image.rectTransform, 540f, 1580f, 433f, 221f);
                 next.gameObject.SetActive(mEntry.HasNextLevel());
 
                 var home = TzxcUi.Button("Home", overlay.transform, "btn_home_original", Color.white,

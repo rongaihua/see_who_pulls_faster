@@ -1,9 +1,9 @@
-//---------------------------------------------------------------------------------------
-// Copyright (c) rongaihua 2023-2030
+//---
+// Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
-// Date: 2026-11-13
+// Date: 2026-12-04
 // Desc: 球堆玩法的主界面，全部用 uGUI 代码搭
-//---------------------------------------------------------------------------------------
+//---
 
 using System.Collections;
 using System.Collections.Generic;
@@ -187,6 +187,7 @@ namespace SeeWho.Client
         private int mSelectPage;
         private bool mAwarded;
         private Button mTopSelect;
+        private Button mExit;
         private bool mPaused;
 
         private float mToastTimer;
@@ -196,6 +197,16 @@ namespace SeeWho.Client
         private Vector2 mRoadMouthA;
         private Vector2 mRoadMouthB;
         private bool[] mReachMask = new bool[0];
+
+        /// <summary>
+        /// 每个能站人的格子最近的路面格。进关时算一次，拉人时只查这一格。
+        /// </summary>
+        private int[] mNearRoad = new int[0];
+
+        /// <summary>
+        /// 路面格下标，和 mNearRoad 一起在进关时填，避免每次拉人再扫整张盘
+        /// </summary>
+        private readonly List<int> mRoadIndex = new List<int>();
         private float mExitDistance;
         private float mLightGreenTimer;
         private Image mLightRed;
@@ -259,10 +270,7 @@ namespace SeeWho.Client
             mFailed = false;
             mAwarded = false;
 
-            if (mTopSelect != null)
-            {
-                mTopSelect.gameObject.SetActive(true);
-            }
+            SetLevelButtons(true);
 
             if (mHome != null)
             {
@@ -284,12 +292,24 @@ namespace SeeWho.Client
                 BuildHome(mRoot);
             }
 
+            CloseSelect();
             mGame = null;
             mLevel = null;
+            mFailed = false;
 
             UiKit.Clear(mBoardRoot);
             UiKit.Clear(mBusRoot);
+            UiKit.Clear(mLoopRoot);
+            UiKit.Clear(mFlierRoot);
+            UiKit.Clear(mRoadBusRoot);
             mColumnHits.Clear();
+            mRoadBuses.Clear();
+            mSlides.Clear();
+            mLightRed = null;
+            mLightYellow = null;
+            mLightGreen = null;
+            mBarrierArm = null;
+            mLightGreenTimer = 0f;
 
             mTitleText.text = string.Empty;
             mTitleText.fontSize = 52;
@@ -299,10 +319,7 @@ namespace SeeWho.Client
             mHomeLevelText.text = mStartLevel > 1 ? "继续上次的进度" : "点一下开始游戏";
             mHome.SetActive(true);
             mOverlay.SetActive(false);
-            if (mTopSelect != null)
-            {
-                mTopSelect.gameObject.SetActive(false);
-            }
+            SetLevelButtons(false);
         }
 
         /// <summary>
@@ -777,6 +794,7 @@ namespace SeeWho.Client
             BuildEnergy(root);
             BuildCoins(root);
             BuildTopSelect(root);
+            BuildExit(root);
 
             // 提示放在最后：主页和浮层显示的时候也能看见
             mToastText = UiKit.CreateText(root, "Toast", string.Empty, 38, new Color(1f, 0.95f, 0.6f, 0f),
@@ -825,6 +843,36 @@ namespace SeeWho.Client
                 new Color(0.12f, 0.20f, 0.32f, 0.82f), mRoundSprite, TextColor, mFont, OnSelectClicked);
             UiKit.Place(mTopSelect.transform as RectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(20f, -80f), new Vector2(140f, 56f));
+        }
+
+        /// <summary>
+        /// 右上角「退出」：离开这一局，回到本游戏主页。主页上已有返回总入口。
+        /// </summary>
+        /// <param name="root">画布根</param>
+        private void BuildExit(RectTransform root)
+        {
+            mExit = UiKit.CreateButton(root, "Exit", "退出", 24,
+                new Color(0.10f, 0.13f, 0.20f, 0.92f), mRoundSprite, TextColor, mFont, ShowHome);
+            UiKit.Place(mExit.transform as RectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-20f, -80f), new Vector2(140f, 56f));
+            mExit.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// 选关和退出只在关卡里出现。
+        /// </summary>
+        /// <param name="playing">正在打一关</param>
+        private void SetLevelButtons(bool playing)
+        {
+            if (mTopSelect != null)
+            {
+                mTopSelect.gameObject.SetActive(playing);
+            }
+
+            if (mExit != null)
+            {
+                mExit.gameObject.SetActive(playing);
+            }
         }
 
         /// <summary>
@@ -1599,11 +1647,14 @@ namespace SeeWho.Client
             mReachMask = new bool[mLevel.CellCount];
             if (!mLevel.HasRoad)
             {
+                BuildNearRoad();
                 return;
             }
 
-            var radius = Mathf.CeilToInt(ReachCells * BoardScale);
-            var limit = 12f * BoardScale * BoardScale;
+            // 3 格再加半格。12 会把正好 3.5 格的路肩剔掉（7×7=49）
+            var reachCells = ReachCells + 0.5f;
+            var radius = Mathf.CeilToInt(reachCells * BoardScale);
+            var limit = reachCells * reachCells * BoardScale * BoardScale;
             for (var y = 0; y < mLevel.Height; y++)
             {
                 for (var x = 0; x < mLevel.Width; x++)
@@ -1632,6 +1683,79 @@ namespace SeeWho.Client
                             mReachMask[mLevel.Index(nx, ny)] = true;
                         }
                     }
+                }
+            }
+
+            BuildNearRoad();
+        }
+
+        /// <summary>
+        /// 每个能站人的格子记下离它最近的路面格。车走中心线，人贴着路肩，拉人时用这份换算。
+        /// </summary>
+        private void BuildNearRoad()
+        {
+            var count = mLevel.CellCount;
+            if (mNearRoad.Length != count)
+            {
+                mNearRoad = new int[count];
+            }
+
+            for (var i = 0; i < count; i++)
+            {
+                mNearRoad[i] = -1;
+            }
+
+            mRoadIndex.Clear();
+            if (!mLevel.HasRoad)
+            {
+                return;
+            }
+
+            var width = mLevel.Width;
+            var height = mLevel.Height;
+            for (var y = 0; y < height; y++)
+            {
+                for (var x = 0; x < width; x++)
+                {
+                    if (!mLevel.IsRoad(x, y))
+                    {
+                        continue;
+                    }
+
+                    var index = mLevel.Index(x, y);
+                    mNearRoad[index] = index;
+                    mRoadIndex.Add(index);
+                }
+            }
+
+            var roads = mRoadIndex.Count;
+            for (var y = 0; y < height; y++)
+            {
+                for (var x = 0; x < width; x++)
+                {
+                    if (!mLevel.CanStand(x, y))
+                    {
+                        continue;
+                    }
+
+                    var best = int.MaxValue;
+                    var bestIndex = -1;
+                    for (var i = 0; i < roads; i++)
+                    {
+                        var road = mRoadIndex[i];
+                        var dx = road % width - x;
+                        var dy = road / width - y;
+                        var sqr = dx * dx + dy * dy;
+                        if (sqr >= best)
+                        {
+                            continue;
+                        }
+
+                        best = sqr;
+                        bestIndex = road;
+                    }
+
+                    mNearRoad[mLevel.Index(x, y)] = bestIndex;
                 }
             }
         }
@@ -2576,29 +2700,44 @@ namespace SeeWho.Client
         {
             var busLocal = bus.Rect.anchoredPosition;
             var reach = BoardPx(ReachCells) + BoardPx(0.5f);
+            var reachSqr = reach * reach;
+            // 路肩上的人离中心线会再远一截，车道还会再偏一格。仍用车到人这一套距离。
+            var sidewalkSqr = BoardPx(ReachCells + 2f) * BoardPx(ReachCells + 2f);
             var bestX = -1;
             var bestY = -1;
-            var bestDistance = reach * reach;
+            var bestDistance = float.MaxValue;
 
             for (var x = 0; x < mLevel.Width; x++)
             {
                 for (var y = 0; y < mLevel.Height; y++)
                 {
-                    if (mGame.Cells[mLevel.Index(x, y)] != bus.Color)
+                    var index = mLevel.Index(x, y);
+                    if (mGame.Cells[index] != bus.Color)
                     {
                         continue;
                     }
 
-                    var delta = PersonLocal(x, y) - busLocal;
-                    var sqr = delta.sqrMagnitude;
-                    if (sqr > bestDistance)
+                    var person = PersonLocal(x, y);
+                    var busSqr = (person - busLocal).sqrMagnitude;
+                    if (busSqr >= bestDistance)
+                    {
+                        continue;
+                    }
+
+                    var inRange = busSqr <= reachSqr;
+                    if (!inRange && BesideRoad(index, x, y, busSqr, sidewalkSqr))
+                    {
+                        inRange = true;
+                    }
+
+                    if (!inRange)
                     {
                         continue;
                     }
 
                     bestX = x;
                     bestY = y;
-                    bestDistance = sqr;
+                    bestDistance = busSqr;
                 }
             }
 
@@ -2610,6 +2749,35 @@ namespace SeeWho.Client
             return Pick(bestX, bestY, bus.Rect);
         }
 
+        /// <summary>
+        /// 人贴着路肩时，离车会比 3 格半再远一两格。先确认人就在路面旁边，再用车到人的距离放宽一截。
+        /// 不在路肩上的人不会因为放宽而被吸走。
+        /// </summary>
+        /// <param name="index">人的格子</param>
+        /// <param name="x">列</param>
+        /// <param name="y">行</param>
+        /// <param name="busSqr">车到人的距离平方，和直接吸附用的是同一套坐标</param>
+        /// <param name="sidewalkSqr">路肩上允许的车到人距离平方</param>
+        /// <returns>拉得到返回 true</returns>
+        private bool BesideRoad(int index, int x, int y, float busSqr, float sidewalkSqr)
+        {
+            if (busSqr > sidewalkSqr || (uint)index >= (uint)mNearRoad.Length)
+            {
+                return false;
+            }
+
+            var road = mNearRoad[index];
+            if (road < 0)
+            {
+                return false;
+            }
+
+            var width = mLevel.Width;
+            var dx = road % width - x;
+            var dy = road / width - y;
+            var sidewalk = (ReachCells + 0.5f) * BoardScale;
+            return dx * dx + dy * dy <= sidewalk * sidewalk;
+        }
 
         /// <summary>
         /// 把某格的人从盘面上取下来，做成飞向车的动画，再把这一列补位
