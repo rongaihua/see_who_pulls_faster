@@ -25,72 +25,84 @@ namespace Tzxc.Editor
         private const string PreviewDir = "Preview/TiaoZhanXiaoChu";
 
         [MenuItem("TiaoZhanXiaoChu/截主页预览")]
+        /// <summary>截主页。</summary>
         public static void CaptureHome()
         {
             Capture("home", 0, null);
         }
 
         [MenuItem("TiaoZhanXiaoChu/截游戏预览")]
+        /// <summary>截第 100 关，并往前推一会儿让蚂蚁出场。</summary>
         public static void CaptureGame()
         {
             Capture("game_100", 100, null);
         }
 
         [MenuItem("TiaoZhanXiaoChu/截联动线预览")]
+        /// <summary>截第 7 关，看联动线。</summary>
         public static void CaptureLink()
         {
             Capture("game_link", 7, null);
         }
 
         [MenuItem("TiaoZhanXiaoChu/截商店预览")]
+        /// <summary>截商店。</summary>
         public static void CaptureShop()
         {
             Capture("shop", 0, "shop");
         }
 
         [MenuItem("TiaoZhanXiaoChu/截签到预览")]
+        /// <summary>截签到。</summary>
         public static void CaptureDaily()
         {
             Capture("daily", 0, "daily");
         }
 
         [MenuItem("TiaoZhanXiaoChu/截图鉴预览")]
+        /// <summary>截图鉴。</summary>
         public static void CaptureGallery()
         {
             Capture("gallery", 0, "gallery");
         }
 
         [MenuItem("TiaoZhanXiaoChu/截启动页预览")]
+        /// <summary>截加载页。</summary>
         public static void CaptureLoading()
         {
             Capture("loading", 0, "loading");
         }
 
         [MenuItem("TiaoZhanXiaoChu/截复活预览")]
+        /// <summary>截复活弹窗。</summary>
         public static void CaptureRevive()
         {
             Capture("revive", 1, "revive");
         }
 
         [MenuItem("TiaoZhanXiaoChu/截通关预览")]
+        /// <summary>截胜利结算。</summary>
         public static void CaptureWin()
         {
             Capture("win", 1, "win");
         }
 
         [MenuItem("TiaoZhanXiaoChu/截失败预览")]
+        /// <summary>截失败结算。</summary>
         public static void CaptureLose()
         {
             Capture("lose", 1, "lose");
         }
 
         [MenuItem("TiaoZhanXiaoChu/截暂停预览")]
+        /// <summary>截暂停。</summary>
         public static void CapturePause()
         {
             Capture("pause", 1, "pause");
         }
 
         [MenuItem("TiaoZhanXiaoChu/截商店图鉴")]
+        /// <summary>商店和图鉴各截一张。</summary>
         public static void CaptureTabs()
         {
             Capture("shop", 0, "shop");
@@ -98,6 +110,7 @@ namespace Tzxc.Editor
         }
 
         [MenuItem("TiaoZhanXiaoChu/截蚂蚁出洞回洞")]
+        /// <summary>蚂蚁出洞和回洞各截一张。</summary>
         public static void CaptureAnt()
         {
             Capture("ant_out", 100, "ant_out");
@@ -105,6 +118,9 @@ namespace Tzxc.Editor
         }
 
         [MenuItem("TiaoZhanXiaoChu/截全部界面")]
+        /// <summary>
+        /// 先生成预制，再把加载、主页、商店、签到、图鉴和关卡各状态都截出来。
+        /// </summary>
         public static void CaptureStates()
         {
             TzxcImportSettings.Ensure();
@@ -122,6 +138,9 @@ namespace Tzxc.Editor
         }
 
         [MenuItem("TiaoZhanXiaoChu/自动打关自检")]
+        /// <summary>
+        /// 跑完全部关。批处理时有失败关就以非 0 退出。
+        /// </summary>
         public static void PlayTest()
         {
             var failures = RunSimulation();
@@ -168,6 +187,9 @@ namespace Tzxc.Editor
             return failures;
         }
 
+        /// <summary>
+        /// 不开 Play，反射进 Awake 后摆好界面，渲到 1080×1920 再写成 PNG。
+        /// </summary>
         private static void Capture(string name, int levelNumber, string state)
         {
             TzxcImportSettings.Ensure();

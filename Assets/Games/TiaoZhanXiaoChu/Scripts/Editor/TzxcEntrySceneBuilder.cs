@@ -19,10 +19,13 @@ namespace Tzxc.Editor
     /// </summary>
     public static class TzxcEntrySceneBuilder
     {
-        private const string ScenePath = "Assets/Games/TiaoZhanXiaoChu/Scenes/entry.unity";
+        private const string ScenePath = "Assets/Games/TiaoZhanXiaoChu/Scenes/entry_TiaoZhanXiaoChu.unity";
         private const string LoadingPrefabPath = "Assets/Games/TiaoZhanXiaoChu/Resources/Tzxc/UI/LoadingView.prefab";
 
         [MenuItem("TiaoZhanXiaoChu/生成入口场景")]
+        /// <summary>
+        /// 新建空场景，摆相机、入口和加载页，并写进 Build Settings。
+        /// </summary>
         public static void Build()
         {
             TzxcImportSettings.Ensure();
@@ -104,23 +107,37 @@ namespace Tzxc.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        /// <summary>
+        /// 入口场景加进构建设置。已经在列表里就打开它。
+        /// </summary>
         private static void AddToBuildSettings(string path)
         {
+            const string obsolete = "Assets/Games/TiaoZhanXiaoChu/Scenes/entry.unity";
             var scenes = EditorBuildSettings.scenes;
+            var list = new System.Collections.Generic.List<EditorBuildSettingsScene>(scenes.Length + 1);
+            var found = false;
             for (var i = 0; i < scenes.Length; i++)
             {
+                if (scenes[i].path == obsolete)
+                {
+                    continue;
+                }
+
                 if (scenes[i].path == path)
                 {
-                    scenes[i] = new EditorBuildSettingsScene(path, true);
-                    EditorBuildSettings.scenes = scenes;
-                    return;
+                    list.Add(new EditorBuildSettingsScene(path, true));
+                    found = true;
+                    continue;
                 }
+
+                list.Add(scenes[i]);
             }
 
-            var list = new System.Collections.Generic.List<EditorBuildSettingsScene>(scenes)
+            if (!found)
             {
-                new EditorBuildSettingsScene(path, true)
-            };
+                list.Add(new EditorBuildSettingsScene(path, true));
+            }
+
             EditorBuildSettings.scenes = list.ToArray();
             AssetDatabase.SaveAssets();
         }

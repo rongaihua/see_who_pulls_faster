@@ -21,11 +21,17 @@ namespace Tzxc.Editor
         private const string Dir = "Assets/Games/TiaoZhanXiaoChu/Resources/Tzxc/UI";
 
         [MenuItem("TiaoZhanXiaoChu/生成界面预制")]
+        /// <summary>
+        /// 字体就绪后再搭三张界面预制。
+        /// </summary>
         public static void Build()
         {
             TzxcFontBuilder.EnsureThen(BuildViews);
         }
 
+        /// <summary>
+        /// 在空场景里生成加载页、主页、关卡页，存完再打开入口场景。
+        /// </summary>
         private static void BuildViews()
         {
             TzxcImportSettings.Ensure();
@@ -38,14 +44,15 @@ namespace Tzxc.Editor
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            if (System.IO.File.Exists("Assets/Games/TiaoZhanXiaoChu/Scenes/entry.unity"))
+            if (System.IO.File.Exists("Assets/Games/TiaoZhanXiaoChu/Scenes/entry_TiaoZhanXiaoChu.unity"))
             {
-                EditorSceneManager.OpenScene("Assets/Games/TiaoZhanXiaoChu/Scenes/entry.unity");
+                EditorSceneManager.OpenScene("Assets/Games/TiaoZhanXiaoChu/Scenes/entry_TiaoZhanXiaoChu.unity");
             }
 
             Debug.Log("[Tzxc] 界面预制已生成：" + Dir);
         }
 
+        /// <summary>把加载页架子存成预制。</summary>
         private static void SaveLoading()
         {
             var go = NewRoot("LoadingView");
@@ -53,6 +60,7 @@ namespace Tzxc.Editor
             Save(go, "LoadingView");
         }
 
+        /// <summary>把主页架子和滚动底纹存成预制。</summary>
         private static void SaveHome()
         {
             var go = NewRoot("HomeView");
@@ -62,6 +70,7 @@ namespace Tzxc.Editor
             Save(go, "HomeView");
         }
 
+        /// <summary>把关卡页架子和滚动底纹存成预制。墙和盒子不进预制。</summary>
         private static void SaveGame()
         {
             var go = NewRoot("GameView");
@@ -71,6 +80,7 @@ namespace Tzxc.Editor
             Save(go, "GameView");
         }
 
+        /// <summary>铺满父节点的空根，用来挂界面脚本。</summary>
         private static GameObject NewRoot(string name)
         {
             var go = new GameObject(name, typeof(RectTransform));
@@ -83,6 +93,7 @@ namespace Tzxc.Editor
             return go;
         }
 
+        /// <summary>存成预制后立刻拆掉场景里的临时物体。</summary>
         private static void Save(GameObject go, string name)
         {
             var path = Dir + "/" + name + ".prefab";

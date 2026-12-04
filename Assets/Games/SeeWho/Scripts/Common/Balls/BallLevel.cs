@@ -94,6 +94,11 @@ namespace SeeWho.Common.Balls
         public int RoadId;
 
         /// <summary>
+        /// 原作底图皮肤（bgStyle，1–5）。同一条跑道有多套配色时用它选轨道图
+        /// </summary>
+        public int BgStyle;
+
+        /// <summary>
         /// 球盘宽（列数）
         /// </summary>
         public int Width = 12;
@@ -162,7 +167,18 @@ namespace SeeWho.Common.Balls
         /// <returns>是跑道返回 true</returns>
         public bool IsRoad(int x, int y)
         {
-            return HasRoad && RoadCells[Index(x, y)] != 0;
+            return HasRoad && RoadCells[Index(x, y)] == 1;
+        }
+
+        /// <summary>
+        /// 这一格能不能站人。跑道和盘外空地都不行。
+        /// </summary>
+        /// <param name="x">列</param>
+        /// <param name="y">行</param>
+        /// <returns>能站返回 true</returns>
+        public bool CanStand(int x, int y)
+        {
+            return !HasRoad || RoadCells[Index(x, y)] == 0;
         }
 
         /// <summary>
@@ -180,7 +196,7 @@ namespace SeeWho.Common.Balls
             var count = 0;
             for (var y = 0; y < Height; y++)
             {
-                if (!IsRoad(x, y))
+                if (CanStand(x, y))
                 {
                     count++;
                 }
@@ -190,8 +206,297 @@ namespace SeeWho.Common.Balls
         }
 
         /// <summary>
-        /// 这一列从下往上数第 slot 个能站人的格子的行号。
-        /// 人越过跑道格往下落，所以一列就是一条“槽”，跑道格只是跳过。
+        /// 每格离跑道有多远。跑道本身是 0，紧挨着跑道的格子是 1，越远越大。
+        /// 没有跑道时就是行号（0 在最下面）。进关时算一次，下落和补位都读这份。
+        /// </summary>
+        public int[] RoadDistance;
+
+        /// <summary>
+        /// 聚拢时暂存一列里的人，长度够一列就行，避免每次下落再分配
+        /// </summary>
+        private int[] mGatherColor;
+
+        /// <summary>
+        /// 和 mGatherColor 对齐的距离
+        /// </summary>
+        private int[] mGatherDist;
+
+        /// <summary>
+        /// 和 mGatherColor 对齐的行号
+        /// </summary>
+        private int[] mGatherY;
+
+        /// <summary>
+        /// 这一段能站人的行号
+        /// </summary>
+        private int[] mGatherSlot;
+
+        /// <summary>
+        /// 和 mGatherSlot 对齐的距离
+        /// </summary>
+        private int[] mGatherSlotDist;
+
+        /// <summary>
+        /// 把车行折线拉到轨道图的路面上。
+        /// 图上的路比 gate 折线伸得更远，人贴着路头站，车在折线顶点就掉头，剩下的人永远进不了吸附范围。
+        /// 只拉“最近点落在顶点上”的路面，路肩两侧不动，免得把已经贴着路的弯拉偏。进关时走一次。
+        /// </summary>
+        public void FitPathToRoad()
+        {
+            if (!HasRoad)
+            {
+                return;
+            }
+
+            var path = RoadPath;
+            var count = path.Length;
+            var sumX = new float[count];
+            var sumY = new float[count];
+            var sumN = new int[count];
+
+            for (var step = 0; step < 6; step++)
+            {
+                Array.Clear(sumX, 0, count);
+                Array.Clear(sumY, 0, count);
+                Array.Clear(sumN, 0, count);
+
+                var any = false;
+                for (var y = 0; y < Height; y++)
+                {
+                    for (var x = 0; x < Width; x++)
+                    {
+                        if (!IsRoad(x, y))
+                        {
+                            continue;
+                        }
+
+                        var vertex = RoadPastVertex(path, x, y, out var distance);
+                        if (vertex <= 0 || vertex >= count - 1 || distance <= 3f)
+                        {
+                            continue;
+                        }
+
+                        sumX[vertex] += x;
+                        sumY[vertex] += y;
+                        sumN[vertex]++;
+                        any = true;
+                    }
+                }
+
+                if (!any)
+                {
+                    return;
+                }
+
+                var moved = false;
+                for (var i = 1; i < count - 1; i++)
+                {
+                    var n = sumN[i];
+                    if (n == 0)
+                    {
+                        continue;
+                    }
+
+                    var dx = sumX[i] / n - path[i].X;
+                    var dy = sumY[i] / n - path[i].Y;
+                    if (dx * dx + dy * dy > 144f)
+                    {
+                        continue;
+                    }
+
+                    path[i] = new RoadPoint(path[i].X + dx * 0.8f, path[i].Y + dy * 0.8f);
+                    moved = true;
+                }
+
+                if (!moved)
+                {
+                    return;
+                }
+            }
+        }
+
+        /// <summary>
+        /// 这一格离折线的距离。最近点落在某个顶点上（而不是线段中段）时返回那个顶点，否则返回 -1。
+        /// </summary>
+        private static int RoadPastVertex(RoadPoint[] path, float x, float y, out float distance)
+        {
+            var best = float.MaxValue;
+            var vertex = -1;
+            var count = path.Length;
+            for (var i = 0; i < count - 1; i++)
+            {
+                var ax = path[i].X;
+                var ay = path[i].Y;
+                var bx = path[i + 1].X;
+                var by = path[i + 1].Y;
+                var vx = bx - ax;
+                var vy = by - ay;
+                var len2 = vx * vx + vy * vy;
+                if (len2 < 1e-6f)
+                {
+                    len2 = 1e-6f;
+                }
+
+                var t = ((x - ax) * vx + (y - ay) * vy) / len2;
+                if (t < 0f)
+                {
+                    t = 0f;
+                }
+                else if (t > 1f)
+                {
+                    t = 1f;
+                }
+
+                var px = ax + vx * t;
+                var py = ay + vy * t;
+                var dx = px - x;
+                var dy = py - y;
+                var d = (float)Math.Sqrt(dx * dx + dy * dy);
+                if (d >= best)
+                {
+                    continue;
+                }
+
+                best = d;
+                if (t <= 0f)
+                {
+                    vertex = i;
+                }
+                else if (t >= 1f)
+                {
+                    vertex = i + 1;
+                }
+                else if ((px - ax) * (px - ax) + (py - ay) * (py - ay) <= 0.36f)
+                {
+                    vertex = i;
+                }
+                else if ((px - bx) * (px - bx) + (py - by) * (py - by) <= 0.36f)
+                {
+                    vertex = i + 1;
+                }
+                else
+                {
+                    vertex = -1;
+                }
+            }
+
+            distance = best;
+            return vertex;
+        }
+
+        /// <summary>
+        /// 按跑道算每格的距离。没有跑道时距离就是行号，人仍然往盘底靠。
+        /// </summary>
+        public void BuildRoadDistance()
+        {
+            var count = CellCount;
+            if (RoadDistance == null || RoadDistance.Length != count)
+            {
+                RoadDistance = new int[count];
+            }
+
+            if (!HasRoad)
+            {
+                for (var y = 0; y < Height; y++)
+                {
+                    for (var x = 0; x < Width; x++)
+                    {
+                        RoadDistance[Index(x, y)] = y;
+                    }
+                }
+
+                return;
+            }
+
+            for (var i = 0; i < count; i++)
+            {
+                RoadDistance[i] = -1;
+            }
+
+            var queue = new int[count];
+            var tail = 0;
+            for (var y = 0; y < Height; y++)
+            {
+                for (var x = 0; x < Width; x++)
+                {
+                    if (!IsRoad(x, y))
+                    {
+                        continue;
+                    }
+
+                    var index = Index(x, y);
+                    RoadDistance[index] = 0;
+                    queue[tail++] = index;
+                }
+            }
+
+            var head = 0;
+            while (head < tail)
+            {
+                var index = queue[head++];
+                var x = index % Width;
+                var y = index / Width;
+                var next = RoadDistance[index] + 1;
+                VisitDistance(queue, ref tail, x + 1, y, next);
+                VisitDistance(queue, ref tail, x - 1, y, next);
+                VisitDistance(queue, ref tail, x, y + 1, next);
+                VisitDistance(queue, ref tail, x, y - 1, next);
+            }
+
+            // 跑道没连到的格子放到最远，聚拢时垫在队伍最后
+            var far = Width + Height;
+            for (var i = 0; i < count; i++)
+            {
+                if (RoadDistance[i] < 0)
+                {
+                    RoadDistance[i] = far;
+                }
+            }
+        }
+
+        /// <summary>
+        /// 人靠向跑道聚拢：每一列被跑道切成几段，段内的人占离跑道最近的格子，不穿过跑道。
+        /// 没有跑道时距离就是行号，效果和往盘底堆一样。
+        /// </summary>
+        /// <param name="cells">盘面，原地改</param>
+        public void Gather(int[] cells)
+        {
+            if (cells == null || cells.Length != CellCount)
+            {
+                return;
+            }
+
+            if (RoadDistance == null || RoadDistance.Length != CellCount)
+            {
+                BuildRoadDistance();
+            }
+
+            EnsureGatherBuffers();
+
+            for (var x = 0; x < Width; x++)
+            {
+                var y = 0;
+                while (y < Height)
+                {
+                    if (!CanStand(x, y))
+                    {
+                        y++;
+                        continue;
+                    }
+
+                    var y0 = y;
+                    while (y < Height && CanStand(x, y))
+                    {
+                        y++;
+                    }
+
+                    PackSegment(cells, x, y0, y);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 这一列从下往上数第 slot 个能站人的格子的行号。只用来查格子，下落不走这里。
         /// </summary>
         /// <param name="x">列</param>
         /// <param name="slot">第几个，0 是最下面</param>
@@ -205,7 +510,7 @@ namespace SeeWho.Common.Balls
 
             for (var y = 0; y < Height; y++)
             {
-                if (IsRoad(x, y))
+                if (!CanStand(x, y))
                 {
                     continue;
                 }
@@ -219,6 +524,113 @@ namespace SeeWho.Common.Balls
             }
 
             return Height - 1;
+        }
+
+        /// <summary>
+        /// 从跑道格往外标距离，已经标过的格子跳过
+        /// </summary>
+        private void VisitDistance(int[] queue, ref int tail, int x, int y, int distance)
+        {
+            if ((uint)x >= (uint)Width || (uint)y >= (uint)Height || !CanStand(x, y))
+            {
+                return;
+            }
+
+            var index = Index(x, y);
+            if (RoadDistance[index] >= 0)
+            {
+                return;
+            }
+
+            RoadDistance[index] = distance;
+            queue[tail++] = index;
+        }
+
+        /// <summary>
+        /// 聚拢用的暂存够一列的高度
+        /// </summary>
+        private void EnsureGatherBuffers()
+        {
+            if (mGatherColor != null && mGatherColor.Length >= Height)
+            {
+                return;
+            }
+
+            mGatherColor = new int[Height];
+            mGatherDist = new int[Height];
+            mGatherY = new int[Height];
+            mGatherSlot = new int[Height];
+            mGatherSlotDist = new int[Height];
+        }
+
+        /// <summary>
+        /// 一段（中间没有跑道）里的人按离跑道从近到远重排
+        /// </summary>
+        private void PackSegment(int[] cells, int x, int y0, int y1)
+        {
+            var people = 0;
+            var slots = 0;
+            for (var y = y0; y < y1; y++)
+            {
+                var index = Index(x, y);
+                var color = cells[index];
+                if (color >= 0)
+                {
+                    mGatherColor[people] = color;
+                    mGatherDist[people] = RoadDistance[index];
+                    mGatherY[people] = y;
+                    people++;
+                }
+
+                mGatherSlot[slots] = y;
+                mGatherSlotDist[slots] = RoadDistance[index];
+                slots++;
+            }
+
+            SortByDistance(mGatherDist, mGatherY, mGatherColor, people);
+            SortByDistance(mGatherSlotDist, mGatherSlot, null, slots);
+
+            for (var y = y0; y < y1; y++)
+            {
+                cells[Index(x, y)] = -1;
+            }
+
+            for (var i = 0; i < people; i++)
+            {
+                cells[Index(x, mGatherSlot[i])] = mGatherColor[i];
+            }
+        }
+
+        /// <summary>
+        /// 按距离从近到远排，距离一样时行号小的在前。color 可以是空。
+        /// </summary>
+        private static void SortByDistance(int[] distance, int[] row, int[] color, int count)
+        {
+            for (var i = 1; i < count; i++)
+            {
+                var dist = distance[i];
+                var y = row[i];
+                var paint = color != null ? color[i] : 0;
+                var j = i;
+                while (j > 0 && (distance[j - 1] > dist || (distance[j - 1] == dist && row[j - 1] > y)))
+                {
+                    distance[j] = distance[j - 1];
+                    row[j] = row[j - 1];
+                    if (color != null)
+                    {
+                        color[j] = color[j - 1];
+                    }
+
+                    j--;
+                }
+
+                distance[j] = dist;
+                row[j] = y;
+                if (color != null)
+                {
+                    color[j] = paint;
+                }
+            }
         }
 
         /// <summary>
@@ -278,9 +690,9 @@ namespace SeeWho.Common.Balls
 
                 for (var i = 0; i < RoadCells.Length; i++)
                 {
-                    if (RoadCells[i] != 0 && RoadCells[i] != 1)
+                    if (RoadCells[i] < 0 || RoadCells[i] > 2)
                     {
-                        error = "RoadCells[" + i + "] 只能是 0 或 1";
+                        error = "RoadCells[" + i + "] 只能是 0、1 或 2";
                         return false;
                     }
 

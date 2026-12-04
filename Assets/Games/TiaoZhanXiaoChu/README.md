@@ -11,7 +11,7 @@
 
 ```
 Assets/Games/TiaoZhanXiaoChu/
-  Scenes/entry.unity                入口场景（菜单生成）
+  Scenes/entry_TiaoZhanXiaoChu.unity  游戏入口场景（菜单生成）
   Scripts/
     Common/                         tzxc_common：纯 C# 规则
       TzxcTypes.cs                  关卡/盒子/目标的数据结构
@@ -91,7 +91,7 @@ level: id u16, w u8, h u8, cells w*h (255=空)
 
 | 菜单 | 作用 |
 |---|---|
-| `TiaoZhanXiaoChu/生成入口场景` | 生成 `Scenes/entry.unity` 并加入 Build Settings |
+| `TiaoZhanXiaoChu/生成入口场景` | 生成 `Scenes/entry_TiaoZhanXiaoChu.unity` 并加入 Build Settings |
 | `TiaoZhanXiaoChu/截主页预览` | 输出 `Preview/TiaoZhanXiaoChu/home.png` |
 | `TiaoZhanXiaoChu/截游戏预览` | 输出 `Preview/TiaoZhanXiaoChu/game_100.png` |
 | `TiaoZhanXiaoChu/自动打关自检` | 跑全部关卡离线自动打关 |
@@ -121,8 +121,9 @@ Unity.exe -batchMode -quit -projectPath <工程路径> \
 
 ## 打包
 
-Build Settings 里现在有两个游戏的入口场景。打包《挑战消除》时，
-把 `Assets/Games/TiaoZhanXiaoChu/Scenes/entry.unity` 拖到最上面（或只勾选它）。
+启动场景是总入口 `Packages/com.rongaihua.my-game-libra/Res/Hub/Scenes/entry.unity`。本游戏场景是
+`Assets/Games/TiaoZhanXiaoChu/Scenes/entry_TiaoZhanXiaoChu.unity`，由总入口按钮加载。
+只打包《挑战消除》时，把这个场景拖到最上面（或只勾选它）。
 
 ## 资源与版权
 

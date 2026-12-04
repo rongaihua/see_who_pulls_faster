@@ -5,6 +5,7 @@
 // Desc: 生成入口场景（入口页直接摆在场景里，不运行时加载）
 //---------------------------------------------------------------------------------------
 
+using System.Collections.Generic;
 using SeeWho.Client;
 using UnityEditor;
 using UnityEditor.Events;
@@ -17,14 +18,14 @@ namespace SeeWho.Editor
 {
     /// <summary>
     /// 生成入口场景。菜单在 SeeWho/生成入口场景，也可以命令行 -executeMethod 调用。
-    /// 场景里直接摆好入口页：背景图、标题、开始按钮都序列化在 entry.unity 里。
+    /// 场景里直接摆好入口页：背景图、标题、开始按钮都序列化在 entry_SeeWho.unity 里。
     /// </summary>
     public static class EntrySceneBuilder
     {
         /// <summary>
         /// 入口场景路径
         /// </summary>
-        private const string ScenePath = "Assets/Games/SeeWho/Scenes/entry.unity";
+        private const string ScenePath = "Assets/Games/SeeWho/Scenes/entry_SeeWho.unity";
 
         /// <summary>
         /// 背景图（已经按 Sprite 导入）
@@ -37,7 +38,7 @@ namespace SeeWho.Editor
         private const string RoundedPath = "Assets/Games/SeeWho/Resources/SeeWho/UI/rounded_rect.png";
 
         /// <summary>
-        /// 新建场景，摆好入口页（背景 + 标题 + 开始按钮），存成 entry.unity 并加进 Build Settings
+        /// 新建场景，摆好入口页（背景 + 标题 + 开始按钮），存成 entry_SeeWho.unity 并加进 Build Settings
         /// </summary>
         [MenuItem("SeeWho/生成入口场景")]
         public static void Build()
@@ -133,8 +134,42 @@ namespace SeeWho.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            EnsureInBuildSettings(ScenePath);
             Debug.Log("已生成入口场景：" + ScenePath);
+        }
+
+        /// <summary>
+        /// 把本游戏场景放进 Build Settings，不挤掉总入口和其他游戏。
+        /// </summary>
+        private static void EnsureInBuildSettings(string path)
+        {
+            const string obsolete = "Assets/Games/SeeWho/Scenes/entry.unity";
+            var scenes = EditorBuildSettings.scenes;
+            var list = new List<EditorBuildSettingsScene>(scenes.Length + 1);
+            var found = false;
+            for (var i = 0; i < scenes.Length; i++)
+            {
+                if (scenes[i].path == obsolete)
+                {
+                    continue;
+                }
+
+                if (scenes[i].path == path)
+                {
+                    list.Add(new EditorBuildSettingsScene(path, true));
+                    found = true;
+                    continue;
+                }
+
+                list.Add(scenes[i]);
+            }
+
+            if (!found)
+            {
+                list.Add(new EditorBuildSettingsScene(path, true));
+            }
+
+            EditorBuildSettings.scenes = list.ToArray();
         }
 
         /// <summary>

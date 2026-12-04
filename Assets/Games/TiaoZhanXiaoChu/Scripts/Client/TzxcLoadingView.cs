@@ -1,8 +1,9 @@
-//---------------------------------------------------------------------------------------
-// Copyright (c) rongaihua 2023-2030
+//---
+// Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
-// Desc: 《挑战消除》启动页：原版底图、标题和进度条
-//---------------------------------------------------------------------------------------
+// Date: 2026-12-04
+// Desc: 《挑战消除》启动页：原画、标题和进度条
+//---
 
 using TMPro;
 using UnityEngine;
@@ -38,6 +39,8 @@ namespace Tzxc.Client
                 var image = background.GetComponent<Image>();
                 TzxcUi.Cover(image.rectTransform, image.sprite, canvas.x, canvas.y);
             }
+
+            RemovePattern();
 
             var fill = TzxcUi.FindNamed(transform, "Fill");
             mFill = fill != null ? fill.GetComponent<Image>() : null;
@@ -87,6 +90,30 @@ namespace Tzxc.Client
             TzxcUi.Center(percent.rectTransform, 540f, 1657f, 200f, 66f);
         }
 
+        /// <summary>
+        /// 加载页不铺滚动底纹。场景或旧预制里残留的 Pattern 在打开时拆掉。
+        /// </summary>
+        private void RemovePattern()
+        {
+            var pattern = transform.Find("Pattern");
+            if (pattern == null)
+            {
+                return;
+            }
+
+            if (Application.isPlaying)
+            {
+                Destroy(pattern.gameObject);
+            }
+            else
+            {
+                DestroyImmediate(pattern.gameObject);
+            }
+        }
+
+        /// <summary>
+        /// 进度写成百分比。数字没变就不改文字。
+        /// </summary>
         public void SetProgress(float progress)
         {
             var percent = Mathf.Clamp(Mathf.RoundToInt(progress * 100f), 0, 100);
@@ -104,6 +131,9 @@ namespace Tzxc.Client
             mPercentText.text = PercentText[percent];
         }
 
+        /// <summary>
+        /// 0% 到 100% 预先拼好，进度条不再每帧分配字符串。
+        /// </summary>
         private static string[] BuildPercentText()
         {
             var values = new string[101];

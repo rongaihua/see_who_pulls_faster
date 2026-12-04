@@ -8,7 +8,7 @@
 ```
 Assets/Games/SeeWho/
   Scenes/
-    entry.unity                 入口场景（背景 + 标题 + 开始按钮，由编辑器菜单生成）
+    entry_SeeWho.unity          游戏入口场景（背景 + 标题 + 开始按钮，由编辑器菜单生成）
   Scripts/
     Common/                     seewho_common：纯 C#，不依赖 Unity
       Balls/                    球堆玩法（球盘、发车、吸球、下落、生成器）
@@ -67,7 +67,7 @@ Assets/Games/SeeWho/
 
 | 菜单 | 作用 |
 |---|---|
-| `SeeWho/生成入口场景` | 生成 `Scenes/entry.unity` 并加入 Build Settings |
+| `SeeWho/生成入口场景` | 生成 `Scenes/entry_SeeWho.unity` 并加入 Build Settings |
 | `SeeWho/截入口页预览` | 渲染入口页到 `Preview/SeeWho/ui_entry.png` |
 | `SeeWho/截界面预览` | 渲染主页/球坑等预览图到 `Preview/SeeWho/` |
 | `SeeWho/截选关页预览` | 渲染选关页 |

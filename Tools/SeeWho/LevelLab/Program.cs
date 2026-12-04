@@ -307,7 +307,7 @@ namespace LevelLab
         }
 
         /// <summary>
-        /// 盘内跑道：跑道格永远不站人，取人之后按“跳过跑道格”的槽位下落、补位
+        /// 盘内跑道：跑道格永远不站人。取人之后这一段靠向跑道，不穿过路面；补位补在队尾。
         /// </summary>
         private static void TestBallRoadDropAndRefill()
         {
@@ -365,11 +365,45 @@ namespace LevelLab
                 game.Cells[level.Index(0, 3)] == -1);
             Check("盘内跑道：取完剩 3 个", CountPeople(game) == 3);
 
-            // 再取最下面那个：上面的人按槽位往下落一格，跨过跑道格
+            // 再取最下面那个：他在跑道下沿，上面那一段的人不过来
             Check("盘内跑道：取最下面成功", game.Take(0, 0));
-            Check("盘内跑道：往下落并跳过跑道格",
-                game.Cells[level.Index(0, 0)] == 0 && game.Cells[level.Index(0, 1)] == -1 &&
-                game.Cells[level.Index(0, 2)] == -1 && game.Cells[level.Index(0, 3)] == -1);
+            Check("盘内跑道：不穿过跑道",
+                game.Cells[level.Index(0, 0)] == -1 && game.Cells[level.Index(0, 1)] == -1 &&
+                game.Cells[level.Index(0, 2)] == 0 && game.Cells[level.Index(0, 3)] == -1);
+
+            // 跑道在最上面。下面两个人，取走近跑道的那个，剩下的人往上靠
+            var upperRoad = new int[12];
+            for (var x = 0; x < 3; x++)
+            {
+                upperRoad[3 * 3 + x] = 1;
+            }
+
+            var lower = new int[12];
+            for (var i = 0; i < lower.Length; i++)
+            {
+                lower[i] = -1;
+            }
+
+            lower[0] = 1;
+            lower[1 * 3 + 0] = 0;
+            var toward = BallGame.Create(new BallLevel
+            {
+                Id = "ball-road-up",
+                Width = 3,
+                Height = 4,
+                ColorCount = 2,
+                Columns = 1,
+                Visible = 1,
+                Cells = lower,
+                Refill = new int[0],
+                Deck = new[] { new BusCard(0, 10) },
+                RoadCells = upperRoad,
+                RoadPath = new[] { new RoadPoint(0f, 3f), new RoadPoint(2f, 3f), new RoadPoint(2f, 3f) },
+            });
+            Check("盘内跑道：往上靠向跑道", toward.Take(0, 2) &&
+                toward.Cells[toward.Level.Index(0, 0)] == -1 &&
+                toward.Cells[toward.Level.Index(0, 1)] == -1 &&
+                toward.Cells[toward.Level.Index(0, 2)] == 1);
 
             // 补位：新来的人从这一列最上面进来
             var refillLevel = new BallLevel
@@ -556,8 +590,8 @@ namespace LevelLab
                 people += level.Refill.Length;
 
                 Check("关卡包：" + id + " 容量等于人数", seats == people, seats + " / " + people);
-                Check("关卡包：" + id + " 是 20x20",
-                    level.Width == 20 && level.Height == 20 && level.Cells.Length == 400);
+                Check("关卡包：" + id + " 是 40x40",
+                    level.Width == 40 && level.Height == 40 && level.Cells.Length == 1600);
                 Check("关卡包：" + id + " 数据自洽", level.IsValid(out var reason), reason);
             }
         }

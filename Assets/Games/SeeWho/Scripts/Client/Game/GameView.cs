@@ -55,10 +55,13 @@ namespace SeeWho.Client
         private const float BusRootBottom = 250f;
 
         /// <summary>车位上两辆车的纵向间距。最前面那辆排在最上面，紧挨着跑道</summary>
-        private const float BusSpacing = 128f;
+        private const float BusSpacing = 148f;
 
-        /// <summary>车位上车身高度</summary>
-        private const float BusHeight = 114f;
+        /// <summary>车位上车身高度。车头朝上，对着跑道</summary>
+        private const float BusHeight = 150f;
+
+        /// <summary>车位区高度，三辆车加上缝，顶上留给 0/6 的牌子</summary>
+        private const float BusAreaHeight = 470f;
 
         /// <summary>循环跑道外沿尺寸（画布坐标）</summary>
         private const float LoopWidthWide = 1010f;
@@ -134,6 +137,21 @@ namespace SeeWho.Client
         private Sprite mHomeBusSprite;
         private Sprite[] mPitMaps = new Sprite[0];
 
+        /// <summary>
+        /// 一张原作轨道图：皮肤是 bgStyle，跑道号是 road id
+        /// </summary>
+        private struct RoadArt
+        {
+            public int Skin;
+            public int RoadId;
+            public Sprite Sprite;
+        }
+
+        /// <summary>
+        /// 缓存里下到了整张图的轨道。碎片（路肩、弯道块）对不上整条路，不放进来
+        /// </summary>
+        private RoadArt[] mRoadArt = new RoadArt[0];
+
         private BallLevel mLevel;
         private BallGame mGame;
         private int mNumber = 1;
@@ -189,6 +207,16 @@ namespace SeeWho.Client
         private List<GameObject>[] mColumnViews = new List<GameObject>[0];
         private List<int>[] mColumnYs = new List<int>[0];
         private List<int>[] mColumnColors = new List<int>[0];
+
+        /// <summary>
+        /// 同步一列时按离跑道从近到远排好的目标行，反复用，不每次分配
+        /// </summary>
+        private readonly List<int> mSyncTargets = new List<int>();
+
+        /// <summary>
+        /// 和 mSyncTargets 对齐的颜色
+        /// </summary>
+        private readonly List<int> mSyncColors = new List<int>();
         private readonly List<RectTransform> mSlides = new List<RectTransform>();
         private readonly List<Vector2> mSlideTargets = new List<Vector2>();
         private RectTransform mLoopRoot;
@@ -623,6 +651,16 @@ namespace SeeWho.Client
             }
 
             mPitMaps = maps.ToArray();
+            mRoadArt = new[]
+            {
+                LoadRoad(1, 2),
+                LoadRoad(1, 4),
+                LoadRoad(1, 5),
+                LoadRoad(1, 22),
+                LoadRoad(3, 5),
+                LoadRoad(3, 7),
+                LoadRoad(4, 5),
+            };
 
             mPeople = new Sprite[18];
             for (var i = 0; i < mPeople.Length; i++)
@@ -712,7 +750,7 @@ namespace SeeWho.Client
 
             mBusRoot = UiKit.CreateNode(root, "Buses");
             UiKit.Place(mBusRoot, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, BusRootBottom), new Vector2(1060f, 420f));
+                new Vector2(0f, BusRootBottom), new Vector2(1060f, BusAreaHeight));
 
             // 循环跑道、飞行的小人、路上的车，三层依次盖在球坑上面
             mLoopRoot = UiKit.CreateNode(root, "Loop");
@@ -995,6 +1033,11 @@ namespace SeeWho.Client
                 mRoundSprite, TextColor, mFont, OnSelectClicked);
             UiKit.Place(select.transform as RectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, -745f), new Vector2(260f, 88f));
+
+            var back = UiKit.CreateButton(home, "BackHub", "返回", 36, new Color(0.10f, 0.13f, 0.20f, 0.92f),
+                mRoundSprite, TextColor, mFont, MyGame.HubEntry.OpenHub);
+            UiKit.Place((RectTransform)back.transform, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f),
+                new Vector2(120f, -80f), new Vector2(180f, 78f));
         }
 
         /// <summary>
@@ -1360,7 +1403,7 @@ namespace SeeWho.Client
             UiKit.Clear(mBoardRoot);
 
             var boardHeight = mBoardRoot.rect.height > 1f ? mBoardRoot.rect.height : BoardHeightFallback;
-            // 盘内跑道要铺满整个盘高（20x20 -> 39px）；老关卡沿用 600 的上限，给盘外的环线留位置
+            // 盘内跑道铺满整个盘高（40x40 时一格大约 19px，人和人挨在一起）；老关卡沿用 600 的上限
             mCellSize = Mathf.Min(130f, 1000f / mLevel.Width,
                 (mLevel.HasRoad ? boardHeight : 600f) / mLevel.Height);
             var width = mCellSize * mLevel.Width;
@@ -1403,9 +1446,13 @@ namespace SeeWho.Client
 
             if (mLevel.HasRoad)
             {
-                // 跑道画在盘面里面、球的下面；车沿 roadPath 开
+                // 有原作轨道图就铺在沙地上；没有的关卡仍用色块路面。车都沿 roadPath 开
                 UiKit.Clear(mLoopRoot);
-                BuildBoardRoad();
+                if (!TryBuildRoadArt())
+                {
+                    BuildBoardRoad();
+                }
+
                 BuildRoadPath();
                 BuildTrafficLight();
             }
@@ -1445,6 +1492,70 @@ namespace SeeWho.Client
         }
 
         /// <summary>
+        /// 读一张轨道图。文件名是 track_皮肤_跑道号
+        /// </summary>
+        private static RoadArt LoadRoad(int skin, int roadId)
+        {
+            return new RoadArt
+            {
+                Skin = skin,
+                RoadId = roadId,
+                Sprite = LoadSprite("SeeWho/Art/Roads/track_" + skin + "_" + roadId),
+            };
+        }
+
+        /// <summary>
+        /// 按跑道号找轨道图。皮肤对上用那一张，对不上就用这条跑道已有的任意一套
+        /// </summary>
+        private Sprite FindRoadArt(int roadId, int skin)
+        {
+            Sprite fallback = null;
+            for (var i = 0; i < mRoadArt.Length; i++)
+            {
+                if (mRoadArt[i].RoadId != roadId || mRoadArt[i].Sprite == null)
+                {
+                    continue;
+                }
+
+                if (mRoadArt[i].Skin == skin)
+                {
+                    return mRoadArt[i].Sprite;
+                }
+
+                if (fallback == null)
+                {
+                    fallback = mRoadArt[i].Sprite;
+                }
+            }
+
+            return fallback;
+        }
+
+        /// <summary>
+        /// 把原作轨道图铺满盘宽，底边贴着盘底，比例不变。
+        /// 关卡里的路面格子是按同一种摆法从这张图采出来的，所以人洞和米色车道重合。
+        /// 铺上了返回 true，调用方就不再画色块路面。
+        /// </summary>
+        private bool TryBuildRoadArt()
+        {
+            var sprite = FindRoadArt(mLevel.RoadId, mLevel.BgStyle);
+            if (sprite == null || sprite.rect.width < 1f || sprite.rect.height < 1f)
+            {
+                return false;
+            }
+
+            var boardW = mCellSize * mLevel.Width;
+            var boardH = mCellSize * mLevel.Height;
+            var artW = boardW;
+            var artH = artW * (sprite.rect.height / sprite.rect.width);
+            var center = mBoardOrigin + new Vector2(0f, (artH - boardH) * 0.5f);
+            var image = UiKit.CreateImage(mBoardRoot, "RoadArt", sprite, Color.white);
+            UiKit.Place(image.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                center, new Vector2(artW, artH));
+            return true;
+        }
+
+        /// <summary>
         /// 把盘内跑道铺成道路块：先铺一圈深色路肩，再铺浅色路面。
         /// 画在球坑底图之后、小人之前，所以人站在路两边，路上没人。
         /// </summary>
@@ -1452,8 +1563,8 @@ namespace SeeWho.Client
         {
             var roadFill = new Color(0.74f, 0.90f, 0.98f, 1f);
             var roadEdge = new Color(0.40f, 0.72f, 0.88f, 1f);
-            var edgeSize = new Vector2(mCellSize * 1.16f, mCellSize * 1.16f);
-            var fillSize = new Vector2(mCellSize * 1.02f, mCellSize * 1.02f);
+            var edgeSize = new Vector2(BoardPx(1.16f), BoardPx(1.16f));
+            var fillSize = new Vector2(BoardPx(1.02f), BoardPx(1.02f));
 
             for (var pass = 0; pass < 2; pass++)
             {
@@ -1491,7 +1602,8 @@ namespace SeeWho.Client
                 return;
             }
 
-            var radius = Mathf.CeilToInt(ReachCells);
+            var radius = Mathf.CeilToInt(ReachCells * BoardScale);
+            var limit = 12f * BoardScale * BoardScale;
             for (var y = 0; y < mLevel.Height; y++)
             {
                 for (var x = 0; x < mLevel.Width; x++)
@@ -1505,7 +1617,7 @@ namespace SeeWho.Client
                     {
                         for (var dx = -radius; dx <= radius; dx++)
                         {
-                            if (dx * dx + dy * dy > 12)
+                            if (dx * dx + dy * dy > limit)
                             {
                                 continue;
                             }
@@ -1545,7 +1657,7 @@ namespace SeeWho.Client
             mRoadMouthB = raw[raw.Count - 1];
 
             // 两端都在盘底：从出口绕到入口，接成闭环（这一段画在盘面下面）
-            var bottom = Mathf.Min(mRoadMouthA.y, mRoadMouthB.y) - mCellSize * 1.2f;
+            var bottom = Mathf.Min(mRoadMouthA.y, mRoadMouthB.y) - BoardPx(1.2f);
             raw.Add(new Vector2(mRoadMouthB.x, bottom));
             raw.Add(new Vector2(mRoadMouthA.x, bottom));
             raw.Add(mRoadMouthA);
@@ -1562,7 +1674,7 @@ namespace SeeWho.Client
             mExitDistance = 0f;
             for (var i = 0; i < mLoopPath.Count; i++)
             {
-                if (Vector2.Distance(mLoopPath[i], mRoadMouthB) <= mCellSize * 0.6f)
+                if (Vector2.Distance(mLoopPath[i], mRoadMouthB) <= BoardPx(0.6f))
                 {
                     // 取最后一个匹配：入口和出口挨得很近时也不会取错
                     mExitDistance = mLoopStops[i];
@@ -1570,7 +1682,7 @@ namespace SeeWho.Client
             }
 
             // 车停在闸机后面，等灯绿了再走过闸机
-            mStopDistance = Mathf.Max(0f, mExitDistance - mCellSize * 1.2f);
+            mStopDistance = Mathf.Max(0f, mExitDistance - BoardPx(1.2f));
         }
 
         /// <summary>
@@ -1584,19 +1696,21 @@ namespace SeeWho.Client
                 return;
             }
 
-            var center = mRoadMouthB + new Vector2(mCellSize * 2.2f, mCellSize * 0.1f);
+            // 灯就立在出口的路面上。出口是折线终点，双 U 那关落在左边竖道的底下。
+            // 这里用格子像素，不再乘 BoardScale，不然灯会偏出路面一截。
+            var center = mRoadMouthB + new Vector2(0f, mCellSize * 1.7f);
 
-            var pole = UiKit.CreateImage(mLoopRoot, "LightPole", null, new Color(0.30f, 0.32f, 0.35f, 1f));
+            var pole = UiKit.CreateImage(mLoopRoot, "LightPole", null, new Color(0.16f, 0.16f, 0.18f, 1f));
             UiKit.Place(pole.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                center + new Vector2(0f, -44f), new Vector2(10f, 76f));
+                center + new Vector2(0f, -48f), new Vector2(8f, 28f));
 
-            var box = UiKit.CreateImage(mLoopRoot, "LightBox", mRoundSprite, new Color(0.10f, 0.11f, 0.14f, 1f));
+            var box = UiKit.CreateImage(mLoopRoot, "LightBox", mRoundSprite, new Color(0.08f, 0.08f, 0.10f, 1f));
             UiKit.Place(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                center, new Vector2(40f, 96f));
+                center, new Vector2(32f, 74f));
 
-            mLightRed = CreateLightLamp(box.transform, "Red", 30f);
+            mLightRed = CreateLightLamp(box.transform, "Red", 22f);
             mLightYellow = CreateLightLamp(box.transform, "Yellow", 0f);
-            mLightGreen = CreateLightLamp(box.transform, "Green", -30f);
+            mLightGreen = CreateLightLamp(box.transform, "Green", -22f);
 
             SetTrafficLight(false);
             BuildBarrier();
@@ -1609,22 +1723,18 @@ namespace SeeWho.Client
         {
             mBarrierAngle = 0f;
 
-            var basePos = mRoadMouthB + new Vector2(mCellSize * 1.35f, -mCellSize * 0.55f);
-
-            var baseBox = UiKit.CreateImage(mLoopRoot, "BarrierBase", mRoundSprite,
-                new Color(0.25f, 0.27f, 0.30f, 1f));
-            UiKit.Place(baseBox.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                basePos, new Vector2(18f, 54f));
+            // 栏杆从灯的左侧横过去，挡在出口车道上
+            var center = mRoadMouthB + new Vector2(0f, mCellSize * 1.7f);
+            var basePos = center + new Vector2(-14f, 0f);
+            var length = mCellSize * 4.2f;
 
             var arm = UiKit.CreateNode(mLoopRoot, "BarrierArm");
             arm.anchorMin = new Vector2(0.5f, 0.5f);
             arm.anchorMax = new Vector2(0.5f, 0.5f);
             arm.pivot = new Vector2(1f, 0.5f);
-            arm.anchoredPosition = basePos + new Vector2(0f, 18f);
-            arm.sizeDelta = new Vector2(mCellSize * 2.7f, 12f);
+            arm.anchoredPosition = basePos;
+            arm.sizeDelta = new Vector2(length, 12f);
             mBarrierArm = arm;
-
-            var length = mCellSize * 2.7f;
             const int segments = 4;
             var segment = length / segments;
             for (var i = 0; i < segments; i++)
@@ -1666,7 +1776,7 @@ namespace SeeWho.Client
         {
             var lamp = UiKit.CreateImage(parent, name, mRoundSprite, Color.white);
             UiKit.Place(lamp.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, y), new Vector2(24f, 24f));
+                new Vector2(0f, y), new Vector2(18f, 18f));
             return lamp;
         }
 
@@ -1799,7 +1909,7 @@ namespace SeeWho.Client
         /// <param name="x">列</param>
         /// <param name="y">行</param>
         /// <param name="color">颜色</param>
-        /// <param name="dropIn">是不是从上一格掉进来</param>
+        /// <param name="dropIn">是不是从队伍末尾那一侧掉进来</param>
         /// <returns>小人</returns>
         private GameObject CreatePerson(int x, int y, int color, bool dropIn)
         {
@@ -1809,9 +1919,18 @@ namespace SeeWho.Client
                 : UiKit.CreateImage(mBoardRoot, "P" + x + "_" + y, mCircleSprite,
                     Palette[color % Palette.Length]);
 
+            var offset = Vector2.zero;
+            if (dropIn)
+            {
+                offset = new Vector2(0f, DropSign(x, y) * mCellSize);
+            }
+
+            // 40 格盘上小人比一格大一圈，相邻的人叠在一起，和原作一样紧
+            var personW = mLevel.HasRoad ? mCellSize * 1.72f : mCellSize * 0.94f;
+            var personH = mLevel.HasRoad ? mCellSize * 1.96f : mCellSize * 1.12f;
             UiKit.Place(go.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                BallPosition(x, y) + (dropIn ? new Vector2(0f, mCellSize) : Vector2.zero),
-                new Vector2(mCellSize * 0.94f, mCellSize * 1.12f));
+                BallPosition(x, y) + offset,
+                new Vector2(personW, personH));
             go.preserveAspect = true;
 
             SlideTo(go.rectTransform, BallPosition(x, y));
@@ -1859,12 +1978,12 @@ namespace SeeWho.Client
             // 车位区铺一块浅蓝底，边框照缓存里的道路图块
             var floor = UiKit.CreateImage(mBusRoot, "Floor", mRoundSprite, new Color(0.58f, 0.83f, 0.96f, 1f));
             UiKit.Place(floor.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 18f), new Vector2(1040f, 430f));
+                new Vector2(0f, 0f), new Vector2(1040f, BusAreaHeight));
 
             var floorInner = UiKit.CreateImage(floor.transform, "Inner", mRoundSprite,
                 new Color(0.84f, 0.95f, 1f, 1f));
             UiKit.Place(floorInner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(1020f, 410f));
+                Vector2.zero, new Vector2(1020f, BusAreaHeight - 20f));
 
             for (var column = 0; column < columns; column++)
             {
@@ -1873,7 +1992,7 @@ namespace SeeWho.Client
                 // 整列的点击判定区，点到列里任何地方都算发这列的车
                 var hit = UiKit.CreateNode(mBusRoot, "Hit" + column);
                 UiKit.Place(hit, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                    new Vector2(centerX, 0f), new Vector2(spacing, 430f));
+                    new Vector2(centerX, 0f), new Vector2(spacing, BusAreaHeight));
                 mColumnHits.Add(hit);
 
                 var stack = mGame.Stacks[column];
@@ -1882,30 +2001,21 @@ namespace SeeWho.Client
                 for (var i = 0; i < stack.Count; i++)
                 {
                     var card = stack[i];
-                    var isFront = i == 0;
-
                     var color = Palette[card.Color % Palette.Length];
 
                     // 下标 0（最前面那辆）占最上面的车位，发走后后面的车往上补
-                    var slotY = (slots - 1 - i) * BusSpacing + 8f;
-
-                    if (isFront)
-                    {
-                        var ring = UiKit.CreateImage(mBusRoot, "Ring" + column, mRoundSprite,
-                            new Color(1f, 1f, 1f, 0.95f));
-                        UiKit.Place(ring.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                            new Vector2(centerX, slotY - 4f), new Vector2(spacing - 12f, 126f));
-                    }
+                    var slotY = (slots - 1 - i) * BusSpacing + 4f;
 
                     var bus = CreateBusBody(mBusRoot, "Bus" + column + "_" + i, color, card.Points,
-                        centerX, slotY, spacing - 26f, BusHeight, isFront ? 1f : 0.85f);
+                        centerX, slotY, BusHeight * 0.78f, BusHeight, 1f);
                     mBusCards[column].Add(bus);
                 }
             }
         }
 
         /// <summary>
-        /// 造一辆车：圆角车身 + 容量数字 + 车头两扇小窗。车位和发车动画共用。
+        /// 造一辆车：车头朝上（车窗在前），两侧两个轮子，中间是人数。车位和路上的小车共用。
+        /// 原作是立体小巴，这里用同一套零件摆出俯视的车身。
         /// </summary>
         /// <param name="parent">父节点</param>
         /// <param name="name">名字</param>
@@ -1917,36 +2027,34 @@ namespace SeeWho.Client
         /// <param name="height">高</param>
         /// <param name="alpha">整体透明度</param>
         /// <param name="sprite">车身用的圆角图；路上的小车用圆角更小的那张</param>
-        /// <param name="windows">要不要画两扇小窗（车位上的大车画，路上的小车不画，免得看不清数字）</param>
         /// <returns>车</returns>
         private GameObject CreateBusBody(Transform parent, string name, Color color, int points,
-            float x, float y, float width, float height, float alpha, Sprite sprite = null, bool windows = true)
+            float x, float y, float width, float height, float alpha, Sprite sprite = null)
         {
             var bus = UiKit.CreateImage(parent, name, sprite != null ? sprite : mRoundSprite,
                 WithAlpha(color, alpha));
             UiKit.Place(bus.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
                 new Vector2(x, y), new Vector2(width, height));
 
-            // 数字和两扇窗按车位大车的比例缩：车位上是 1，路上的小车按高度缩
-            var scale = height / BusHeight;
+            var glass = UiKit.CreateImage(bus.transform, "Glass", mSmallRoundSprite,
+                new Color(0.82f, 0.93f, 1f, alpha));
+            UiKit.Place(glass.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, height * 0.26f), new Vector2(width * 0.62f, height * 0.22f));
+
+            var wheel = Mathf.Min(width, height) * 0.22f;
+            var wheelColor = new Color(0.16f, 0.16f, 0.18f, alpha);
+            var leftWheel = UiKit.CreateImage(bus.transform, "WheelL", mCircleSprite, wheelColor);
+            UiKit.Place(leftWheel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(-width * 0.34f, -height * 0.06f), new Vector2(wheel, wheel));
+            var rightWheel = UiKit.CreateImage(bus.transform, "WheelR", mCircleSprite, wheelColor);
+            UiKit.Place(rightWheel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(width * 0.34f, -height * 0.06f), new Vector2(wheel, wheel));
+
             var label = UiKit.CreateText(bus.transform, "Label", points.ToString(),
-                Mathf.RoundToInt(height * 0.42f), new Color(1f, 1f, 1f, alpha), TextAnchor.MiddleCenter, mFont);
+                Mathf.RoundToInt(Mathf.Min(width, height) * 0.34f), new Color(1f, 1f, 1f, alpha),
+                TextAnchor.MiddleCenter, mFont);
             UiKit.Place(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, windows ? 8f * scale : 0f), new Vector2(160f * scale, 80f * scale));
-
-            if (!windows)
-            {
-                return bus.gameObject;
-            }
-
-            for (var w = 0; w < 2; w++)
-            {
-                var window = UiKit.CreateImage(bus.transform, "Window" + w, mSmallRoundSprite,
-                    new Color(1f, 1f, 1f, alpha * 0.92f));
-                UiKit.Place(window.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                    new Vector2((w == 0 ? -32f : 32f) * scale, 12f * scale),
-                    new Vector2(46f * scale, 20f * scale));
-            }
+                new Vector2(0f, -height * 0.08f), new Vector2(width * 0.9f, height * 0.42f));
 
             return bus.gameObject;
         }
@@ -1995,15 +2103,15 @@ namespace SeeWho.Client
             var slotCanvas = new Vector2(CanvasWidth * 0.5f + columnX,
                 BusRootBottom + (slots - 1) * BusSpacing + 8f + BusHeight * 0.5f);
 
-            // 两条车道：偶数辆走左道（+0.5 格），奇数辆走右道（-0.5 格）
-            var laneOffset = mRoadBuses.Count % 2 == 0 ? 0.5f : -0.5f;
+            // 两条车道：偶数辆走左道，奇数辆走右道。40 格盘上 ±1 格，和原来 ±0.5 格一样宽
+            var laneOffset = (mRoadBuses.Count % 2 == 0 ? 0.5f : -0.5f) * BoardScale;
 
-            // 路上的车只有跑道一格宽、两格长，不然会盖住一整排人
-            var busWidth = mCellSize * 1.9f;
-            var busHeight = mCellSize * 1.05f;
+            // 车头在本地 +Y。长度沿车头，宽度横着，和车位上那辆是同一个朝向
+            var busWidth = BoardPx(1.15f);
+            var busHeight = BoardPx(2.05f);
             var body = CreateBusBody(mRoadBusRoot, "RoadBus" + mRoadBuses.Count,
                 Palette[front.Value.Color % Palette.Length], front.Value.Points, 0f, 0f, busWidth, busHeight, 1f,
-                mBusSprite, false);
+                mBusSprite);
             var rect = (RectTransform)body.transform;
             UiKit.Place(rect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 ToCanvasLocal(slotCanvas), new Vector2(busWidth, busHeight));
@@ -2289,7 +2397,7 @@ namespace SeeWho.Client
         /// <summary>
         /// 跑道上两辆车之间至少留的距离（车长再多一点）
         /// </summary>
-        private float BusGap => mCellSize * 2.2f;
+        private float BusGap => BoardPx(2.2f);
 
         /// <summary>
         /// 这辆车前面最近那辆车还有多远（沿跑道方向）；前面没车返回无穷大
@@ -2417,10 +2525,12 @@ namespace SeeWho.Client
                 return;
             }
 
-            bus.Rect.localRotation = Quaternion.Euler(0f, 0f, bus.Angle);
+            // 路径角是让本地 +X 对准前进方向。车头画在 +Y，所以再转 -90 度
+            var facing = bus.Angle - 90f;
+            bus.Rect.localRotation = Quaternion.Euler(0f, 0f, facing);
             if (bus.Label != null)
             {
-                bus.Label.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -bus.Angle);
+                bus.Label.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -facing);
             }
         }
 
@@ -2465,7 +2575,7 @@ namespace SeeWho.Client
         private bool TryPick(RoadBus bus)
         {
             var busLocal = bus.Rect.anchoredPosition;
-            var reach = ReachCells * mCellSize + mCellSize * 0.5f;
+            var reach = BoardPx(ReachCells) + BoardPx(0.5f);
             var bestX = -1;
             var bestY = -1;
             var bestDistance = reach * reach;
@@ -2621,7 +2731,7 @@ namespace SeeWho.Client
         }
 
         /// <summary>
-        /// 一列的人被取走之后：上面的往下落，顶上补新人
+        /// 一列的人被取走之后：剩下的靠向跑道，队尾补新人
         /// </summary>
         /// <param name="x">列</param>
         private void SyncColumn(int x)
@@ -2630,8 +2740,10 @@ namespace SeeWho.Client
             var colors = mColumnColors[x];
             var ys = mColumnYs[x];
 
-            var targets = new List<int>(views.Count + 1);
-            var targetColors = new List<int>(views.Count + 1);
+            SortColumnByDistance(x);
+
+            mSyncTargets.Clear();
+            mSyncColors.Clear();
             for (var y = 0; y < mLevel.Height; y++)
             {
                 var color = mGame.Cells[mLevel.Index(x, y)];
@@ -2640,20 +2752,34 @@ namespace SeeWho.Client
                     continue;
                 }
 
-                targets.Add(y);
-                targetColors.Add(color);
+                var dist = CellDistance(x, y);
+                var at = mSyncTargets.Count;
+                while (at > 0)
+                {
+                    var prevY = mSyncTargets[at - 1];
+                    var prevDist = CellDistance(x, prevY);
+                    if (prevDist < dist || (prevDist == dist && prevY <= y))
+                    {
+                        break;
+                    }
+
+                    at--;
+                }
+
+                mSyncTargets.Insert(at, y);
+                mSyncColors.Insert(at, color);
             }
 
             var i = 0;
             var j = 0;
-            while (i < colors.Count || j < targetColors.Count)
+            while (i < colors.Count || j < mSyncColors.Count)
             {
-                if (i < colors.Count && j < targetColors.Count && colors[i] == targetColors[j])
+                if (i < colors.Count && j < mSyncColors.Count && colors[i] == mSyncColors[j])
                 {
-                    ys[i] = targets[j];
+                    ys[i] = mSyncTargets[j];
                     if (views[i] != null)
                     {
-                        SlideTo((RectTransform)views[i].transform, BallPosition(x, targets[j]));
+                        SlideTo((RectTransform)views[i].transform, BallPosition(x, mSyncTargets[j]));
                     }
 
                     i++;
@@ -2675,13 +2801,90 @@ namespace SeeWho.Client
                     continue;
                 }
 
-                // 新补进来的人从上一格掉进来
-                var go = CreatePerson(x, targets[j], targetColors[j], true);
+                // 新补进来的人从队尾那一侧掉进来
+                var go = CreatePerson(x, mSyncTargets[j], mSyncColors[j], true);
                 views.Add(go);
-                colors.Add(targetColors[j]);
-                ys.Add(targets[j]);
+                colors.Add(mSyncColors[j]);
+                ys.Add(mSyncTargets[j]);
                 j++;
             }
+        }
+
+        /// <summary>
+        /// 这一列的小人按离跑道从近到远排，和聚拢之后的盘面同一套顺序
+        /// </summary>
+        /// <param name="x">列</param>
+        private void SortColumnByDistance(int x)
+        {
+            var views = mColumnViews[x];
+            var colors = mColumnColors[x];
+            var ys = mColumnYs[x];
+            for (var i = 1; i < views.Count; i++)
+            {
+                var view = views[i];
+                var color = colors[i];
+                var y = ys[i];
+                var dist = CellDistance(x, y);
+                var j = i;
+                while (j > 0)
+                {
+                    var prevY = ys[j - 1];
+                    var prevDist = CellDistance(x, prevY);
+                    if (prevDist < dist || (prevDist == dist && prevY <= y))
+                    {
+                        break;
+                    }
+
+                    views[j] = views[j - 1];
+                    colors[j] = colors[j - 1];
+                    ys[j] = prevY;
+                    j--;
+                }
+
+                views[j] = view;
+                colors[j] = color;
+                ys[j] = y;
+            }
+        }
+
+        /// <summary>
+        /// 这一格离跑道多远。没有算过距离时就用行号，和没跑道的关卡一致。
+        /// </summary>
+        private int CellDistance(int x, int y)
+        {
+            var distance = mLevel.RoadDistance;
+            if (distance == null || distance.Length != mLevel.CellCount)
+            {
+                return y;
+            }
+
+            return distance[mLevel.Index(x, y)];
+        }
+
+        /// <summary>
+        /// 新人从哪一侧进：1 是从上面，-1 是从下面（跑道在这一段的上沿时）
+        /// </summary>
+        private float DropSign(int x, int y)
+        {
+            var here = CellDistance(x, y);
+            var above = y + 1 < mLevel.Height && mLevel.CanStand(x, y + 1) ? CellDistance(x, y + 1) : -1;
+            var below = y - 1 >= 0 && mLevel.CanStand(x, y - 1) ? CellDistance(x, y - 1) : -1;
+            if (below > here)
+            {
+                return -1f;
+            }
+
+            if (above > here)
+            {
+                return 1f;
+            }
+
+            if (below < 0 && above >= 0)
+            {
+                return -1f;
+            }
+
+            return 1f;
         }
 
         /// <summary>
@@ -2777,6 +2980,32 @@ namespace SeeWho.Client
                 var height = mRoot != null ? mRoot.rect.height : 0f;
                 return height > 1f ? height : 1920f;
             }
+        }
+
+        /// <summary>
+        /// 40 格盘相对原来 20 格盘的倍数。车和吸附范围按这个放大，屏幕上的尺寸不变。
+        /// </summary>
+        private float BoardScale
+        {
+            get
+            {
+                if (mLevel == null || !mLevel.HasRoad || mLevel.Width <= 20)
+                {
+                    return 1f;
+                }
+
+                return mLevel.Width / 20f;
+            }
+        }
+
+        /// <summary>
+        /// 把“20 格盘上的几格”换成现在的像素
+        /// </summary>
+        /// <param name="cellsAt20">20 格盘上的格数</param>
+        /// <returns>像素</returns>
+        private float BoardPx(float cellsAt20)
+        {
+            return mCellSize * cellsAt20 * BoardScale;
         }
 
         /// <summary>
@@ -3075,7 +3304,7 @@ namespace SeeWho.Client
                 }
                 else
                 {
-                    var reachRows = Mathf.CeilToInt(ReachCells);
+                    var reachRows = Mathf.CeilToInt(ReachCells * BoardScale);
                     for (var y = 0; y < reachRows && y < mLevel.Height; y++)
                     {
                         for (var x = 0; x < mLevel.Width; x++)

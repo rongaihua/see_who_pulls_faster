@@ -16,6 +16,7 @@ namespace Tzxc.Common
         public int X;
         public int Y;
 
+        /// <summary>网格坐标。y=0 在顶部。</summary>
         public TzxcGridPoint(int x, int y)
         {
             X = x;

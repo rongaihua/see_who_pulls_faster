@@ -17,7 +17,7 @@ namespace SeeWho.Common
     /// <code>
     /// 文件头 12 字节：magic "SWLV" + 版本 u8 + 标志 u8 + 保留 u16 + 关卡数 u32
     /// 索引：每关 12 字节（id u32 / offset u32 / length u32）
-    /// 关卡数据：u8 width/height/colorCount/columns/visible/roadSize
+    /// 关卡数据：u8 width/height/colorCount/columns/visible/bgStyle
     ///           u16 deckCount/refillCount/pathCount/roadId
     ///           i8 cells[] / u8 roadCells[] / u8 deck[] / u8 refill[] / u16 roadPath[]
     /// </code>
@@ -178,7 +178,7 @@ namespace SeeWho.Common
             var colorCount = data[at + 2];
             var columns = data[at + 3];
             var visible = data[at + 4];
-            var roadSize = data[at + 5];
+            var bgStyle = data[at + 5];
             var deckCount = ReadU16(data, at + 6);
             var refillCount = ReadU16(data, at + 8);
             var pathCount = ReadU16(data, at + 10);
@@ -241,6 +241,7 @@ namespace SeeWho.Common
             {
                 Id = "real-" + id,
                 RoadId = roadId,
+                BgStyle = bgStyle <= 5 ? bgStyle : 0,
                 Width = width,
                 Height = height,
                 ColorCount = Math.Max(1, (int)colorCount),

@@ -62,8 +62,9 @@ namespace SeeWho.Client
                 return false;
             }
 
-            // 导出时球是随机铺的，这里让每列先落到底（跳过跑道格），避免空位夹在中间
-            Compact(result);
+            // 轨道图比 gate 折线长，先把车拉到路面尽头，再让人靠向跑道
+            result.FitPathToRoad();
+            result.Gather(result.Cells);
 
             if (!result.IsValid(out _))
             {
@@ -120,40 +121,5 @@ namespace SeeWho.Client
             return sPack;
         }
 
-        /// <summary>
-        /// 让每列的人落到底：从上往下读，跳过跑道格，再按槽位填回去
-        /// </summary>
-        /// <param name="level">关卡（原地改 Cells）</param>
-        private static void Compact(BallLevel level)
-        {
-            var cells = level.Cells;
-            var buffer = new System.Collections.Generic.List<int>();
-
-            for (var x = 0; x < level.Width; x++)
-            {
-                buffer.Clear();
-                for (var y = 0; y < level.Height; y++)
-                {
-                    var index = level.Index(x, y);
-                    if (!level.IsRoad(x, y) && cells[index] >= 0)
-                    {
-                        buffer.Add(cells[index]);
-                    }
-                }
-
-                for (var y = 0; y < level.Height; y++)
-                {
-                    if (!level.IsRoad(x, y))
-                    {
-                        cells[level.Index(x, y)] = -1;
-                    }
-                }
-
-                for (var i = 0; i < buffer.Count; i++)
-                {
-                    cells[level.Index(x, level.SlotY(x, i))] = buffer[i];
-                }
-            }
-        }
     }
 }

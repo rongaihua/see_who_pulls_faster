@@ -1,8 +1,9 @@
-//---------------------------------------------------------------------------------------
-// Copyright (c) rongaihua 2023-2030
+//---
+// Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
+// Date: 2026-12-03
 // Desc: 用关卡数据现画像素纹理（选关缩略图 + 游戏里的墙）
-//---------------------------------------------------------------------------------------
+//---
 
 using System.Collections.Generic;
 using Tzxc.Common;
@@ -17,6 +18,9 @@ namespace Tzxc.Client
     {
         private static readonly Dictionary<int, Texture2D> Cache = new Dictionary<int, Texture2D>();
 
+        /// <summary>
+        /// 一关一张缩略图，按关号缓存。空格透明，行序翻成纹理向上。
+        /// </summary>
         public static Texture2D Get(TzxcLevel level, byte[] palette)
         {
             if (Cache.TryGetValue(level.Number, out var cached))
@@ -46,6 +50,39 @@ namespace Tzxc.Client
             Cache[level.Number] = texture;
             return texture;
         }
+
+        /// <summary>
+        /// 入口销毁时清掉缩略图。缓存只活在这一次进游戏里，关掉要还原生纹理。
+        /// </summary>
+        public static void Clear()
+        {
+            foreach (var pair in Cache)
+            {
+                DestroyOwned(pair.Value);
+            }
+
+            Cache.Clear();
+        }
+
+        /// <summary>
+        /// 运行中 Destroy，编辑器里立刻销毁。
+        /// </summary>
+        internal static void DestroyOwned(Object owned)
+        {
+            if (owned == null)
+            {
+                return;
+            }
+
+            if (Application.isPlaying)
+            {
+                Object.Destroy(owned);
+            }
+            else
+            {
+                Object.DestroyImmediate(owned);
+            }
+        }
     }
 
     /// <summary>
@@ -55,25 +92,29 @@ namespace Tzxc.Client
     {
         public const int BlockSize = 4;
 
-        public Texture2D Texture { get; }
+        public Texture2D Texture => mTexture;
         public int Width { get; }
         public int Height { get; }
 
         private readonly byte[] mPalette;
-        private readonly Color32[] mPixels;
+        private Texture2D mTexture;
+        private Color32[] mPixels;
 
+        /// <summary>
+        /// 按关卡铺一张带斜角的墙纹理。像素先写在缓冲里。
+        /// </summary>
         public TzxcWallTexture(TzxcLevel level, byte[] palette)
         {
             Width = level.Width;
             Height = level.Height;
             mPalette = palette;
-            Texture = new Texture2D(Width * BlockSize, Height * BlockSize, TextureFormat.RGBA32, false)
+            mTexture = new Texture2D(Width * BlockSize, Height * BlockSize, TextureFormat.RGBA32, false)
             {
                 filterMode = FilterMode.Point,
                 wrapMode = TextureWrapMode.Clamp,
                 name = "Wall" + level.Number
             };
-            mPixels = new Color32[Texture.width * Texture.height];
+            mPixels = new Color32[mTexture.width * mTexture.height];
             for (var y = 0; y < Height; y++)
             {
                 for (var x = 0; x < Width; x++)
@@ -86,8 +127,19 @@ namespace Tzxc.Client
                 }
             }
 
-            Texture.SetPixels32(mPixels);
-            Texture.Apply(false, false);
+            mTexture.SetPixels32(mPixels);
+            mTexture.Apply(false, false);
+        }
+
+        /// <summary>
+        /// 关卡界面销毁时还掉这张运行时纹理。只丢掉 C# 引用不会释放显存。
+        /// </summary>
+        public void Release()
+        {
+            mPixels = null;
+            var texture = mTexture;
+            mTexture = null;
+            TzxcLevelTexture.DestroyOwned(texture);
         }
 
         /// <summary>
@@ -106,15 +158,26 @@ namespace Tzxc.Client
             Paint(x, y, color);
         }
 
+        /// <summary>
+        /// 把这一帧改过的像素一次上传。
+        /// </summary>
         public void Apply()
         {
-            Texture.SetPixels32(mPixels);
-            Texture.Apply(false, false);
+            if (mTexture == null || mPixels == null)
+            {
+                return;
+            }
+
+            mTexture.SetPixels32(mPixels);
+            mTexture.Apply(false, false);
         }
 
+        /// <summary>
+        /// 画一格 4×4。空格全透明，实格上沿亮、下沿和右边暗。
+        /// </summary>
         private void Paint(int x, int y, byte color)
         {
-            if (x < 0 || y < 0 || x >= Width || y >= Height)
+            if (mTexture == null || mPixels == null || x < 0 || y < 0 || x >= Width || y >= Height)
             {
                 return;
             }
@@ -149,7 +212,7 @@ namespace Tzxc.Client
                         value = px == size - 1 ? dark : baseColor;
                     }
 
-                    mPixels[(startY + py) * Texture.width + startX + px] = value;
+                    mPixels[(startY + py) * mTexture.width + startX + px] = value;
                 }
             }
         }

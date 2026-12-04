@@ -32,6 +32,9 @@ namespace Tzxc.Editor
         private static Action sAfterResources;
 
         [MenuItem("TiaoZhanXiaoChu/生成 TMP 字体")]
+        /// <summary>
+        /// 菜单入口：只确认字体，没有后续动作。
+        /// </summary>
         public static void Ensure()
         {
             EnsureThen(null);
@@ -60,6 +63,9 @@ namespace Tzxc.Editor
             }
         }
 
+        /// <summary>
+        /// 确认 TzxcFont 仍指向 Libra 字体，并且带描边材质。不在这里生成字库。
+        /// </summary>
         private static bool CreateFont()
         {
             var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(LibraFontPath);
@@ -79,6 +85,9 @@ namespace Tzxc.Editor
             return true;
         }
 
+        /// <summary>
+        /// TMP Mobile SDF 着色器能不能加载。
+        /// </summary>
         private static bool ShaderReady()
         {
             if (Shader.Find(MobileSdf) != null)
@@ -90,6 +99,9 @@ namespace Tzxc.Editor
             return shader != null && Shader.Find(MobileSdf) != null;
         }
 
+        /// <summary>
+        /// 导入 TMP 基础资源包。正在导时只记下 next，完成回调里再继续。
+        /// </summary>
         private static void ImportResources(Action next)
         {
             sAfterResources = next;
@@ -116,6 +128,9 @@ namespace Tzxc.Editor
             AssetDatabase.ImportPackage(file, false);
         }
 
+        /// <summary>
+        /// 导入成功后摘掉回调，下一帧再走 EnsureThen。
+        /// </summary>
         private static void OnResourcesImported(string packageName)
         {
             UnsubscribeImport();
@@ -124,6 +139,9 @@ namespace Tzxc.Editor
             EditorApplication.delayCall += () => EnsureThen(next);
         }
 
+        /// <summary>
+        /// 导入失败就丢掉排队的 next，避免后面在没字体的情况下继续。
+        /// </summary>
         private static void OnResourcesFailed(string packageName, string errorMessage)
         {
             UnsubscribeImport();
@@ -131,6 +149,9 @@ namespace Tzxc.Editor
             Debug.LogError("[Tzxc] TMP 基础资源导入失败：" + errorMessage);
         }
 
+        /// <summary>
+        /// 摘掉导入成功和失败的回调。
+        /// </summary>
         private static void UnsubscribeImport()
         {
             sImporting = false;
@@ -138,6 +159,9 @@ namespace Tzxc.Editor
             AssetDatabase.importPackageFailed -= OnResourcesFailed;
         }
 
+        /// <summary>
+        /// 这份字体资源里有没有描边宽度大于 0 的材质。
+        /// </summary>
         private static bool HasOutline(string assetPath)
         {
             var assets = AssetDatabase.LoadAllAssetsAtPath(assetPath);

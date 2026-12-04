@@ -37,6 +37,9 @@ namespace Tzxc.Client
         private static int sDailyIndex;
         private static bool sLoaded;
 
+        /// <summary>
+        /// 从 PlayerPrefs 读一次。道具没存过就用初始数量。
+        /// </summary>
         public static void Load()
         {
             if (sLoaded)
@@ -85,6 +88,9 @@ namespace Tzxc.Client
             Save();
         }
 
+        /// <summary>
+        /// 把当前进度写回 PlayerPrefs。
+        /// </summary>
         public static void Save()
         {
             PlayerPrefs.SetInt(Prefix + "coins", Coins);
@@ -106,6 +112,9 @@ namespace Tzxc.Client
             PlayerPrefs.Save();
         }
 
+        /// <summary>
+        /// 距离下一点体力的秒数。满体力或还没开始倒计时返回 0。
+        /// </summary>
         public static int SecondsUntilRecover()
         {
             if (Hearts >= MaxHearts || sNextRecoverUnix <= 0)
@@ -164,6 +173,9 @@ namespace Tzxc.Client
             return changed;
         }
 
+        /// <summary>
+        /// 金币够才扣。不够返回 false，余额不动。
+        /// </summary>
         public static bool SpendCoins(int amount)
         {
             if (Coins < amount)
@@ -176,12 +188,18 @@ namespace Tzxc.Client
             return true;
         }
 
+        /// <summary>
+        /// 加金币，结果不会低于 0。
+        /// </summary>
         public static void AddCoins(int amount)
         {
             Coins = Mathf.Max(0, Coins + amount);
             Save();
         }
 
+        /// <summary>
+        /// 扣一点体力。扣完不满时开始 15 分钟倒计时。
+        /// </summary>
         public static bool LoseHeart()
         {
             if (Hearts <= 0)
@@ -199,6 +217,9 @@ namespace Tzxc.Client
             return true;
         }
 
+        /// <summary>
+        /// 加体力，加满就停掉倒计时。
+        /// </summary>
         public static void AddHeart(int amount)
         {
             Hearts = Mathf.Clamp(Hearts + amount, 0, MaxHearts);
@@ -210,26 +231,33 @@ namespace Tzxc.Client
             Save();
         }
 
+        /// <summary>背包里有无人机才扣一个。</summary>
         public static bool TrySpendDrone()
         {
             return TrySpend(ref Drones);
         }
 
+        /// <summary>背包里有洗牌才扣一个。</summary>
         public static bool TrySpendShuffle()
         {
             return TrySpend(ref Shuffles);
         }
 
+        /// <summary>背包里有吸尘器才扣一个。</summary>
         public static bool TrySpendVacuum()
         {
             return TrySpend(ref Vacuums);
         }
 
+        /// <summary>背包里有加槽才扣一个。</summary>
         public static bool TrySpendAddSlot()
         {
             return TrySpend(ref AddSlots);
         }
 
+        /// <summary>
+        /// 商店或签到发道具。数量不会变成负数。
+        /// </summary>
         public static void AddItems(int drones, int shuffles, int vacuums, int addSlots)
         {
             Drones = Mathf.Max(0, Drones + drones);
@@ -239,6 +267,9 @@ namespace Tzxc.Client
             Save();
         }
 
+        /// <summary>
+        /// 每天领一次分享金币。今天领过返回 false。
+        /// </summary>
         public static bool TryClaimShare(out int coins)
         {
             coins = 0;
@@ -254,15 +285,15 @@ namespace Tzxc.Client
             return true;
         }
 
-        /// <summary>
-        /// 七天一轮：100 金、200 金、洗牌、无人机、150 金、200 金、吸尘器 + 加槽。
-        /// </summary>
         /// <summary>签到轮到第几天（0 起）</summary>
         public static int DailyIndex => sDailyIndex;
 
         /// <summary>今天是否已经签到</summary>
         public static bool DailyClaimedToday => sDailyDay == Today();
 
+        /// <summary>
+        /// 七天一轮：100 金、200 金、洗牌、无人机、150 金、200 金、吸尘器 + 加槽。今天领过返回 false。
+        /// </summary>
         public static bool TryClaimDaily(out string message)
         {
             var today = Today();
@@ -310,6 +341,9 @@ namespace Tzxc.Client
             return true;
         }
 
+        /// <summary>
+        /// 记下通关，并把解锁进度推到下一关。
+        /// </summary>
         public static void MarkCleared(int number, int levelIndex)
         {
             Cleared.Add(number);
@@ -321,6 +355,9 @@ namespace Tzxc.Client
             Save();
         }
 
+        /// <summary>
+        /// 金币、体力、道具和签到都回到初始。
+        /// </summary>
         public static void ResetProgress()
         {
             Coins = 1700;
@@ -339,6 +376,9 @@ namespace Tzxc.Client
             Save();
         }
 
+        /// <summary>
+        /// 数量大于 0 才减一并写盘。
+        /// </summary>
         private static bool TrySpend(ref int count)
         {
             if (count <= 0)
@@ -351,11 +391,13 @@ namespace Tzxc.Client
             return true;
         }
 
+        /// <summary>当前 UTC 秒，体力倒计时用。</summary>
         private static int NowUnix()
         {
             return (int)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         }
 
+        /// <summary>本地日期，形如 20261203，签到和分享按天去重。</summary>
         private static int Today()
         {
             var now = DateTime.Now;

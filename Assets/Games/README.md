@@ -17,16 +17,15 @@ Assets/
       Resources/<游戏名>/     运行时 Resources.Load 的资源（图、字体、预制体）
       Res/                    按路径读的二进制 / 大资源（不进 Resources）
       README.md               这个游戏的说明
-  Shared/                     多个游戏共用的 Unity 侧代码和资源
 ```
 
 ## 约定
 
 1. **游戏文件只放 `Assets/Games/<游戏名>/`**。`Assets` 根下不再放具体游戏的
-   `Scenes/`、`Scripts/`、`Resources/`、`Res/`，根目录只留 `Games/` 和 `Shared/`。
+   `Scenes/`、`Scripts/`、`Resources/`、`Res/`，根目录只留 `Games/`。
 2. **每个游戏用自己的 asmdef**，命名用 `<游戏名小写>_common`、`<游戏名小写>_client`、
-   `<游戏名小写>_editor`。游戏之间不要互相引用；跨游戏复用的代码放
-   `Packages/my-game-libra`（纯 C#）或 `Assets/Shared`（Unity 侧）。
+   `<游戏名小写>_editor`。游戏之间不要互相引用；跨游戏复用的代码和资源放
+   `Packages/my-game-libra`。
 3. **Resources 的 key 用游戏名做前缀**，例如 `Resources.Load("SeeWho/Art/bg_level")`。
    `Resources` 目录可以放在游戏目录里，Unity 会合并所有 `Resources` 目录，key 仍按
    `Resources` 下面的子路径计算，所以不同游戏各用自己的前缀就不会撞名。
@@ -34,8 +33,8 @@ Assets/
    `Assets/Games/SeeWho/Res/Levels.bytes`。
 5. **工具按游戏分目录**：`Tools/<游戏名>/...`。离线工具引用游戏 Common 源码时用相对路径，
    例如 `..\..\..\Assets\Games\SeeWho\Scripts\Common\**\*.cs`。
-6. **一个游戏一个入口场景**，Build Settings 里只放当前要出的游戏的场景；多游戏共存时
-   各场景各自独立，不做隐式依赖。
+6. **一个游戏一个入口场景**，文件名是 `entry_<游戏名>.unity`。Build Settings 第 0 个是总入口
+   `Packages/com.rongaihua.my-game-libra/Res/Hub/Scenes/entry.unity`，后面再挂各游戏场景。游戏之间仍不互相引用，总入口只按场景名加载。
 7. 目录名、asmdef 名、命名空间统一用英文；显示名、注释、文档可以用中文。
 
 ## 新增一个游戏
@@ -51,7 +50,7 @@ Assets/
 ## 以后拆分工程
 
 1. 新建 Unity 工程，保留 `Packages/my-game-libra`（git submodule）。
-2. 把 `Assets/Games/<游戏名>` 拷到新工程同路径；如果用到 `Assets/Shared` 也一起拷。
+2. 把 `Assets/Games/<游戏名>` 拷到新工程同路径。共用部分已经在 `Packages/my-game-libra` 里。
 3. 把 `Tools/<游戏名>` 拷过去。
 4. Build Settings 只保留这个游戏的场景。
 5. 检查 asmdef 引用，去掉其他游戏的程序集和资源。
@@ -61,5 +60,6 @@ Assets/
 
 | 游戏 | 目录 | 入口场景 | 说明 |
 |---|---|---|---|
-| 看谁先上车（SeeWho） | `Assets/Games/SeeWho` | `Assets/Games/SeeWho/Scenes/entry.unity` | 见 `SeeWho/README.md` |
-| 挑战消除（TiaoZhanXiaoChu） | `Assets/Games/TiaoZhanXiaoChu` | `Assets/Games/TiaoZhanXiaoChu/Scenes/entry.unity` | 见 `TiaoZhanXiaoChu/README.md` |
+| 总入口 | `Packages/my-game-libra/Res/Hub` | `Packages/com.rongaihua.my-game-libra/Res/Hub/Scenes/entry.unity` | 启动场景，按钮进入各游戏 |
+| 看谁先上车（SeeWho） | `Assets/Games/SeeWho` | `Assets/Games/SeeWho/Scenes/entry_SeeWho.unity` | 见 `SeeWho/README.md` |
+| 挑战消除（TiaoZhanXiaoChu） | `Assets/Games/TiaoZhanXiaoChu` | `Assets/Games/TiaoZhanXiaoChu/Scenes/entry_TiaoZhanXiaoChu.unity` | 见 `TiaoZhanXiaoChu/README.md` |

@@ -89,6 +89,9 @@ namespace Tzxc.Common
             }
         }
 
+        /// <summary>
+        /// 读一关的格子和每列盒子。flags 最低位是问号，次位表示特殊盒。
+        /// </summary>
         private static TzxcLevel ReadLevel(BinaryReader reader)
         {
             var level = new TzxcLevel();

@@ -1,8 +1,9 @@
-//---------------------------------------------------------------------------------------
-// Copyright (c) rongaihua 2023-2030
+//---
+// Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
+// Date: 2026-12-03
 // Desc: 《挑战消除》的 uGUI 小工具
-//---------------------------------------------------------------------------------------
+//---
 
 using System.Collections.Generic;
 using TMPro;
@@ -21,6 +22,7 @@ namespace Tzxc.Client
         private static TMP_FontAsset sFont;
         private static readonly Material[] sOutlines = new Material[8];
         private static int sOutlineCount;
+        private static int sAssetOutlineCount;
         private static bool sOutlinesLoaded;
 
         public static readonly Color Green = new Color(0.37f, 0.79f, 0.24f);
@@ -55,6 +57,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 按名字从 Resources/Tzxc/Art 取图，取过的留下。缺图打一条警告。
+        /// </summary>
         public static Sprite Sprite(string name)
         {
             if (Sprites.TryGetValue(name, out var sprite))
@@ -72,6 +77,9 @@ namespace Tzxc.Client
             return sprite;
         }
 
+        /// <summary>
+        /// 建一个空的矩形节点。
+        /// </summary>
         public static RectTransform Rect(string name, Transform parent)
         {
             var go = new GameObject(name, typeof(RectTransform));
@@ -95,6 +103,9 @@ namespace Tzxc.Client
             return rect;
         }
 
+        /// <summary>
+        /// 按名字深度查找。预制接线用，找不到返回空。
+        /// </summary>
         public static Transform FindNamed(Transform root, string name)
         {
             if (root == null)
@@ -119,6 +130,9 @@ namespace Tzxc.Client
             return null;
         }
 
+        /// <summary>
+        /// 清掉旧监听再绑。需要点击音时先播再执行。
+        /// </summary>
         public static void BindClick(Button button, UnityAction action, bool playClick)
         {
             if (button == null || action == null)
@@ -138,6 +152,9 @@ namespace Tzxc.Client
             });
         }
 
+        /// <summary>
+        /// 带图的 Image。图有九宫边就切成 Sliced，默认不接射线。
+        /// </summary>
         public static Image Image(string name, Transform parent, string sprite, Color color)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image));
@@ -157,11 +174,17 @@ namespace Tzxc.Client
             return image;
         }
 
+        /// <summary>
+        /// 不带图的纯色块。
+        /// </summary>
         public static Image Solid(string name, Transform parent, Color color)
         {
             return Image(name, parent, null, color);
         }
 
+        /// <summary>
+        /// 普通文字，不描边。不换行，超出直接画出。
+        /// </summary>
         public static TextMeshProUGUI Text(string name, Transform parent, string content, int size, Color color,
             TextAnchor anchor = TextAnchor.MiddleCenter)
         {
@@ -181,12 +204,18 @@ namespace Tzxc.Client
             return text;
         }
 
+        /// <summary>
+        /// 带默认棕色描边的文字。
+        /// </summary>
         public static TextMeshProUGUI OutlinedText(string name, Transform parent, string content, int size, Color color,
             TextAnchor anchor = TextAnchor.MiddleCenter)
         {
             return OutlinedText(name, parent, content, size, color, OutlineBrown, anchor);
         }
 
+        /// <summary>
+        /// 指定描边色的文字。描边材质按颜色共用。
+        /// </summary>
         public static TextMeshProUGUI OutlinedText(string name, Transform parent, string content, int size, Color color,
             Color outline, TextAnchor anchor = TextAnchor.MiddleCenter)
         {
@@ -213,6 +242,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 图片按钮，点击自带音效。没有过渡动画。
+        /// </summary>
         public static Button Button(string name, Transform parent, string sprite, Color color, UnityAction onClick)
         {
             var image = Image(name, parent, sprite, color);
@@ -232,6 +264,9 @@ namespace Tzxc.Client
             return button;
         }
 
+        /// <summary>
+        /// 底图是 btn、上面铺一行描边文字的按钮。
+        /// </summary>
         public static Button TextButton(string name, Transform parent, string caption, Color color, int fontSize,
             UnityAction onClick)
         {
@@ -242,6 +277,9 @@ namespace Tzxc.Client
             return button;
         }
 
+        /// <summary>
+        /// 以父节点左上为原点摆位置，y 向下为正。
+        /// </summary>
         public static void TopLeft(RectTransform rect, float x, float y, float width, float height)
         {
             rect.anchorMin = new Vector2(0f, 1f);
@@ -251,6 +289,9 @@ namespace Tzxc.Client
             rect.sizeDelta = new Vector2(width, height);
         }
 
+        /// <summary>
+        /// 以父节点左上为参考，用中心点摆位置，y 向下为正。
+        /// </summary>
         public static void Center(RectTransform rect, float centerX, float centerY, float width, float height)
         {
             rect.anchorMin = new Vector2(0f, 1f);
@@ -260,6 +301,9 @@ namespace Tzxc.Client
             rect.sizeDelta = new Vector2(width, height);
         }
 
+        /// <summary>
+        /// 拉满父节点，四边可以留空。
+        /// </summary>
         public static void Stretch(RectTransform rect, float left = 0f, float top = 0f, float right = 0f, float bottom = 0f)
         {
             rect.anchorMin = Vector2.zero;
@@ -291,20 +335,20 @@ namespace Tzxc.Client
         }
 
         /// <summary>
-        /// 原版主页底：浅蓝渐变 + 一张重复小猪纹 RawImage，由材质滚动 UV。
+        /// 浅蓝渐变垫底，上面再铺一层滚动图案。图案由滚动组件自己抽。
         /// </summary>
         public static void PatternBackground(Transform parent, float width, float height)
         {
             var background = Image("PatternBg", parent, "pattern_bg", Color.white);
             Stretch(background.rectTransform);
+            PatternLayer(parent);
+        }
 
-            var texture = PatternTexture();
-            if (texture == null)
-            {
-                Debug.LogWarning("[Tzxc] 缺少 pattern_tile_repeat，无法生成滚动底纹");
-                return;
-            }
-
+        /// <summary>
+        /// 只铺滚动图案，不盖渐变。加载页用它叠在原画上面。
+        /// </summary>
+        public static void PatternLayer(Transform parent)
+        {
             var layerObject = new GameObject("Pattern", typeof(RectTransform), typeof(RawImage));
             var layer = (RectTransform)layerObject.transform;
             layer.SetParent(parent, false);
@@ -312,21 +356,12 @@ namespace Tzxc.Client
             var raw = layerObject.GetComponent<RawImage>();
             raw.raycastTarget = false;
             raw.color = Color.white;
-            var scroller = layerObject.AddComponent<TzxcPatternScroller>();
-            scroller.Bind(raw, texture);
+            layerObject.AddComponent<TzxcPatternScroller>();
         }
 
-        private static Texture2D PatternTexture()
-        {
-            var sprite = Resources.Load<Sprite>("Tzxc/Art/pattern_tile_repeat");
-            if (sprite != null)
-            {
-                return sprite.texture;
-            }
-
-            return Resources.Load<Texture2D>("Tzxc/Art/pattern_tile_repeat");
-        }
-
+        /// <summary>
+        /// Unity 的 TextAnchor 换成 TMP 对齐。
+        /// </summary>
         private static TextAlignmentOptions ToAlign(TextAnchor anchor)
         {
             switch (anchor)
@@ -343,6 +378,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 同色描边共用一张材质。没有就按字体材质克隆一份，槽满了退回字体原材质。
+        /// </summary>
         private static Material OutlineMaterial(Color outline)
         {
             LoadOutlines();
@@ -371,6 +409,44 @@ namespace Tzxc.Client
             return created;
         }
 
+        /// <summary>
+        /// 入口销毁时还掉运行时描边材质。Resources 里的材质只丢掉引用，不 Destroy。
+        /// </summary>
+        public static void ReleaseRuntime()
+        {
+            for (var i = sAssetOutlineCount; i < sOutlineCount; i++)
+            {
+                var material = sOutlines[i];
+                sOutlines[i] = null;
+                if (material == null)
+                {
+                    continue;
+                }
+
+                if (Application.isPlaying)
+                {
+                    Object.Destroy(material);
+                }
+                else
+                {
+                    Object.DestroyImmediate(material);
+                }
+            }
+
+            for (var i = 0; i < sAssetOutlineCount; i++)
+            {
+                sOutlines[i] = null;
+            }
+
+            sOutlineCount = 0;
+            sAssetOutlineCount = 0;
+            sOutlinesLoaded = false;
+            sFont = null;
+        }
+
+        /// <summary>
+        /// 先把 Resources 里做好的描边材质收进来。运行时新建的排在后面，销毁时只删后面这些。
+        /// </summary>
         private static void LoadOutlines()
         {
             if (sOutlinesLoaded)
@@ -384,8 +460,13 @@ namespace Tzxc.Client
             {
                 sOutlines[sOutlineCount++] = loaded[i];
             }
+
+            sAssetOutlineCount = sOutlineCount;
         }
 
+        /// <summary>
+        /// 描边色比较，留一点误差，避免同色再建一张材质。
+        /// </summary>
         private static bool SameColor(Color a, Color b)
         {
             return Mathf.Abs(a.r - b.r) < 0.004f
@@ -394,6 +475,9 @@ namespace Tzxc.Client
                 && Mathf.Abs(a.a - b.a) < 0.004f;
         }
 
+        /// <summary>
+        /// 调色板按下标取 RGB。越界给品红，方便发现错色。
+        /// </summary>
         public static Color PaletteColor(byte[] palette, int index)
         {
             var offset = index * 3;
@@ -405,11 +489,17 @@ namespace Tzxc.Client
             return new Color32(palette[offset], palette[offset + 1], palette[offset + 2], 255);
         }
 
+        /// <summary>
+        /// 按系数压暗或提亮，透明度不动。
+        /// </summary>
         public static Color Shade(Color color, float factor)
         {
             return new Color(color.r * factor, color.g * factor, color.b * factor, color.a);
         }
 
+        /// <summary>
+        /// 拆掉全部子节点。编辑器里立刻拆。
+        /// </summary>
         public static void Clear(Transform transform)
         {
             for (var i = transform.childCount - 1; i >= 0; i--)

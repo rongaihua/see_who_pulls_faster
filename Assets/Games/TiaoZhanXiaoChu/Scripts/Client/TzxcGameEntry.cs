@@ -1,8 +1,9 @@
-//---------------------------------------------------------------------------------------
-// Copyright (c) rongaihua 2023-2030
+//---
+// Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
+// Date: 2026-12-03
 // Desc: 《挑战消除》客户端入口：场景里的加载页走完进度再进主页
-//---------------------------------------------------------------------------------------
+//---
 
 using System.Collections;
 using System.IO;
@@ -14,7 +15,7 @@ using UnityEngine.UI;
 namespace Tzxc.Client
 {
     /// <summary>
-    /// 挂在 entry 场景的 Entry 物体上。场景里已经摆着加载页，进度走完再进主页。
+    /// 挂在 entry_TiaoZhanXiaoChu 场景的 Entry 物体上。场景里已经摆着加载页，进度走完再进主页。
     /// </summary>
     public sealed class TzxcGameEntry : MonoBehaviour
     {
@@ -87,6 +88,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 加载页和主画布同一套匹配：比 16:9 高锁宽度，更宽锁高度。
+        /// </summary>
         private void FitLoadingScaler()
         {
             if (mLoadingCanvas == null)
@@ -161,11 +165,17 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 编辑器预览用，直接打开加载页。
+        /// </summary>
         public void DebugShowLoading()
         {
             ShowLoading();
         }
 
+        /// <summary>
+        /// 场景里没有加载画布时，在主画布上现搭一张。
+        /// </summary>
         private void ShowLoading()
         {
             CloseViews();
@@ -190,6 +200,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 按关号找在包里的下标，没有返回 -1。
+        /// </summary>
         public int LevelIndex(int number)
         {
             if (Pack == null)
@@ -208,6 +221,9 @@ namespace Tzxc.Client
             return -1;
         }
 
+        /// <summary>
+        /// 下标不超过已解锁的最大关。
+        /// </summary>
         public bool IsLevelUnlocked(int index)
         {
             return index >= 0 && index <= TzxcPlayerData.MaxLevelIndex;
@@ -259,11 +275,17 @@ namespace Tzxc.Client
             mGame.Open(this, level, Pack.PaletteRgb);
         }
 
+        /// <summary>
+        /// 重开刚才那一关。
+        /// </summary>
         public void RestartLevel()
         {
             StartLevel(mLastLevel);
         }
 
+        /// <summary>
+        /// 有下一关就开，没有就回主页。
+        /// </summary>
         public void NextLevel()
         {
             if (Pack == null)
@@ -283,6 +305,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 当前关后面还有关。
+        /// </summary>
         public bool HasNextLevel()
         {
             var index = LevelIndex(mLastLevel);
@@ -297,6 +322,9 @@ namespace Tzxc.Client
             return SpawnView<T>(prefabName, Root);
         }
 
+        /// <summary>
+        /// 挂到指定父节点。没有预制就建一个空物体，Open 会把架子搭出来。
+        /// </summary>
         private T SpawnView<T>(string prefabName, Transform parent) where T : Component
         {
             var prefab = Resources.Load<T>("Tzxc/UI/" + prefabName);
@@ -322,6 +350,9 @@ namespace Tzxc.Client
             return go.GetComponent<T>();
         }
 
+        /// <summary>
+        /// 拆掉主画布下的主页、关卡和临时加载页。场景里的加载画布不在这里。
+        /// </summary>
         public void CloseViews()
         {
             mHome = null;
@@ -341,6 +372,9 @@ namespace Tzxc.Client
             StartCoroutine(ToastRoutine(message, seconds));
         }
 
+        /// <summary>
+        /// 提示条停一会儿再淡出。中途被拆掉就结束。
+        /// </summary>
         private IEnumerator ToastRoutine(string message, float seconds)
         {
             var size = ReferenceSize();
@@ -365,6 +399,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 运行中 Destroy，编辑器里立刻拆。
+        /// </summary>
         private static void Kill(GameObject go)
         {
             if (go == null)
@@ -384,6 +421,9 @@ namespace Tzxc.Client
 
         private int mRecoverShown = int.MinValue;
 
+        /// <summary>
+        /// 体力回点或倒计时秒数变了就刷新主页。框架也在这里 Tick。
+        /// </summary>
         private void Update()
         {
             if (TzxcPlayerData.ApplyRecover() || RecoverLabelChanged())
@@ -400,6 +440,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 距离下一点体力的秒数变了才刷新，避免每帧重画主页。
+        /// </summary>
         private bool RecoverLabelChanged()
         {
             if (mHome == null)
@@ -417,13 +460,21 @@ namespace Tzxc.Client
             return true;
         }
 
+        /// <summary>
+        /// 清掉入口持有的声音、缩略图、描边材质和框架。
+        /// </summary>
         private void OnDestroy()
         {
             sInstance = null;
             TzxcAudio.Clear();
+            TzxcLevelTexture.Clear();
+            TzxcUi.ReleaseRuntime();
             MyGame.G.Destroy();
         }
 
+        /// <summary>
+        /// 关卡包优先 Resources，再走资源管理器，最后读工程里的 Levels.bytes。
+        /// </summary>
         private void LoadPack()
         {
             if (Pack != null)
@@ -490,12 +541,18 @@ namespace Tzxc.Client
             return new Vector2(1920f * width / height, 1920f);
         }
 
+        /// <summary>
+        /// 比 16:9 更高，按高屏锁宽度。
+        /// </summary>
         private static bool ScreenIsTall()
         {
             var width = Mathf.Max(1, Screen.width);
             return Screen.height / (float)width >= 1920f / 1080f;
         }
 
+        /// <summary>
+        /// 建覆盖全屏的主画布。高屏锁宽，宽屏锁高。没有 EventSystem 就补一个。
+        /// </summary>
         private void SetupCanvas()
         {
             var go = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -524,6 +581,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 保证有主相机。界面走 Overlay，相机只负责纯色底。
+        /// </summary>
         private void SetupCamera()
         {
             var camera = Camera.main;

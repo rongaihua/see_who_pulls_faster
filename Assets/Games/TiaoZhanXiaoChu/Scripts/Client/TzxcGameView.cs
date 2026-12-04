@@ -1,8 +1,9 @@
-//---------------------------------------------------------------------------------------
-// Copyright (c) rongaihua 2023-2030
+//---
+// Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
+// Date: 2026-12-03
 // Desc: 《挑战消除》游戏界面：像素墙、车位、盒子队列、蚂蚁、道具、结算
-//---------------------------------------------------------------------------------------
+//---
 
 using System.Collections.Generic;
 using TMPro;
@@ -63,6 +64,8 @@ namespace Tzxc.Client
         private RectTransform mBoxRoot;
         private RectTransform mLinkRoot;
         private readonly List<Image> mLinkLines = new List<Image>();
+        private readonly List<int> mLinkGroupIds = new List<int>(8);
+        private readonly List<TzxcBoxView>[] mLinkBuckets = new List<TzxcBoxView>[256];
         private int mLinkUsed;
         private RectTransform mAntRoot;
         private RectTransform mFxRoot;
@@ -85,6 +88,7 @@ namespace Tzxc.Client
         private readonly HashSet<int> mReserved = new HashSet<int>();
         private readonly Image[] mSlotBacks = new Image[TzxcGame.SlotCount];
         private readonly GameObject[] mSlotLocks = new GameObject[TzxcGame.SlotCount];
+        private readonly TextMeshProUGUI[] mSlotLockCounts = new TextMeshProUGUI[TzxcGame.SlotCount];
 
         private TextMeshProUGUI mLevelText;
         private readonly TextMeshProUGUI[] mBoosterCounts = new TextMeshProUGUI[4];
@@ -182,6 +186,7 @@ namespace Tzxc.Client
             FitStage();
         }
 
+        /// <summary>根节点铺满父画布。</summary>
         private void StretchRoot()
         {
             var full = (RectTransform)transform;
@@ -192,6 +197,9 @@ namespace Tzxc.Client
             full.localScale = Vector3.one;
         }
 
+        /// <summary>
+        /// 舞台按当前画布高度居中。宽固定 1080。
+        /// </summary>
         private void FitStage()
         {
             mRoot = transform.Find("Stage") as RectTransform;
@@ -213,6 +221,9 @@ namespace Tzxc.Client
             EnsurePattern(1080f, 1920f);
         }
 
+        /// <summary>
+        /// 底纹不齐就拆掉重铺，渐变在下、滚动纹在上。
+        /// </summary>
         private void EnsurePattern(float width, float height)
         {
             var pattern = transform.Find("Pattern");
@@ -239,6 +250,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 先关掉再拆，避免编辑器里拆到一半还画一帧。
+        /// </summary>
         private static void DestroyPatternChild(Transform child)
         {
             if (child == null)
@@ -257,6 +271,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 把预制上的关卡字、设置、道具和车位接到这一局。
+        /// </summary>
         private void BindChrome()
         {
             mRoot = (RectTransform)transform.Find("Stage");
@@ -291,6 +308,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 给一颗道具徽章绑点击，并记下数量文字。
+        /// </summary>
         private void BindBooster(int index, UnityEngine.Events.UnityAction action)
         {
             var booster = TzxcUi.FindNamed(mRoot, "Booster" + index);
@@ -343,6 +363,9 @@ namespace Tzxc.Client
             TzxcUi.Center(sand, 540f, sandTop + height * 0.5f, 1722f, height);
         }
 
+        /// <summary>
+        /// 按这一关的宽高把纸、像素墙和相框铺进开口。墙不进预制。
+        /// </summary>
         private void BuildLevel()
         {
             var top = mRoot.Find("Top");
@@ -380,6 +403,9 @@ namespace Tzxc.Client
             frame.rectTransform.SetSiblingIndex(2);
         }
 
+        /// <summary>
+        /// 搭 9 个车位底。点击在 BindChrome 里再接。
+        /// </summary>
         private void BuildSlots(Transform parent)
         {
             for (var i = 0; i < TzxcGame.SlotCount; i++)
@@ -393,6 +419,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 锁着的车位变灰并显示剩余加槽数。
+        /// </summary>
         private void RefreshSlots()
         {
             for (var i = 0; i < TzxcGame.SlotCount; i++)
@@ -411,23 +440,20 @@ namespace Tzxc.Client
                     var count = TzxcUi.OutlinedText("Count", lockRoot, "", 24, new Color(1f, 0.95f, 0.5f));
                     TzxcUi.Center(count.rectTransform, 126f, 20f, 44f, 34f);
                     mSlotLocks[i] = lockRoot.gameObject;
+                    mSlotLockCounts[i] = count;
                 }
 
                 mSlotLocks[i].SetActive(!unlocked);
-                if (!unlocked)
+                if (!unlocked && mSlotLockCounts[i] != null)
                 {
-                    var labels = mSlotLocks[i].GetComponentsInChildren<TextMeshProUGUI>();
-                    foreach (var text in labels)
-                    {
-                        if (text.name == "Count")
-                        {
-                            text.text = TzxcPlayerData.AddSlots.ToString();
-                        }
-                    }
+                    mSlotLockCounts[i].text = TzxcPlayerData.AddSlots.ToString();
                 }
             }
         }
 
+        /// <summary>
+        /// 点锁着的车位，花一个加槽道具打开它。已经开着的不响应。
+        /// </summary>
         private void OnSlotClicked(int slot)
         {
             if (mFinished || mPaused)
@@ -460,6 +486,9 @@ namespace Tzxc.Client
             mEntry.Toast("解锁一个车位");
         }
 
+        /// <summary>
+        /// 同一联动组的罐子之间画线。用过的线留下，多出来的关掉。
+        /// </summary>
         private void RefreshLinks()
         {
             if (mLinkRoot == null || mGame == null)
@@ -467,8 +496,13 @@ namespace Tzxc.Client
                 return;
             }
 
+            for (var n = 0; n < mLinkGroupIds.Count; n++)
+            {
+                mLinkBuckets[mLinkGroupIds[n]].Clear();
+            }
+
+            mLinkGroupIds.Clear();
             mLinkUsed = 0;
-            var groups = new Dictionary<int, List<TzxcBoxView>>();
             for (var i = 0; i < mBoxViewList.Count; i++)
             {
                 var view = mBoxViewList[i];
@@ -478,20 +512,27 @@ namespace Tzxc.Client
                     continue;
                 }
 
-                if (!groups.TryGetValue(view.Box.LinkGroup, out var list))
+                var group = view.Box.LinkGroup;
+                var bucket = mLinkBuckets[group];
+                if (bucket == null)
                 {
-                    list = new List<TzxcBoxView>();
-                    groups[view.Box.LinkGroup] = list;
+                    bucket = new List<TzxcBoxView>(2);
+                    mLinkBuckets[group] = bucket;
                 }
 
-                list.Add(view);
+                if (bucket.Count == 0)
+                {
+                    mLinkGroupIds.Add(group);
+                }
+
+                bucket.Add(view);
             }
 
             // 联动就是联动：同一个 LinkGroup 的盆之间一直有线，方便一眼看到伙伴。
             // 能不能放仍然看队列位置，以及同一排有没有两个空车位。
-            foreach (var pair in groups)
+            for (var g = 0; g < mLinkGroupIds.Count; g++)
             {
-                var list = pair.Value;
+                var list = mLinkBuckets[mLinkGroupIds[g]];
                 for (var i = 0; i + 1 < list.Count; i++)
                 {
                     DrawLink(list[i].Center, list[i + 1].Center);
@@ -504,6 +545,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 在两点之间拉一条线。y 向下为正，旋转时要把 y 反过来。
+        /// </summary>
         private void DrawLink(Vector2 from, Vector2 to)
         {
             var line = RentLinkLine();
@@ -522,6 +566,9 @@ namespace Tzxc.Client
             line.transform.SetAsLastSibling();
         }
 
+        /// <summary>
+        /// 取一条闲置的联动线，不够再新建。
+        /// </summary>
         private Image RentLinkLine()
         {
             if (mLinkUsed < mLinkLines.Count)
@@ -536,6 +583,9 @@ namespace Tzxc.Client
             return image;
         }
 
+        /// <summary>
+        /// 这一关的每只盒子都建一个视图，位置等布局再摆。
+        /// </summary>
         private void BuildQueue()
         {
             foreach (var box in mGame.AllBoxes)
@@ -546,6 +596,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 搭一只罐子：影子、罐身、数字、问号和联动标记。
+        /// </summary>
         private TzxcBoxView CreateBoxView(TzxcBox box)
         {
             var root = TzxcUi.Rect("Box" + box.Id, mBoxRoot);
@@ -592,6 +645,9 @@ namespace Tzxc.Client
             return view;
         }
 
+        /// <summary>
+        /// 搭底栏一颗道具。数量文字留给开局再填。
+        /// </summary>
         private static void MakeBooster(Transform parent, int index, float x, float y, string icon, string label)
         {
             var holder = TzxcUi.Rect("Booster" + index, parent);
@@ -613,6 +669,9 @@ namespace Tzxc.Client
             TzxcUi.Center(count.rectTransform, 42f, 40f, 80f, 60f);
         }
 
+        /// <summary>
+        /// 开关无人机。打开时关掉吸尘器，并让队列露出前两行。
+        /// </summary>
         private void ToggleDrone()
         {
             if (mFinished || mPaused)
@@ -632,12 +691,18 @@ namespace Tzxc.Client
             RefreshQueueLayout();
         }
 
+        /// <summary>
+        /// 蚂蚁和出兵在 1 倍和 2 倍之间切换。不消耗道具。
+        /// </summary>
         private void ToggleSpeed()
         {
             mSpeed = mSpeed == 1 ? 2 : 1;
             UpdateHud();
         }
 
+        /// <summary>
+        /// 洗队列里的普通罐子，洗完刷新每只罐子的颜色和数字。
+        /// </summary>
         private void UseShuffle()
         {
             if (mFinished || mPaused)
@@ -668,6 +733,9 @@ namespace Tzxc.Client
             mEntry.Toast("洗牌完成");
         }
 
+        /// <summary>
+        /// 开关吸尘器。打开时关掉无人机，下一次点罐子才真正吸。
+        /// </summary>
         private void ToggleVacuum()
         {
             if (mFinished || mPaused)
@@ -687,6 +755,9 @@ namespace Tzxc.Client
             RefreshQueueLayout();
         }
 
+        /// <summary>
+        /// 点队列里的罐子。吸尘器、无人机优先；普通点击只放队首，联动要两个空位。
+        /// </summary>
         private void OnBoxClicked(TzxcBox box)
         {
             if (mFinished || mPaused || box == null || box.Released)
@@ -756,6 +827,9 @@ namespace Tzxc.Client
             RefreshQueueLayout();
         }
 
+        /// <summary>
+        /// 无人机把前两行的普通罐子直接放到空车位。联动罐子不能拿。
+        /// </summary>
         private void UseDrone(TzxcBox box)
         {
             if (box.Row > 1)
@@ -793,6 +867,9 @@ namespace Tzxc.Client
             UpdateHud();
         }
 
+        /// <summary>
+        /// 清掉这个颜色的像素和罐子，墙的上传留到这一帧结束。
+        /// </summary>
         private void UseVacuum(byte color)
         {
             var removed = new List<TzxcGridPoint>();
@@ -830,6 +907,9 @@ namespace Tzxc.Client
             mEntry.Toast("吸尘器清掉 " + count + " 格");
         }
 
+        /// <summary>
+        /// 运行中 Destroy，编辑器里立刻拆。
+        /// </summary>
         private static void Kill(GameObject go)
         {
             if (go == null)
@@ -847,26 +927,33 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>编辑器预览复活弹窗。</summary>
         public void DebugShowRevive()
         {
             ShowRevive();
         }
 
+        /// <summary>编辑器预览胜利结算。</summary>
         public void DebugShowWin()
         {
             ShowResult(true, 50);
         }
 
+        /// <summary>编辑器预览失败结算。</summary>
         public void DebugShowLose()
         {
             ShowResult(false, 0);
         }
 
+        /// <summary>编辑器预览暂停。</summary>
         public void DebugShowPause()
         {
             ShowSettings();
         }
 
+        /// <summary>
+        /// 暂停、结束或还没开局就不推时间。单帧最多按 0.05 秒算，避免卡顿一次走太远。
+        /// </summary>
         private void Update()
         {
             if (mPaused || mFinished || mGame == null)
@@ -943,6 +1030,9 @@ namespace Tzxc.Client
             DebugAdvance(seconds);
         }
 
+        /// <summary>
+        /// 一帧：罐子归位、联动线、出蚂蚁、蚂蚁和闪光，脏了的墙只上传一次。
+        /// </summary>
         private void Tick(float dt)
         {
             for (var i = mBoxViewList.Count - 1; i >= 0; i--)
@@ -986,6 +1076,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 每个车位上的罐子找一个目标并派出蚂蚁。目标格先预定，派出失败再还回去。
+        /// </summary>
         private void SpawnTick()
         {
             for (var slot = 0; slot < TzxcGame.SlotCount; slot++)
@@ -1010,7 +1103,11 @@ namespace Tzxc.Client
                     landView.Refresh(mPalette);
                 }
 
-                SpawnAnt(box, target, color);
+                if (!SpawnAnt(box, target, color))
+                {
+                    mReserved.Remove(key);
+                }
+
                 if (box.Released)
                 {
                     ReleaseView(box);
@@ -1018,11 +1115,14 @@ namespace Tzxc.Client
             }
         }
 
-        private void SpawnAnt(TzxcBox box, TzxcTarget target, byte color)
+        /// <summary>
+        /// 蚂蚁从罐子出发，经墙底入口走到目标。回程沿原路回到中间圆洞。
+        /// </summary>
+        private bool SpawnAnt(TzxcBox box, TzxcTarget target, byte color)
         {
             if (!mBoxViews.TryGetValue(box, out var view) || target == null || target.Path == null)
             {
-                return;
+                return false;
             }
 
             var ant = RentAnt();
@@ -1064,8 +1164,12 @@ namespace Tzxc.Client
             ant.Root.anchoredPosition = new Vector2(ant.Position.x, -ant.Position.y);
             ant.Root.SetAsLastSibling();
             mAnts.Add(ant);
+            return true;
         }
 
+        /// <summary>
+        /// 从池里取一只蚂蚁。没有就现做身体和脸，腿数组留空。
+        /// </summary>
         private TzxcAnt RentAnt()
         {
             if (mAntPool.Count > 0)
@@ -1151,6 +1255,9 @@ namespace Tzxc.Client
             };
         }
 
+        /// <summary>
+        /// 蚂蚁淡出后关节点并放回池，路径清空。
+        /// </summary>
         private void RecycleAnt(TzxcAnt ant)
         {
             if (ant.Root != null)
@@ -1163,6 +1270,9 @@ namespace Tzxc.Client
             mAntPool.Push(ant);
         }
 
+        /// <summary>
+        /// 沿路径走。走到终点开始回程，回到洞口后淡出并回收。
+        /// </summary>
         private void UpdateAnts(float dt)
         {
             for (var i = mAnts.Count - 1; i >= 0; i--)
@@ -1170,6 +1280,11 @@ namespace Tzxc.Client
                 var ant = mAnts[i];
                 if (ant.Root == null)
                 {
+                    if (!ant.Returning)
+                    {
+                        mReserved.Remove(ant.ReservedKey);
+                    }
+
                     mAnts.RemoveAt(i);
                     continue;
                 }
@@ -1276,6 +1391,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 吃掉目标格、闪一下，然后改走回程。预定的格子在这里还掉。
+        /// </summary>
         private void BeginReturn(TzxcAnt ant)
         {
             if (ant.Returning)
@@ -1307,6 +1425,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 罐子容量用完。视图先缩小再拆，不立刻从列表里拿掉。
+        /// </summary>
         private void ReleaseView(TzxcBox box)
         {
             TzxcAudio.PlayHole();
@@ -1325,6 +1446,9 @@ namespace Tzxc.Client
             CheckCapacityWarning();
         }
 
+        /// <summary>
+        /// 立刻拆掉一只罐子视图。吸尘器清颜色时用。
+        /// </summary>
         private void RemoveBoxView(TzxcBoxView view)
         {
             mBoxViewList.Remove(view);
@@ -1338,6 +1462,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 队列按列居中往下排。普通模式只显示可见行，无人机模式显示前两行。队首问号在这里揭开。
+        /// </summary>
         private void RefreshQueueLayout()
         {
             var columnCount = mGame.Queue.Length;
@@ -1385,6 +1512,9 @@ namespace Tzxc.Client
             RefreshSlotOverlay();
         }
 
+        /// <summary>
+        /// 车位底色：锁着发灰，占着偏暖，空着是米色。
+        /// </summary>
         private void RefreshSlotOverlay()
         {
             for (var i = 0; i < TzxcGame.SlotCount; i++)
@@ -1398,11 +1528,15 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>车位中心，y 向下为正。</summary>
         private Vector2 SlotPoint(int slot)
         {
             return new Vector2(SlotX[slot], mSlotY[slot]);
         }
 
+        /// <summary>
+        /// 刷新关号和四颗道具上的数字。加速显示的是倍数。
+        /// </summary>
         private void UpdateHud()
         {
             if (mLevelText != null)
@@ -1431,6 +1565,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 蚂蚁还在飞时不判负。走不动超过 2.5 秒，能复活就弹窗，否则失败。
+        /// </summary>
         private void CheckState(float step)
         {
             if (mFinished)
@@ -1479,6 +1616,9 @@ namespace Tzxc.Client
             Finish(false);
         }
 
+        /// <summary>
+        /// 结算一次。首通 50 金，重复通关 10 金，失败扣一点体力。
+        /// </summary>
         private void Finish(bool won)
         {
             if (mFinished)
@@ -1510,6 +1650,9 @@ namespace Tzxc.Client
             ShowResult(won, coins);
         }
 
+        /// <summary>
+        /// 卡住时的复活窗。关掉或回主页都按失败结算。
+        /// </summary>
         private void ShowRevive()
         {
             if (mFinished || mOverlay != null)
@@ -1544,6 +1687,9 @@ namespace Tzxc.Client
             TzxcUi.Center(close.image.rectTransform, 942f, 500f, 101f, 108f);
         }
 
+        /// <summary>
+        /// 花金币清掉卡住的车位。规则拒绝时把金币退回再判负。
+        /// </summary>
         private void ConfirmRevive()
         {
             if (mFinished)
@@ -1597,6 +1743,9 @@ namespace Tzxc.Client
             UpdateHud();
         }
 
+        /// <summary>
+        /// 关掉当前弹窗。没有弹窗就什么都不做。
+        /// </summary>
         private void CloseOverlay()
         {
             if (mOverlay == null)
@@ -1609,6 +1758,9 @@ namespace Tzxc.Client
             mOverlay = null;
         }
 
+        /// <summary>
+        /// 胜利给出下一关和回主页，失败给出重开和剩余体力。
+        /// </summary>
         private void ShowResult(bool won, int coins)
         {
             TzxcAudio.PlayPopup();
@@ -1663,6 +1815,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 暂停。声音、回主页、重开、下一关。关掉只恢复，不结算。
+        /// </summary>
         private void ShowSettings()
         {
             if (mFinished || mOverlay != null)
@@ -1708,12 +1863,36 @@ namespace Tzxc.Client
             TzxcUi.Center(close.image.rectTransform, 838.5f, 147f, 101f, 108f);
         }
 
+        /// <summary>
+        /// 先摘掉 RawImage 上的纹理，再释放墙纹理。只清引用不会还显存。
+        /// </summary>
+        private void OnDestroy()
+        {
+            if (mWallRaw != null)
+            {
+                mWallRaw.texture = null;
+                mWallRaw = null;
+            }
+
+            if (mWall != null)
+            {
+                mWall.Release();
+                mWall = null;
+            }
+        }
+
+        /// <summary>
+        /// 关掉暂停并继续这一局。
+        /// </summary>
         private void Resume()
         {
             CloseOverlay();
             mPaused = false;
         }
 
+        /// <summary>
+        /// 只剩一个空车位时响一次。这一局之后不再响。
+        /// </summary>
         private void CheckCapacityWarning()
         {
             if (mCapacityWarned || mGame == null)
@@ -1728,6 +1907,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 在吃掉的格子上放一团闪光。用过的光晕放回池。
+        /// </summary>
         private void AddFlash(int gridX, int gridY, Color color)
         {
             Image glow;
@@ -1748,6 +1930,9 @@ namespace Tzxc.Client
             mFx.Add(new TzxcFx { Image = glow, Time = 0f });
         }
 
+        /// <summary>
+        /// 闪光放大并淡出，0.25 秒后回收。
+        /// </summary>
         private void UpdateFx(float dt)
         {
             for (var i = mFx.Count - 1; i >= 0; i--)
@@ -1775,6 +1960,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 路径点离上一个不到 1 像素就不加，避免零长度线段。
+        /// </summary>
         private static void AddPoint(List<Vector2> points, Vector2 point)
         {
             if (points.Count > 0 && Vector2.Distance(points[points.Count - 1], point) < 1f)
@@ -1801,7 +1989,13 @@ namespace Tzxc.Client
             public bool Released;
             public bool Positioned;
             public float ReleaseTimer;
+            private int mShownCapacity = int.MinValue;
+            private bool mShownHidden;
+            private bool mShownLinked;
 
+            /// <summary>
+            /// 按隐藏、联动和容量刷新罐子。这三项没变就不改文字。
+            /// </summary>
             public void Refresh(byte[] palette)
             {
                 if (Box == null || Can == null)
@@ -1817,12 +2011,24 @@ namespace Tzxc.Client
                 Capacity.color = darkText ? new Color(0.12f, 0.1f, 0.14f) : Color.white;
                 TzxcUi.SetOutline(Capacity, darkText ? TzxcUi.OutlinePaper : TzxcUi.OutlineInk);
 
+                var linked = !hidden && Box.LinkGroup != 0;
+                if (mShownHidden == hidden && mShownLinked == linked && mShownCapacity == Box.Capacity)
+                {
+                    return;
+                }
+
+                mShownHidden = hidden;
+                mShownLinked = linked;
+                mShownCapacity = Box.Capacity;
                 Mark.color = Color.white;
                 Capacity.text = hidden ? string.Empty : Box.Capacity.ToString();
                 Mark.gameObject.SetActive(hidden);
-                Link.gameObject.SetActive(!hidden && Box.LinkGroup != 0);
+                Link.gameObject.SetActive(linked);
             }
 
+            /// <summary>
+            /// 飞向目标。离场时改成缩小，不再跟随位置。
+            /// </summary>
             public void UpdateLerp(float dt)
             {
                 if (Root == null)

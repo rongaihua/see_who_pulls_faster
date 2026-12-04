@@ -28,6 +28,9 @@ namespace Tzxc.Editor
             }
         }
 
+        /// <summary>
+        /// 生成入口场景、跑完全部关、出截图。批处理按失败关数退出。
+        /// </summary>
         public static void RunAll()
         {
             TzxcImportSettings.Ensure();

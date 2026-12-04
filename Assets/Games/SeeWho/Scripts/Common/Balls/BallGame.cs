@@ -12,8 +12,8 @@ namespace SeeWho.Common.Balls
 {
     /// <summary>
     /// 一局球堆游戏。
-    /// 规则：底下一排是“能被吸到”的球，把车放出去只吸底排同色的，吸完上面的球往下落。
-    /// 如果放出去的车一个都没吸到，这一次就白发了，所以要挑着放。
+    /// 规则：车沿跑道把旁边同色的人拉走。人按离跑道的远近聚拢，跑道两边各走各的，不穿过路面。
+    /// 没有跑道的老关卡仍然往盘底堆。
     /// </summary>
     public sealed class BallGame
     {
@@ -53,9 +53,19 @@ namespace SeeWho.Common.Balls
         public int RefillIndex { get; private set; }
 
         /// <summary>
-        /// 下落时临时存一列的颜色，避免每次分配
+        /// 原作补位只进第 10 到第 30 列（40 列宽的盘），按当前盘宽折算
         /// </summary>
-        private readonly List<int> mColumnBuffer = new List<int>();
+        private const int RefillColumnMin = 10;
+
+        /// <summary>
+        /// 原作补位列号的上界（含）
+        /// </summary>
+        private const int RefillColumnMax = 30;
+
+        /// <summary>
+        /// 原作盘面列数，用来把补位列号折到现在的宽度
+        /// </summary>
+        private const int RefillColumnSpan = 40;
 
         /// <summary>
         /// 造一局
@@ -103,6 +113,8 @@ namespace SeeWho.Common.Balls
                 }
             }
 
+            // 开局就靠向跑道，后面每次取人走的是同一套
+            level.Gather(game.Cells);
             return game;
         }
 
@@ -292,50 +304,44 @@ namespace SeeWho.Common.Balls
         }
 
         /// <summary>
-        /// 下落：每列把剩下的球堆到底部。跑道格跳过，人不会停在跑道上。
+        /// 下落：每列的人靠向跑道。跑道把一列切开，上下两段各靠各的，不穿过路面。
         /// </summary>
         private void Drop()
         {
-            for (var x = 0; x < Level.Width; x++)
-            {
-                mColumnBuffer.Clear();
-                for (var y = 0; y < Level.Height; y++)
-                {
-                    if (Level.IsRoad(x, y))
-                    {
-                        continue;
-                    }
-
-                    var color = Cells[Level.Index(x, y)];
-                    if (color >= 0)
-                    {
-                        mColumnBuffer.Add(color);
-                    }
-                }
-
-                for (var y = 0; y < Level.Height; y++)
-                {
-                    if (!Level.IsRoad(x, y))
-                    {
-                        Cells[Level.Index(x, y)] = -1;
-                    }
-                }
-
-                for (var i = 0; i < mColumnBuffer.Count; i++)
-                {
-                    Cells[Level.Index(x, Level.SlotY(x, i))] = mColumnBuffer[i];
-                }
-            }
+            Level.Gather(Cells);
         }
 
         /// <summary>
-        /// 从掉落队列往每列顶部补人，补到没空位或者队列发完
+        /// 从掉落队列补人。有跑道时只补进原作那一段列（40 列里的 10 到 30），补在队伍末尾。
         /// </summary>
         private void PullRefill()
         {
-            if (Level.Refill == null || Level.Refill.Length == 0)
+            if (Level.Refill == null || Level.Refill.Length == 0 || RefillIndex >= Level.Refill.Length)
             {
                 return;
+            }
+
+            if (Level.RoadDistance == null || Level.RoadDistance.Length != Level.CellCount)
+            {
+                Level.BuildRoadDistance();
+            }
+
+            var x0 = 0;
+            var x1 = Level.Width - 1;
+            if (Level.HasRoad)
+            {
+                x0 = Level.Width * RefillColumnMin / RefillColumnSpan;
+                x1 = Level.Width * RefillColumnMax / RefillColumnSpan;
+                if (x1 >= Level.Width)
+                {
+                    x1 = Level.Width - 1;
+                }
+
+                if (x0 > x1)
+                {
+                    x0 = 0;
+                    x1 = Level.Width - 1;
+                }
             }
 
             var placed = true;
@@ -343,16 +349,15 @@ namespace SeeWho.Common.Balls
             {
                 placed = false;
 
-                for (var x = 0; x < Level.Width && RefillIndex < Level.Refill.Length; x++)
+                for (var x = x0; x <= x1 && RefillIndex < Level.Refill.Length; x++)
                 {
-                    var slot = FirstEmptySlot(x);
-                    if (slot >= Level.SlotCount(x))
+                    var y = ClosestEmpty(x);
+                    if (y < 0)
                     {
                         continue;
                     }
 
-                    // 补在现有人的最上面一格；槽位跳过跑道格
-                    Cells[Level.Index(x, Level.SlotY(x, slot))] = Level.Refill[RefillIndex];
+                    Cells[Level.Index(x, y)] = Level.Refill[RefillIndex];
                     RefillIndex++;
                     placed = true;
                 }
@@ -360,20 +365,38 @@ namespace SeeWho.Common.Balls
         }
 
         /// <summary>
-        /// 某列从下往上第一个空槽。正常下落之后人总是占满前 N 个槽，就是 N。
+        /// 这一列里离跑道最近的空格。聚拢之后它就在队伍末尾。
         /// </summary>
-        private int FirstEmptySlot(int x)
+        /// <param name="x">列</param>
+        /// <returns>行号，没有空格返回 -1</returns>
+        private int ClosestEmpty(int x)
         {
-            var slots = Level.SlotCount(x);
-            for (var slot = 0; slot < slots; slot++)
+            var bestY = -1;
+            var bestDist = int.MaxValue;
+            var distance = Level.RoadDistance;
+
+            for (var y = 0; y < Level.Height; y++)
             {
-                if (Cells[Level.Index(x, Level.SlotY(x, slot))] < 0)
+                if (!Level.CanStand(x, y))
                 {
-                    return slot;
+                    continue;
+                }
+
+                var index = Level.Index(x, y);
+                if (Cells[index] >= 0)
+                {
+                    continue;
+                }
+
+                var dist = distance[index];
+                if (dist < bestDist || (dist == bestDist && y < bestY))
+                {
+                    bestDist = dist;
+                    bestY = y;
                 }
             }
 
-            return slots;
+            return bestY;
         }
 
         /// <summary>

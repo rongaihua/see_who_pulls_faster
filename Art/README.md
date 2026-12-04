@@ -28,7 +28,7 @@ git submodule update --init --recursive
 Assets/
   Games/                    每个游戏一个独立目录，以后可以整目录拆成单独工程
     SeeWho/                 《看谁先上车》
-      Scenes/               入口场景（entry.unity，由编辑器菜单生成）
+      Scenes/               游戏入口场景（entry_SeeWho.unity，由编辑器菜单生成）
       Scripts/
         Editor/             编辑器工具（seewho_editor）：入口场景、界面截图
         Client/             客户端逻辑（seewho_client）
@@ -103,11 +103,11 @@ python Tools/SeeWho/ArtExtract/extract_art.py Art/local/wx641f825d5dce9ea9/usr/g
 
 ## 入口场景
 
-打开工程后点菜单 **SeeWho/生成入口场景**，会生成 `Assets/Games/SeeWho/Scenes/entry.unity` 并加进 Build Settings。场景里只有一个挂着 `GameEntry` 的 Entry 物体，`GameEntry` 负责初始化 libra 的 `MyGame.G`、准备相机。
+打开工程后点菜单 **SeeWho/生成入口场景**，会生成 `Assets/Games/SeeWho/Scenes/entry_SeeWho.unity` 并加进 Build Settings。场景里只有一个挂着 `GameEntry` 的 Entry 物体，`GameEntry` 负责初始化 libra 的 `MyGame.G`、准备相机。
 
 现在启动流程是**两段**：
 
-1. **入口页直接序列化在 `entry.unity` 里**：全屏背景 `Assets/Games/SeeWho/Res/ui_texture/loading_bg.jpeg`（按 **Sprite** 导入）+ 标题“看谁先上车” + **开始游戏**按钮，都是场景里的 UI 物体，不运行时加载；
+1. **入口页直接序列化在 `entry_SeeWho.unity` 里**：全屏背景 `Assets/Games/SeeWho/Res/ui_texture/loading_bg.jpeg`（按 **Sprite** 导入）+ 标题“看谁先上车” + **开始游戏**按钮，都是场景里的 UI 物体，不运行时加载；
 2. 点开始后 `GameEntry.OnStartClicked()` 把入口画布 `SetActive(false)`，再 `CreateView() + View.ShowHome()`，出现原来的**第 N 关**主页（大巴士 + 绿色关卡按钮），再点那个按钮才真正开局。
 
 入口页用菜单 **SeeWho/生成入口场景**（`EntrySceneBuilder`）生成：背景、标题、按钮、EventSystem、相机都摆进场景，按钮的 `onClick` 用**持久化监听**指向 `GameEntry.OnStartClicked`，`GameEntry.mEntryCanvas` 也由它序列化好。
@@ -259,7 +259,7 @@ Unity.exe -batchmode -quit -projectPath <工程路径> -executeMethod SeeWho.Edi
 Unity.exe -batchmode -quit -projectPath <工程路径> -executeMethod SeeWho.Editor.UiPreview.CaptureEntry
 ```
 
-输出 `Preview/SeeWho/ui_entry.png`（读取 `entry.unity` 里的 EntryCanvas 渲染，不改场景）。
+输出 `Preview/SeeWho/ui_entry.png`（读取 `entry_SeeWho.unity` 里的 EntryCanvas 渲染，不改场景）。
 `ui_mid` 会先走几步、再把两辆车摆到盘内跑道上，方便检查车的大小和位置。
 
 > 预览工具里画布尺寸要**先**定成 1080×1920 再 `StartGame`：跑道折线的坐标是按画布尺寸算的，

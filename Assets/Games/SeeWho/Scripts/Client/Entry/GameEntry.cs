@@ -6,11 +6,12 @@
 //---------------------------------------------------------------------------------------
 
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace SeeWho.Client
 {
     /// <summary>
-    /// 客户端入口，挂在 entry 场景的 Entry 物体上。
+    /// 客户端入口，挂在 entry_SeeWho 场景的 Entry 物体上。
     /// 目前只负责初始化 libra 的 App 和准备相机，玩法后面再挂到 Main 模块上。
     /// </summary>
     public class GameEntry : MonoBehaviour
@@ -36,7 +37,7 @@ namespace SeeWho.Client
         public GameView View { get; private set; }
 
         /// <summary>
-        /// 入口页的画布（背景、标题、开始按钮都摆在这上面，序列化在 entry.unity 里）
+        /// 入口页的画布（背景、标题、开始按钮都摆在这上面，序列化在 entry_SeeWho.unity 里）
         /// </summary>
         [SerializeField]
         private GameObject mEntryCanvas;
@@ -49,6 +50,47 @@ namespace SeeWho.Client
             sInstance = this;
             MyGame.G.Init();
             SetupCamera();
+            EnsureHubBack();
+            PlayBgm();
+        }
+
+        /// <summary>
+        /// 车运的背景音乐。有选择用选择，没有就随机。声源跟着这个入口拆掉。
+        /// </summary>
+        private void PlayBgm()
+        {
+            var source = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = true;
+            source.spatialBlend = 0f;
+            source.clip = MyGame.HubBgm.Clip(MyGame.HubBgm.Game.SeeWho);
+            if (source.clip != null)
+            {
+                source.Play();
+            }
+        }
+
+        /// <summary>
+        /// 入口页左上角的返回。场景里没有这颗按钮时补一颗，点了回总入口。
+        /// </summary>
+        private void EnsureHubBack()
+        {
+            if (mEntryCanvas == null || mEntryCanvas.transform.Find("BackHub") != null)
+            {
+                return;
+            }
+
+            var start = mEntryCanvas.transform.Find("Start");
+            var startImage = start != null ? start.GetComponent<Image>() : null;
+            var sample = start != null ? start.GetComponentInChildren<Text>() : null;
+            var button = UiKit.CreateButton(mEntryCanvas.transform, "BackHub", "返回", 36,
+                new Color(0.10f, 0.13f, 0.20f, 0.92f),
+                startImage != null ? startImage.sprite : null,
+                Color.white,
+                sample != null ? sample.font : null,
+                MyGame.HubEntry.OpenHub);
+            UiKit.Place((RectTransform)button.transform, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f),
+                new Vector2(120f, -90f), new Vector2(180f, 78f));
         }
 
         /// <summary>

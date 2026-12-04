@@ -6,9 +6,12 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Games/SeeWho/Scenes/entry.unity
+    path: Packages/com.rongaihua.my-game-libra/Res/Hub/Scenes/entry.unity
+    guid: e5a0c7b28d1f4a6e9b3c0d5f7a8e2140
+  - enabled: 1
+    path: Assets/Games/SeeWho/Scenes/entry_SeeWho.unity
     guid: a6c4c3fd133520d4780a531c06aa1933
   - enabled: 1
-    path: Assets/Games/TiaoZhanXiaoChu/Scenes/entry.unity
+    path: Assets/Games/TiaoZhanXiaoChu/Scenes/entry_TiaoZhanXiaoChu.unity
     guid: 7024c09f501ccdb4097945d7c4736639
   m_configObjects: {}

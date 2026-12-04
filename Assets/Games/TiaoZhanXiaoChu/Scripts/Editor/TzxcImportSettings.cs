@@ -17,11 +17,17 @@ namespace Tzxc.Editor
     {
         public const string Folder = "Assets/Games/TiaoZhanXiaoChu/Resources/Tzxc/";
 
+        /// <summary>
+        /// 导入规则版本。改过九宫或压缩设置就加一，让 Unity 重新导入。
+        /// </summary>
         public override uint GetVersion()
         {
             return 3;
         }
 
+        /// <summary>
+        /// 挑战消除 Resources 下的图改成无压缩 Sprite。会拉大的框按九宫切。
+        /// </summary>
         private void OnPreprocessTexture()
         {
             if (!assetPath.StartsWith(Folder, StringComparison.Ordinal))
@@ -96,6 +102,9 @@ namespace Tzxc.Editor
     {
         private static bool sChecked;
 
+        /// <summary>
+        /// 还不是 Sprite 的图强制重导一次。这一次编辑器会话里只查一遍。
+        /// </summary>
         public static void Ensure()
         {
             if (sChecked)
@@ -130,6 +139,9 @@ namespace Tzxc.Editor
         }
 
         [InitializeOnLoadMethod]
+        /// <summary>
+        /// 编辑器加载完再检查导入，避免和资源刷新抢同一拍。
+        /// </summary>
         private static void OnLoad()
         {
             EditorApplication.delayCall += Ensure;

@@ -13,6 +13,9 @@ namespace Tzxc.Common
     /// </summary>
     public static class TzxcSimulator
     {
+        /// <summary>
+        /// 贪心放盒子、能吃就吃，卡住再用吸尘器，直到赢、走不动或步数用尽。
+        /// </summary>
         public static TzxcSimResult Run(TzxcLevel level, int maxSteps = 20000)
         {
             var result = new TzxcSimResult();
@@ -54,6 +57,9 @@ namespace Tzxc.Common
             return result;
         }
 
+        /// <summary>
+        /// 每个有罐子的车位找一个目标、预定格子、吃一格并扣容量。返回这一拍吃掉的格数。
+        /// </summary>
         private static int Step(TzxcGame game, HashSet<int> reserved)
         {
             var picks = 0;
@@ -84,6 +90,9 @@ namespace Tzxc.Common
             return picks;
         }
 
+        /// <summary>
+        /// 有空位就继续放队首。这一只被挡住就换一列，一列都放不下就停。
+        /// </summary>
         private static bool PlaceRound(TzxcGame game)
         {
             var placedAny = false;
@@ -134,6 +143,9 @@ namespace Tzxc.Common
             return placedAny;
         }
 
+        /// <summary>
+        /// 优先放当前空位入口能吃到的颜色，否则拿最靠前的普通队首。
+        /// </summary>
         private static TzxcBox ChooseFrontBox(TzxcGame game, int freeSlot)
         {
             TzxcBox fallback = null;
@@ -159,6 +171,9 @@ namespace Tzxc.Common
             return fallback;
         }
 
+        /// <summary>
+        /// 选一个车位上够不着、盘上还剩得最多的颜色吸掉。
+        /// </summary>
         private static bool TryVacuum(TzxcGame game, ref int vacuums)
         {
             var bestColor = -1;

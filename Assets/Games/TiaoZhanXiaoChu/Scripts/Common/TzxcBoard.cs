@@ -32,6 +32,9 @@ namespace Tzxc.Common
 
         private int mRemaining;
 
+        /// <summary>
+        /// 复制格子并按颜色建索引。寻路用的距离、堆和路径缓冲也在这里一次分好。
+        /// </summary>
         public TzxcBoard(TzxcLevel level)
         {
             mLevel = level;
@@ -67,16 +70,25 @@ namespace Tzxc.Common
         public int Height => mLevel.Height;
         public int Remaining => mRemaining;
 
+        /// <summary>
+        /// 这个颜色还剩几格。颜色越界返回 0。
+        /// </summary>
         public int RemainingOf(byte color)
         {
             return color < mRemainingByColor.Length ? mRemainingByColor[color] : 0;
         }
 
+        /// <summary>
+        /// 取颜色。越界当空格。
+        /// </summary>
         public byte ColorAt(int x, int y)
         {
             return mLevel.InBounds(x, y) ? mCells[y * mLevel.Width + x] : Empty;
         }
 
+        /// <summary>
+        /// 这一格是不是已经空了。越界也当空。
+        /// </summary>
         public bool IsRemoved(int x, int y)
         {
             return ColorAt(x, y) == Empty;
@@ -252,6 +264,9 @@ namespace Tzxc.Common
             return false;
         }
 
+        /// <summary>
+        /// 从底边空格做 Dijkstra。起点代价是离偏好入口的距离。
+        /// </summary>
         private void ComputeDistances(int preferredX, HashSet<int> reserved)
         {
             var width = mLevel.Width;
@@ -295,6 +310,9 @@ namespace Tzxc.Common
             }
         }
 
+        /// <summary>
+        /// 同代价先吃靠下的，再吃离入口近的，最后取更靠左的。
+        /// </summary>
         private static bool IsBetter(int cost, int y, int distance, int x, int bestCost, int bestY, int bestDistance, int bestX)
         {
             if (cost != bestCost)
@@ -316,6 +334,9 @@ namespace Tzxc.Common
             return x < bestX;
         }
 
+        /// <summary>
+        /// 相邻空格代价更低就更新距离并入堆。
+        /// </summary>
         private void Relax(int x, int y, int cost, int parent, HashSet<int> reserved)
         {
             if (x < 0 || y < 0 || x >= mLevel.Width || y >= mLevel.Height)
@@ -334,6 +355,9 @@ namespace Tzxc.Common
             HeapPush(index, cost);
         }
 
+        /// <summary>
+        /// 邻格可走时返回走到它的代价，不可走返回无穷大。
+        /// </summary>
         private int NeighbourCost(int x, int y, HashSet<int> reserved, out int neighbour)
         {
             neighbour = -1;
@@ -465,6 +489,9 @@ namespace Tzxc.Common
             return count;
         }
 
+        /// <summary>
+        /// 按代价入堆。缓冲不够就丢掉这一次，寻路仍用已有距离。
+        /// </summary>
         private void HeapPush(int node, int cost)
         {
             if (mHeapCount * 2 + 2 >= mHeapNodes.Length)
@@ -488,6 +515,9 @@ namespace Tzxc.Common
             }
         }
 
+        /// <summary>
+        /// 弹出代价最小的格子。
+        /// </summary>
         private int HeapPop(out int cost)
         {
             var node = mHeapNodes[0];
@@ -526,6 +556,9 @@ namespace Tzxc.Common
             return node;
         }
 
+        /// <summary>
+        /// 交换堆里两个节点和它们的代价。
+        /// </summary>
         private void Swap(int a, int b)
         {
             var node = mHeapNodes[a];

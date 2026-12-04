@@ -27,12 +27,12 @@ namespace SeeWho.Editor
         private const string PreviewDir = "Preview/SeeWho";
 
         /// <summary>
-        /// 渲染入口页：直接把 entry.unity 里的 EntryCanvas 渲染出来
+        /// 渲染入口页：直接把 entry_SeeWho.unity 里的 EntryCanvas 渲染出来
         /// </summary>
         [MenuItem("SeeWho/截入口页预览")]
         public static void CaptureEntry()
         {
-            const string scenePath = "Assets/Games/SeeWho/Scenes/entry.unity";
+            const string scenePath = "Assets/Games/SeeWho/Scenes/entry_SeeWho.unity";
             var existing = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(scenePath);
             var opened = !existing.IsValid();
             var scene = opened ? EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive) : existing;
@@ -53,7 +53,7 @@ namespace SeeWho.Editor
 
                 if (canvas == null)
                 {
-                    Debug.LogError("入口页：entry.unity 里没找到 EntryCanvas");
+                    Debug.LogError("入口页：entry_SeeWho.unity 里没找到 EntryCanvas");
                     return;
                 }
 

@@ -18,6 +18,9 @@ namespace Tzxc.Editor
         private const string MaterialPath = "Assets/Games/TiaoZhanXiaoChu/Resources/Tzxc/Materials/PatternScroll.mat";
 
         [MenuItem("TiaoZhanXiaoChu/生成滚动底纹材质")]
+        /// <summary>
+        /// 生成或覆盖 PatternScroll 材质，并绑上重复贴图。
+        /// </summary>
         public static void Build()
         {
             var shader = Resources.Load<Shader>("Tzxc/Shaders/PatternScroll");
@@ -49,6 +52,8 @@ namespace Tzxc.Editor
             material.SetTexture("_MainTex", tex);
             material.SetVector("_MainTex_ST", new Vector4(1f, 1f, 0f, 0f));
             material.SetVector("_Scroll", Vector4.zero);
+            material.SetFloat("_ScrollSpeed", 0.012f);
+            material.SetFloat("_ScrollAngle", 45f);
             EditorUtility.SetDirty(material);
             AssetDatabase.SaveAssets();
             Debug.Log("[Tzxc] 滚动底纹材质已生成：" + MaterialPath);

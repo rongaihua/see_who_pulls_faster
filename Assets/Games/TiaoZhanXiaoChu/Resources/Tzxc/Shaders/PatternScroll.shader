@@ -5,6 +5,9 @@ Shader "Tzxc/PatternScroll"
         [PerRendererData] _MainTex ("Pattern", 2D) = "white" {}
         _Color ("Tint", Color) = (1,1,1,1)
         _Scroll ("Scroll", Vector) = (0,0,0,0)
+        _ScrollSpeed ("速度", Float) = 0.012
+        _ScrollAngle ("角度", Range(0, 360)) = 45
+        [HideInInspector] _UnscaledTime ("Unscaled Time", Float) = 0
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
         _StencilOp ("Stencil Operation", Float) = 0
@@ -77,6 +80,9 @@ Shader "Tzxc/PatternScroll"
             fixed4 _TextureSampleAdd;
             float4 _ClipRect;
             float4 _Scroll;
+            float _ScrollSpeed;
+            float _ScrollAngle;
+            float _UnscaledTime;
 
             v2f vert(appdata_t v)
             {
@@ -85,7 +91,10 @@ Shader "Tzxc/PatternScroll"
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 o.worldPosition = v.vertex;
                 o.vertex = UnityObjectToClipPos(v.vertex);
-                o.texcoord = TRANSFORM_TEX(v.texcoord, _MainTex) + _Scroll.xy;
+                // 0 度往上，角度增大往左转。90 度是往左，45 度是左上。
+                float rad = radians(_ScrollAngle);
+                float2 dir = float2(sin(rad), -cos(rad));
+                o.texcoord = TRANSFORM_TEX(v.texcoord, _MainTex) + _Scroll.xy + dir * (_ScrollSpeed * _UnscaledTime);
                 o.color = v.color * _Color;
                 return o;
             }

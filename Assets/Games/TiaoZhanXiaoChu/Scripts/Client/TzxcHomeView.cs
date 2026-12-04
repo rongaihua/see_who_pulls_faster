@@ -42,6 +42,7 @@ namespace Tzxc.Client
             }
 
             FitStage();
+            EnsureHubBack();
             EnsurePattern();
             Bind();
             Refresh();
@@ -87,8 +88,12 @@ namespace Tzxc.Client
                 () => SetActiveTab(0));
             MakeTab(bottom, "Shop", "tab_shop", "tab_shop_on", "商店", 900f, 1798f, 2, ShowShop);
             FitStage();
+            EnsureHubBack();
         }
 
+        /// <summary>
+        /// 舞台按当前画布高度居中。宽固定 1080，高屏把多出来的高度留在舞台里。
+        /// </summary>
         private void FitStage()
         {
             var stage = transform.Find("Stage") as RectTransform;
@@ -104,6 +109,29 @@ namespace Tzxc.Client
             stage.sizeDelta = new Vector2(1080f, mCanvasH);
         }
 
+        /// <summary>
+        /// 主页右上角回总入口。预制里已经有这颗按钮就不再补。
+        /// </summary>
+        private void EnsureHubBack()
+        {
+            if (TzxcUi.FindNamed(transform, "BackHub") != null)
+            {
+                return;
+            }
+
+            var top = transform.Find("Stage/Top");
+            if (top == null)
+            {
+                return;
+            }
+
+            var back = TzxcUi.Button("BackHub", top, "btn_back_home", Color.white, null);
+            TzxcUi.Center(back.image.rectTransform, 977f, 163f, 128f, 128f);
+        }
+
+        /// <summary>
+        /// 根节点铺满父画布。
+        /// </summary>
         private void StretchRoot()
         {
             var full = (RectTransform)transform;
@@ -120,6 +148,9 @@ namespace Tzxc.Client
             EnsurePattern();
         }
 
+        /// <summary>
+        /// 底纹不齐就拆掉重铺，渐变在下、滚动纹在上。
+        /// </summary>
         private void EnsurePattern()
         {
             var pattern = transform.Find("Pattern");
@@ -146,6 +177,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 先关掉再拆，避免编辑器里拆到一半还画一帧。
+        /// </summary>
         private static void DestroyPatternChild(Transform child)
         {
             if (child == null)
@@ -164,6 +198,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 把预制上的按钮和文字接到这一次打开的入口上。
+        /// </summary>
         private void Bind()
         {
             mHeartText = FindText("HeartText");
@@ -172,6 +209,7 @@ namespace Tzxc.Client
             BindButton("DailyBadge", ClaimDaily);
             BindButton("Start", OnStartClicked);
             BindButton("Settings", ShowSettings);
+            BindButton("BackHub", MyGame.HubEntry.OpenHub);
             BindButton("Collect", ShowGallery);
             BindButton("Home", () => SetActiveTab(0));
             BindButton("Shop", ShowShop);
@@ -181,12 +219,18 @@ namespace Tzxc.Client
             SetActiveTab(0);
         }
 
+        /// <summary>
+        /// 按名字找文字。没有就返回空。
+        /// </summary>
         private TextMeshProUGUI FindText(string name)
         {
             var found = TzxcUi.FindNamed(transform, name);
             return found != null ? found.GetComponent<TextMeshProUGUI>() : null;
         }
 
+        /// <summary>
+        /// 记下底栏这一页的选中图和底图，后面切换只改这两份。
+        /// </summary>
         private void BindTabSelect(int index, string name)
         {
             var holder = transform.Find("Stage/Bottom/" + name);
@@ -201,18 +245,27 @@ namespace Tzxc.Client
             mTabBackgrounds[index] = bg != null ? bg.GetComponent<Image>() : null;
         }
 
+        /// <summary>
+        /// 按名字给按钮重绑点击，并播点击音。
+        /// </summary>
         private void BindButton(string name, UnityEngine.Events.UnityAction action)
         {
             var found = TzxcUi.FindNamed(transform, name);
             TzxcUi.BindClick(found != null ? found.GetComponent<Button>() : null, action, true);
         }
 
+        /// <summary>
+        /// 搭分享或签到那颗角标按钮。点击在 Bind 里再接。
+        /// </summary>
         private static void MakeBadge(RectTransform root, string name, string sprite, float x, float y)
         {
             var button = TzxcUi.Button(name, root, sprite, Color.white, null);
             TzxcUi.Center(button.image.rectTransform, x, y, 168f, 203f);
         }
 
+        /// <summary>
+        /// 搭底栏一页：底图、选中图和文字叠在同一个按钮上。
+        /// </summary>
         private void MakeTab(RectTransform root, string name, string bg, string selected, string label,
             float x, float y, int tab, UnityEngine.Events.UnityAction action)
         {
@@ -246,6 +299,9 @@ namespace Tzxc.Client
             mTabBackgrounds[tab] = bgImage;
         }
 
+        /// <summary>
+        /// 只亮当前这一页的选中图，其余换回未选底图。
+        /// </summary>
         private void SetActiveTab(int tab)
         {
             var names = new[] { "Home", "Collect", "Shop" };
@@ -278,6 +334,9 @@ namespace Tzxc.Client
 
         }
 
+        /// <summary>
+        /// 刷新体力数字和开始按钮上的关号。
+        /// </summary>
         public void Refresh()
         {
             if (mHeartText != null)
@@ -291,26 +350,35 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>编辑器预览商店。</summary>
         public void DebugShowShop()
         {
             ShowShop();
         }
 
+        /// <summary>编辑器预览签到。</summary>
         public void DebugShowDaily()
         {
             ShowDaily();
         }
 
+        /// <summary>编辑器预览图鉴。</summary>
         public void DebugShowGallery()
         {
             ShowGallery();
         }
 
+        /// <summary>
+        /// 从当前进度的那一关开始。
+        /// </summary>
         private void OnStartClicked()
         {
             mEntry.StartLevel(mEntry.CurrentLevelNumber);
         }
 
+        /// <summary>
+        /// 领今天的分享金币。领过就提示，不再加。
+        /// </summary>
         private void ClaimShare()
         {
             if (!TzxcPlayerData.TryClaimShare(out var coins))
@@ -324,11 +392,17 @@ namespace Tzxc.Client
             Refresh();
         }
 
+        /// <summary>
+        /// 打开签到面板，领取发生在面板里。
+        /// </summary>
         private void ClaimDaily()
         {
             ShowDaily();
         }
 
+        /// <summary>
+        /// 先关掉上一张弹窗，再铺一层挡住主页的遮罩。
+        /// </summary>
         private RectTransform CreateOverlay()
         {
             CloseOverlay();
@@ -340,6 +414,9 @@ namespace Tzxc.Client
             return panel.rectTransform;
         }
 
+        /// <summary>
+        /// 在遮罩正中放一张面板底图。
+        /// </summary>
         private RectTransform CreatePanel(RectTransform overlay, float width, float height)
         {
             var panel = TzxcUi.Image("Panel", overlay, "panel", Color.white);
@@ -348,6 +425,9 @@ namespace Tzxc.Client
             return panel.rectTransform;
         }
 
+        /// <summary>
+        /// 关掉当前弹窗，底栏回到主页。
+        /// </summary>
         private void CloseOverlay()
         {
             if (mOverlay != null)
@@ -360,6 +440,9 @@ namespace Tzxc.Client
             SetActiveTab(0);
         }
 
+        /// <summary>
+        /// 设置：声音开关和重置进度。
+        /// </summary>
         private void ShowSettings()
         {
             var overlay = CreateOverlay();
@@ -397,11 +480,15 @@ namespace Tzxc.Client
             TzxcUi.Center(close.image.rectTransform, 350f, 540f, 280f, 84f);
         }
 
+        /// <summary>声音按钮上的开/关文案。</summary>
         private static string SoundCaption()
         {
             return TzxcPlayerData.Sound ? "声音：开" : "声音：关";
         }
 
+        /// <summary>
+        /// 商店。六张卡，买的是无人机、洗牌、吸尘器。
+        /// </summary>
         private void ShowShop()
         {
             SetActiveTab(2);
@@ -425,6 +512,9 @@ namespace Tzxc.Client
             SetActiveTab(2);
         }
 
+        /// <summary>
+        /// 一张商品卡。金币不够不扣，买成后刷新金币数字。
+        /// </summary>
         private void AddShopCard(RectTransform overlay, TextMeshProUGUI coinText, float x, float y, string icon,
             string label, int count, int price, int drones, int shuffles, int vacuums, int addSlots)
         {
@@ -465,6 +555,9 @@ namespace Tzxc.Client
             });
         }
 
+        /// <summary>
+        /// 用一行文字按钮买道具。金币不够不扣。
+        /// </summary>
         private void AddShopButton(RectTransform panel, TextMeshProUGUI coinText, string caption, float y, int price,
             int drones, int shuffles, int vacuums, int addSlots)
         {
@@ -485,6 +578,9 @@ namespace Tzxc.Client
             TzxcUi.Center(button.image.rectTransform, 410f, y, 560f, 88f);
         }
 
+        /// <summary>
+        /// 图鉴。通关的显示缩略图，解锁未通的可以开打，没解锁的点了只提示。
+        /// </summary>
         private void ShowGallery()
         {
             SetActiveTab(1);
@@ -600,6 +696,9 @@ namespace Tzxc.Client
             SetActiveTab(1);
         }
 
+        /// <summary>
+        /// 七天签到。今天领过显示已领，否则点领取后重开这一页。
+        /// </summary>
         private void ShowDaily()
         {
             var overlay = CreateOverlay();
@@ -646,6 +745,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 一天的奖励卡。第七天是宽卡，并多一个加槽。已领过的盖上勾。
+        /// </summary>
         private static void AddDailyCard(Transform parent, int index, float x, float y, float width, float height,
             string icon, string reward, bool claimed)
         {
@@ -675,6 +777,9 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>
+        /// 看一关已经通关的图，也可以从这里再玩一次。
+        /// </summary>
         private void ShowPicture(Tzxc.Common.TzxcLevel level)
         {
             var overlay = CreateOverlay();

@@ -76,6 +76,9 @@ namespace Tzxc.Common
         private readonly List<TzxcBox> mAll = new List<TzxcBox>();
         private int mNextId;
 
+        /// <summary>
+        /// 按关卡把队列建好，并打开下排 5 个车位。
+        /// </summary>
         public TzxcGame(TzxcLevel level)
         {
             Level = level;
@@ -142,6 +145,9 @@ namespace Tzxc.Common
             return -1;
         }
 
+        /// <summary>
+        /// 已解锁且空着的车位数。
+        /// </summary>
         public int FreeSlotCount()
         {
             var count = 0;
@@ -156,6 +162,9 @@ namespace Tzxc.Common
             return count;
         }
 
+        /// <summary>
+        /// 这一列的队首。列越界或空列返回空。
+        /// </summary>
         public TzxcBox Front(int column)
         {
             return column >= 0 && column < Queue.Length && Queue[column].Count > 0 ? Queue[column][0] : null;
@@ -404,6 +413,9 @@ namespace Tzxc.Common
             return false;
         }
 
+        /// <summary>
+        /// 这一段已解锁车位里空着的个数。
+        /// </summary>
         private int FreeCount(int[] line, int start, int end)
         {
             var count = 0;
@@ -418,6 +430,9 @@ namespace Tzxc.Common
             return count;
         }
 
+        /// <summary>
+        /// 反复把空位紧后面的罐子往前挪，直到出现两个连续空位。
+        /// </summary>
         private bool OpenPair(int[] line, int start, int end, out int first, out int second)
         {
             while (true)
@@ -459,6 +474,9 @@ namespace Tzxc.Common
             }
         }
 
+        /// <summary>
+        /// 盒子落到车位上，队列行号清掉。
+        /// </summary>
         private void ApplyPlacement(TzxcBox box, int slot)
         {
             box.OnLand = true;
@@ -734,6 +752,9 @@ namespace Tzxc.Common
             return false;
         }
 
+        /// <summary>
+        /// 还没离场的盒子数，含队列和车位。
+        /// </summary>
         public int BoxesRemaining()
         {
             var count = 0;
@@ -748,6 +769,9 @@ namespace Tzxc.Common
             return count;
         }
 
+        /// <summary>
+        /// 这一组联动拆掉。0 表示本来就没有组。
+        /// </summary>
         private void BreakGroup(byte group)
         {
             if (group == 0)
@@ -764,6 +788,9 @@ namespace Tzxc.Common
             }
         }
 
+        /// <summary>
+        /// 队列变动后按当前顺序重写每只盒子的列和行。
+        /// </summary>
         private void RefreshRows()
         {
             for (var c = 0; c < Queue.Length; c++)
