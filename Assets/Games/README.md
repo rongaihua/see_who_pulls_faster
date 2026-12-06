@@ -63,3 +63,4 @@ Assets/
 | 总入口 | `Packages/my-game-libra/Res/Hub` | `Packages/com.rongaihua.my-game-libra/Res/Hub/Scenes/entry.unity` | 启动场景，按钮进入各游戏 |
 | 看谁先上车（SeeWho） | `Assets/Games/SeeWho` | `Assets/Games/SeeWho/Scenes/entry_SeeWho.unity` | 见 `SeeWho/README.md` |
 | 挑战消除（TiaoZhanXiaoChu） | `Assets/Games/TiaoZhanXiaoChu` | `Assets/Games/TiaoZhanXiaoChu/Scenes/entry_TiaoZhanXiaoChu.unity` | 见 `TiaoZhanXiaoChu/README.md` |
+| 公交大堵车（BusJam） | `Assets/Games/BusJam` | `Assets/Games/BusJam/Scenes/entry_BusJam.unity` | 见 `BusJam/README.md` |

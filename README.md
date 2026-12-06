@@ -8,6 +8,7 @@ Unity 多游戏复刻练习工程（Unity 2022.3 + uGUI）。
 |---|---|---|
 | 看谁先上车（SeeWho） | `Assets/Games/SeeWho` | 点巴士吸同色球，复刻原作 2000 关。见 `Assets/Games/SeeWho/README.md` |
 | 挑战消除（TiaoZhanXiaoChu） | `Assets/Games/TiaoZhanXiaoChu` | 放颜料罐、蚂蚁吃同色像素；830 关。见 `Assets/Games/TiaoZhanXiaoChu/README.md` |
+| 公交大堵车（BusJam） | `Assets/Games/BusJam` | 颜色分拣 + 停车场解谜，36 关。见 `Assets/Games/BusJam/README.md` |
 
 ## 约定
 

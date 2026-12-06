@@ -251,3 +251,9 @@ x86/
 !/Art/icon/**
 !/Art/packages
 !/Art/packages/**
+
+# BusJam play test output
+/busjam-playtest-*.png
+/busjam-playtest-result.txt
+/busjam-playtest.flag
+/busjam-hubtest-result.txt

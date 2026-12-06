@@ -1,0 +1,21 @@
+{
+    "name": "busjam_editor",
+    "rootNamespace": "BusJam.Editor",
+    "references": [
+        "busjam_client",
+        "busjam_common",
+        "MyGame.Shared",
+        "MyGame.Client"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
