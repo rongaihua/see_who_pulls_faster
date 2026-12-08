@@ -1,0 +1,21 @@
+{
+    "name": "littlerogue_editor",
+    "rootNamespace": "LittleRogue.Editor",
+    "references": [
+        "littlerogue_client",
+        "littlerogue_common",
+        "MyGame.Shared",
+        "MyGame.Client"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

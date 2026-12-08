@@ -8,6 +8,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using MyGame;
 
 namespace BusJam.Common
 {
@@ -102,8 +103,8 @@ namespace BusJam.Common
                 while (gaps > 0)
                 {
                     var arm = BusJamConst.MergeTurn(
-                        m.Streams[0].Length - m.Qi[0],
-                        m.Streams[1].Length - m.Qi[1]);
+                        QueueCursor.Remaining(m.Qi[0], m.Streams[0].Length),
+                        QueueCursor.Remaining(m.Qi[1], m.Streams[1].Length));
                     if (arm < 0 || gaps < BusJamConst.Row)
                     {
                         break;
@@ -111,8 +112,8 @@ namespace BusJam.Common
 
                     for (var lane = 0; lane < BusJamConst.Row; lane++)
                     {
-                        m.Cnt[m.Streams[arm][m.Qi[arm]]]++;
-                        m.Qi[arm]++;
+                        var index = QueueCursor.Advance(ref m.Qi[arm]);
+                        m.Cnt[m.Streams[arm][index]]++;
                         gaps--;
                     }
 
@@ -129,15 +130,7 @@ namespace BusJam.Common
         /// <summary>宏观状态里的第一个空车位，没有返回 -1</summary>
         public static int FreeSpot(BusJamMacro m)
         {
-            for (var k = 0; k < m.Parked.Length; k++)
-            {
-                if (m.Parked[k] == null)
-                {
-                    return k;
-                }
-            }
-
-            return -1;
+            return GridLanding.FirstNull(m.Parked, m.Parked.Length);
         }
 
         /// <summary>

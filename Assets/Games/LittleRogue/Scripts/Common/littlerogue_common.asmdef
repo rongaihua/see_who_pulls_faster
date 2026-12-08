@@ -1,0 +1,14 @@
+{
+    "name": "littlerogue_common",
+    "rootNamespace": "LittleRogue.Common",
+    "references": ["MyGame.Shared"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

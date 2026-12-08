@@ -1,12 +1,13 @@
 //---------------------------------------------------------------------------------------
 // Copyright (c) rongaihua 2023-2030
 // Author: rongaihua
-// Date: 2026-11-13
+// Date: 2026-12-07
 // Desc: 球堆玩法的局面：吸球、下落、发车
 //---------------------------------------------------------------------------------------
 
 using System;
 using System.Collections.Generic;
+using MyGame;
 
 namespace SeeWho.Common.Balls
 {
@@ -263,20 +264,17 @@ namespace SeeWho.Common.Balls
         {
             get
             {
-                if (IsWin)
-                {
-                    return false;
-                }
-
+                var hasBus = false;
                 for (var i = 0; i < Stacks.Length; i++)
                 {
                     if (Stacks[i].Count > 0)
                     {
-                        return false;
+                        hasBus = true;
+                        break;
                     }
                 }
 
-                return true;
+                return Deadlock.IsStuck(IsWin, hasBus);
             }
         }
 
@@ -304,7 +302,7 @@ namespace SeeWho.Common.Balls
         }
 
         /// <summary>
-        /// 下落：每列的人靠向跑道。跑道把一列切开，上下两段各靠各的，不穿过路面。
+        /// 下落：和开局同一套聚拢。有跑道时在一整片空地里靠向跑道，不穿过路面。
         /// </summary>
         private void Drop()
         {
@@ -345,6 +343,7 @@ namespace SeeWho.Common.Balls
             }
 
             var placed = true;
+            var any = false;
             while (placed && RefillIndex < Level.Refill.Length)
             {
                 placed = false;
@@ -360,7 +359,14 @@ namespace SeeWho.Common.Balls
                     Cells[Level.Index(x, y)] = Level.Refill[RefillIndex];
                     RefillIndex++;
                     placed = true;
+                    any = true;
                 }
+            }
+
+            // 新来的人先落在某一列的空位上，再和原地的人一起靠向跑道
+            if (any)
+            {
+                Level.Gather(Cells);
             }
         }
 
@@ -371,32 +377,13 @@ namespace SeeWho.Common.Balls
         /// <returns>行号，没有空格返回 -1</returns>
         private int ClosestEmpty(int x)
         {
-            var bestY = -1;
-            var bestDist = int.MaxValue;
-            var distance = Level.RoadDistance;
-
-            for (var y = 0; y < Level.Height; y++)
-            {
-                if (!Level.CanStand(x, y))
-                {
-                    continue;
-                }
-
-                var index = Level.Index(x, y);
-                if (Cells[index] >= 0)
-                {
-                    continue;
-                }
-
-                var dist = distance[index];
-                if (dist < bestDist || (dist == bestDist && y < bestY))
-                {
-                    bestDist = dist;
-                    bestY = y;
-                }
-            }
-
-            return bestY;
+            return GridLanding.ClosestEmpty(
+                x,
+                Level.Height,
+                Level.Width,
+                Cells,
+                Level.RoadDistance,
+                Level.HasRoad ? Level.RoadCells : null);
         }
 
         /// <summary>

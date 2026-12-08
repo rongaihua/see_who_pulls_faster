@@ -1,7 +1,7 @@
 {
     "name": "tzxc_common",
     "rootNamespace": "Tzxc.Common",
-    "references": [],
+    "references": ["MyGame.Shared"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

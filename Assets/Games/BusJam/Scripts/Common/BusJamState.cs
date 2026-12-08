@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using MyGame;
 
 namespace BusJam.Common
 {
@@ -156,7 +157,7 @@ namespace BusJam.Common
         /// <summary>第 a 股人流还剩几个人</summary>
         public int StreamLeft(int arm)
         {
-            return Streams[arm].Length - Qi[arm];
+            return QueueCursor.Remaining(Qi[arm], Streams[arm].Length);
         }
 
         /// <summary>环上 + 两股人流一共还有多少人</summary>
@@ -174,15 +175,7 @@ namespace BusJam.Common
         /// <summary>当前的空车位，没了返回 -1</summary>
         public int FreeSpot()
         {
-            for (var k = 0; k < Parked.Length; k++)
-            {
-                if (Parked[k] == null)
-                {
-                    return k;
-                }
-            }
-
-            return -1;
+            return GridLanding.FirstNull(Parked, Parked.Length);
         }
 
         /// <summary>车头前方第一个挡路的格子，-1 表示畅通</summary>
@@ -333,17 +326,17 @@ namespace BusJam.Common
                 for (var lane = 0; lane < BusJamConst.Lanes; lane++)
                 {
                     var slot = r * BusJamConst.Lanes + lane;
-                    var color = Streams[arm][Qi[arm]];
+                    var taken = QueueCursor.Advance(ref Qi[arm]);
+                    var color = Streams[arm][taken];
                     Ring[slot] = color;
                     events.Add(new BusJamEvent
                     {
                         Type = BusJamEventType.Merge,
                         Arm = arm,
-                        Index = Qi[arm],
+                        Index = taken,
                         Slot = slot,
                         Color = color,
                     });
-                    Qi[arm]++;
                     Merges++;
                 }
             }
@@ -381,6 +374,14 @@ namespace BusJam.Common
                 return false;
             }
 
+            return Deadlock.IsStuck(false, HasProgress());
+        }
+
+        /// <summary>
+        /// 车位还没被未满的车占满，或者环上、人流里还有人能上去。
+        /// </summary>
+        private bool HasProgress()
+        {
             for (var i = 0; i < mStuckNeed.Length; i++)
             {
                 mStuckNeed[i] = false;
@@ -391,7 +392,7 @@ namespace BusJam.Common
                 var p = Parked[k];
                 if (p == null || p.Full)
                 {
-                    return false;
+                    return true;
                 }
 
                 mStuckNeed[Colors[p.Vid]] = true;
@@ -402,16 +403,11 @@ namespace BusJam.Common
                 var c = Ring[i];
                 if (c >= 0 && c < mStuckNeed.Length && mStuckNeed[c])
                 {
-                    return false;
+                    return true;
                 }
             }
 
-            if (RingCount() < BusJamConst.Capacity && (StreamLeft(0) > 0 || StreamLeft(1) > 0))
-            {
-                return false;
-            }
-
-            return true;
+            return RingCount() < BusJamConst.Capacity && (StreamLeft(0) > 0 || StreamLeft(1) > 0);
         }
 
         /// <summary>撤销用快照</summary>

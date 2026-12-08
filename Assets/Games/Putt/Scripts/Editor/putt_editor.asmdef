@@ -1,0 +1,21 @@
+{
+    "name": "putt_editor",
+    "rootNamespace": "Putt.Editor",
+    "references": [
+        "putt_client",
+        "putt_common",
+        "MyGame.Shared",
+        "MyGame.Client"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

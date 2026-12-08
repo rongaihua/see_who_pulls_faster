@@ -1597,7 +1597,7 @@ namespace Tzxc.Client
                 return;
             }
 
-            if (mGame.HasAnyMove(mReserved))
+            if (!mGame.IsStuck(mReserved))
             {
                 mStuckTimer = 0f;
                 return;

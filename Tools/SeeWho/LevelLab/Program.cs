@@ -1,7 +1,7 @@
 //---------------------------------------------------------------------------------------
 // Copyright (c) rongaihua 2023-2030
 // Author: rongaihua
-// Date: 2026-11-13
+// Date: 2026-12-07
 // Desc: 关卡核心的离线自检工具，不依赖 Unity，直接 dotnet run
 //---------------------------------------------------------------------------------------
 
@@ -307,7 +307,7 @@ namespace LevelLab
         }
 
         /// <summary>
-        /// 盘内跑道：跑道格永远不站人。取人之后这一段靠向跑道，不穿过路面；补位补在队尾。
+        /// 盘内跑道：跑道格永远不站人。同一片空地里的人靠向跑道，可以横着靠，不穿过路面。
         /// </summary>
         private static void TestBallRoadDropAndRefill()
         {
@@ -356,19 +356,26 @@ namespace LevelLab
             var game = BallGame.Create(level);
             Check("盘内跑道：开局路上没人", RoadEmpty(game));
             Check("盘内跑道：开局 4 个人", CountPeople(game) == 4);
+            // 最上排那个人横着靠到路肩，不再堆在自己那一列
+            Check("盘内跑道：开局靠到路肩",
+                game.Cells[level.Index(0, 2)] == 0 && game.Cells[level.Index(1, 2)] == 0 &&
+                game.Cells[level.Index(0, 3)] == -1 &&
+                game.Cells[level.Index(0, 0)] == 0 && game.Cells[level.Index(1, 0)] == 1);
 
-            // 取掉第 0 列最上面那个，下面的人不动、也不会掉到跑道上
-            Check("盘内跑道：取人成功", game.Take(0, 3));
+            // 取掉横过来的那个人。剩下的人留在路肩，不会掉到跑道上，也不会穿过跑道
+            Check("盘内跑道：取人成功", game.Take(1, 2));
             Check("盘内跑道：取完路上还是没人", RoadEmpty(game));
-            Check("盘内跑道：剩下的还在原位",
-                game.Cells[level.Index(0, 0)] == 0 && game.Cells[level.Index(0, 2)] == 0 &&
+            Check("盘内跑道：剩下的还在路肩",
+                game.Cells[level.Index(0, 0)] == 0 && game.Cells[level.Index(1, 0)] == 1 &&
+                game.Cells[level.Index(0, 2)] == 0 && game.Cells[level.Index(1, 2)] == -1 &&
                 game.Cells[level.Index(0, 3)] == -1);
             Check("盘内跑道：取完剩 3 个", CountPeople(game) == 3);
 
-            // 再取最下面那个：他在跑道下沿，上面那一段的人不过来
+            // 再取跑道下沿的人：上面那一片的人不过来
             Check("盘内跑道：取最下面成功", game.Take(0, 0));
             Check("盘内跑道：不穿过跑道",
-                game.Cells[level.Index(0, 0)] == -1 && game.Cells[level.Index(0, 1)] == -1 &&
+                game.Cells[level.Index(0, 0)] == 1 && game.Cells[level.Index(1, 0)] == -1 &&
+                game.Cells[level.Index(0, 1)] == -1 &&
                 game.Cells[level.Index(0, 2)] == 0 && game.Cells[level.Index(0, 3)] == -1);
 
             // 跑道在最上面。下面两个人，取走近跑道的那个，剩下的人往上靠
@@ -400,10 +407,18 @@ namespace LevelLab
                 RoadCells = upperRoad,
                 RoadPath = new[] { new RoadPoint(0f, 3f), new RoadPoint(2f, 3f), new RoadPoint(2f, 3f) },
             });
-            Check("盘内跑道：往上靠向跑道", toward.Take(0, 2) &&
+            // 开局两个人都已经横着靠到最上排。取走近跑道的那个，另一个留在路肩
+            Check("盘内跑道：开局就靠到最上排",
+                toward.Cells[toward.Level.Index(0, 2)] == 0 &&
+                toward.Cells[toward.Level.Index(1, 2)] == 1 &&
                 toward.Cells[toward.Level.Index(0, 0)] == -1 &&
-                toward.Cells[toward.Level.Index(0, 1)] == -1 &&
-                toward.Cells[toward.Level.Index(0, 2)] == 1);
+                toward.Cells[toward.Level.Index(0, 1)] == -1);
+            // 取走左边那个之后，右边的人补进空出来的路肩格子
+            Check("盘内跑道：往上靠向跑道", toward.Take(0, 2) &&
+                toward.Cells[toward.Level.Index(0, 2)] == 1 &&
+                toward.Cells[toward.Level.Index(1, 2)] == -1 &&
+                toward.Cells[toward.Level.Index(0, 0)] == -1 &&
+                toward.Cells[toward.Level.Index(0, 1)] == -1);
 
             // 补位：新来的人从这一列最上面进来
             var refillLevel = new BallLevel
@@ -423,14 +438,47 @@ namespace LevelLab
 
             var refillGame = BallGame.Create(refillLevel);
             Check("盘内跑道：补位前路上没人", RoadEmpty(refillGame));
-            Check("盘内跑道：补位取人成功", refillGame.Take(0, 3));
-            Check("盘内跑道：补位落在最上面",
-                refillGame.Cells[refillLevel.Index(0, 3)] == 1 &&
-                refillGame.Cells[refillLevel.Index(0, 1)] == -1);
-            Check("盘内跑道：第二列也补一个",
-                refillGame.Cells[refillLevel.Index(1, 1)] == -1 &&
-                refillGame.Cells[refillLevel.Index(1, 2)] == 1);
+            Check("盘内跑道：补位取人成功", refillGame.Take(0, 2));
+            // 新来的人先落在某一列的空位，再和原地的人一起靠到路肩，不留在更远的那一排
+            Check("盘内跑道：补位靠到路肩",
+                refillGame.Cells[refillLevel.Index(0, 2)] == 0 &&
+                refillGame.Cells[refillLevel.Index(1, 2)] == 1 &&
+                refillGame.Cells[refillLevel.Index(2, 2)] == 1 &&
+                refillGame.Cells[refillLevel.Index(0, 3)] == -1 &&
+                refillGame.Cells[refillLevel.Index(0, 0)] == 0 &&
+                refillGame.Cells[refillLevel.Index(1, 0)] == 1);
             Check("盘内跑道：补完路上还是没人", RoadEmpty(refillGame));
+            Check("盘内跑道：补完 5 个人", CountPeople(refillGame) == 5);
+
+            // 人站在弯路旁边，和路肩是同一片空地。聚拢后要靠到路肩，不能留在自己那一列
+            var pocketCells = new int[8];
+            for (var i = 0; i < pocketCells.Length; i++)
+            {
+                pocketCells[i] = -1;
+            }
+
+            pocketCells[1 * 4 + 3] = 2;
+            var pocketRoad = new int[8];
+            pocketRoad[0] = 1;
+            pocketRoad[4] = 1;
+            var pocket = BallGame.Create(new BallLevel
+            {
+                Id = "ball-road-pocket",
+                Width = 4,
+                Height = 2,
+                ColorCount = 3,
+                Columns = 1,
+                Visible = 1,
+                Cells = pocketCells,
+                Refill = new int[0],
+                Deck = new[] { new BusCard(2, 10) },
+                RoadCells = pocketRoad,
+                RoadPath = new[] { new RoadPoint(0f, 0f), new RoadPoint(0f, 1f), new RoadPoint(0f, 1f) },
+            });
+            Check("盘内跑道：弯路旁边的人靠到路肩",
+                pocket.Cells[pocket.Level.Index(1, 0)] == 2 &&
+                pocket.Cells[pocket.Level.Index(3, 1)] == -1);
+            Check("盘内跑道：弯路旁边没人站在路上", RoadEmpty(pocket));
         }
 
         /// <summary>

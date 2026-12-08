@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using MyGame;
 
 namespace SeeWho.Common.Balls
 {
@@ -404,13 +405,7 @@ namespace SeeWho.Common.Balls
                     }
                 }
 
-                for (var i = round.Count - 1; i > 0; i--)
-                {
-                    var j = random.Next(i + 1);
-                    var temp = round[i];
-                    round[i] = round[j];
-                    round[j] = temp;
-                }
+                MyGame.Shuffle.FisherYates(round, new RandomIndexRng(random));
 
                 for (var i = 0; i < round.Count; i++)
                 {

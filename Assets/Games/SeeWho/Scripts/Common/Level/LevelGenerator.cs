@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using MyGame;
 
 namespace SeeWho.Common.Level
 {
@@ -368,13 +369,7 @@ namespace SeeWho.Common.Level
         /// </summary>
         private static void Shuffle<T>(IList<T> list, Random random)
         {
-            for (var i = list.Count - 1; i > 0; i--)
-            {
-                var j = random.Next(i + 1);
-                var temp = list[i];
-                list[i] = list[j];
-                list[j] = temp;
-            }
+            MyGame.Shuffle.FisherYates(list, new RandomIndexRng(random));
         }
     }
 }

@@ -1,0 +1,14 @@
+{
+    "name": "shouta_common",
+    "rootNamespace": "ShouTa.Common",
+    "references": ["MyGame.Shared"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

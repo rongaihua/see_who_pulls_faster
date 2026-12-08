@@ -1,7 +1,7 @@
 //---------------------------------------------------------------------------------------
 // Copyright (c) rongaihua 2023-2030
 // Author: rongaihua
-// Date: 2026-11-13
+// Date: 2026-12-07
 // Desc: 球堆玩法的数据：球盘、车队
 //---------------------------------------------------------------------------------------
 
@@ -237,6 +237,16 @@ namespace SeeWho.Common.Balls
         private int[] mGatherSlotDist;
 
         /// <summary>
+        /// 这块空地有没有扫过。有跑道时按整盘复用，避免每次聚拢再分配
+        /// </summary>
+        private byte[] mGatherSeen;
+
+        /// <summary>
+        /// 扫空地用的队列
+        /// </summary>
+        private int[] mGatherQueue;
+
+        /// <summary>
         /// 把车行折线拉到轨道图的路面上。
         /// 图上的路比 gate 折线伸得更远，人贴着路头站，车在折线顶点就掉头，剩下的人永远进不了吸附范围。
         /// 只拉“最近点落在顶点上”的路面，路肩两侧不动，免得把已经贴着路的弯拉偏。进关时走一次。
@@ -455,8 +465,10 @@ namespace SeeWho.Common.Balls
         }
 
         /// <summary>
-        /// 人靠向跑道聚拢：每一列被跑道切成几段，段内的人占离跑道最近的格子，不穿过跑道。
-        /// 没有跑道时距离就是行号，效果和往盘底堆一样。
+        /// 人靠向跑道聚拢，不穿过跑道，也不穿过盘外空地。
+        /// 有跑道时，同一片能走通的空地里的人占离跑道最近的格子，可以横着靠过去。
+        /// 只在一列里掉的话，弯路旁边的人会一直停在自己那一列，车开到路肩也够不着。
+        /// 没有跑道时仍按列往盘底堆。
         /// </summary>
         /// <param name="cells">盘面，原地改</param>
         public void Gather(int[] cells)
@@ -471,8 +483,22 @@ namespace SeeWho.Common.Balls
                 BuildRoadDistance();
             }
 
-            EnsureGatherBuffers();
+            if (!HasRoad)
+            {
+                EnsureGatherBuffers(Height);
+                PackColumns(cells);
+                return;
+            }
 
+            EnsureGatherBuffers(CellCount);
+            PackOpenAreas(cells);
+        }
+
+        /// <summary>
+        /// 没有跑道：每一列的人往盘底堆
+        /// </summary>
+        private void PackColumns(int[] cells)
+        {
             for (var x = 0; x < Width; x++)
             {
                 var y = 0;
@@ -493,6 +519,91 @@ namespace SeeWho.Common.Balls
                     PackSegment(cells, x, y0, y);
                 }
             }
+        }
+
+        /// <summary>
+        /// 有跑道：每一片四连通的空地各自靠向跑道
+        /// </summary>
+        private void PackOpenAreas(int[] cells)
+        {
+            var count = CellCount;
+            for (var i = 0; i < count; i++)
+            {
+                mGatherSeen[i] = 0;
+            }
+
+            var width = Width;
+            for (var start = 0; start < count; start++)
+            {
+                if (mGatherSeen[start] != 0 || !CanStand(start % width, start / width))
+                {
+                    continue;
+                }
+
+                var slots = 0;
+                var people = 0;
+                var head = 0;
+                var tail = 0;
+                mGatherQueue[tail++] = start;
+                mGatherSeen[start] = 1;
+
+                while (head < tail)
+                {
+                    var index = mGatherQueue[head++];
+                    var x = index % width;
+                    var y = index / width;
+                    mGatherSlot[slots] = index;
+                    mGatherSlotDist[slots] = RoadDistance[index];
+                    slots++;
+
+                    var color = cells[index];
+                    if (color >= 0)
+                    {
+                        mGatherColor[people] = color;
+                        mGatherDist[people] = RoadDistance[index];
+                        mGatherY[people] = index;
+                        people++;
+                    }
+
+                    EnqueueStand(x + 1, y, ref tail);
+                    EnqueueStand(x - 1, y, ref tail);
+                    EnqueueStand(x, y + 1, ref tail);
+                    EnqueueStand(x, y - 1, ref tail);
+                }
+
+                SortByDistance(mGatherDist, mGatherY, mGatherColor, people);
+                SortByDistance(mGatherSlotDist, mGatherSlot, null, slots);
+
+                for (var i = 0; i < slots; i++)
+                {
+                    cells[mGatherSlot[i]] = -1;
+                }
+
+                for (var i = 0; i < people; i++)
+                {
+                    cells[mGatherSlot[i]] = mGatherColor[i];
+                }
+            }
+        }
+
+        /// <summary>
+        /// 空地四邻里还能站人、又没扫过的格子进队列
+        /// </summary>
+        private void EnqueueStand(int x, int y, ref int tail)
+        {
+            if ((uint)x >= (uint)Width || (uint)y >= (uint)Height || !CanStand(x, y))
+            {
+                return;
+            }
+
+            var index = Index(x, y);
+            if (mGatherSeen[index] != 0)
+            {
+                return;
+            }
+
+            mGatherSeen[index] = 1;
+            mGatherQueue[tail++] = index;
         }
 
         /// <summary>
@@ -547,20 +658,24 @@ namespace SeeWho.Common.Balls
         }
 
         /// <summary>
-        /// 聚拢用的暂存够一列的高度
+        /// 聚拢用的暂存。没跑道时一列就够，有跑道时要装下一整片空地。
         /// </summary>
-        private void EnsureGatherBuffers()
+        /// <param name="size">至少要能装下的格子数</param>
+        private void EnsureGatherBuffers(int size)
         {
-            if (mGatherColor != null && mGatherColor.Length >= Height)
+            if (mGatherColor != null && mGatherColor.Length >= size &&
+                mGatherSeen != null && mGatherSeen.Length >= size)
             {
                 return;
             }
 
-            mGatherColor = new int[Height];
-            mGatherDist = new int[Height];
-            mGatherY = new int[Height];
-            mGatherSlot = new int[Height];
-            mGatherSlotDist = new int[Height];
+            mGatherColor = new int[size];
+            mGatherDist = new int[size];
+            mGatherY = new int[size];
+            mGatherSlot = new int[size];
+            mGatherSlotDist = new int[size];
+            mGatherSeen = new byte[size];
+            mGatherQueue = new int[size];
         }
 
         /// <summary>

@@ -1,0 +1,18 @@
+{
+    "name": "wallkick_client",
+    "rootNamespace": "WallKick.Client",
+    "references": [
+        "wallkick_common",
+        "MyGame.Shared",
+        "MyGame.Client"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -64,3 +64,8 @@ Assets/
 | 看谁先上车（SeeWho） | `Assets/Games/SeeWho` | `Assets/Games/SeeWho/Scenes/entry_SeeWho.unity` | 见 `SeeWho/README.md` |
 | 挑战消除（TiaoZhanXiaoChu） | `Assets/Games/TiaoZhanXiaoChu` | `Assets/Games/TiaoZhanXiaoChu/Scenes/entry_TiaoZhanXiaoChu.unity` | 见 `TiaoZhanXiaoChu/README.md` |
 | 公交大堵车（BusJam） | `Assets/Games/BusJam` | `Assets/Games/BusJam/Scenes/entry_BusJam.unity` | 见 `BusJam/README.md` |
+| 连连看（LianLianKan） | `Assets/Games/LianLianKan` | `Assets/Games/LianLianKan/Scenes/entry_LianLianKan.unity` | 见 `LianLianKan/README.md` |
+| 小地牢（LittleRogue） | `Assets/Games/LittleRogue` | `Assets/Games/LittleRogue/Scenes/entry_LittleRogue.unity` | 见 `LittleRogue/README.md` |
+| 蹬墙（WallKick） | `Assets/Games/WallKick` | `Assets/Games/WallKick/Scenes/entry_WallKick.unity` | 见 `WallKick/README.md` |
+| 守塔（ShouTa） | `Assets/Games/ShouTa` | `Assets/Games/ShouTa/Scenes/entry_ShouTa.unity` | 见 `ShouTa/README.md` |
+| 推杆（Putt） | `Assets/Games/Putt` | `Assets/Games/Putt/Scenes/entry_Putt.unity` | 见 `Putt/README.md` |

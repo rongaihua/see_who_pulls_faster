@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------------------
 
 using System;
+using MyGame;
 
 namespace SeeWho.Common.Level
 {
@@ -84,15 +85,7 @@ namespace SeeWho.Common.Level
         /// <returns>空位下标</returns>
         public int FirstEmptyWaiting()
         {
-            for (var i = 0; i < Waiting.Length; i++)
-            {
-                if (Waiting[i] < 0)
-                {
-                    return i;
-                }
-            }
-
-            return -1;
+            return GridLanding.FirstEqual(Waiting, Waiting.Length, -1);
         }
 
         /// <summary>

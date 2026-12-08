@@ -5,13 +5,15 @@
 // Desc: 确定性随机数，和网页版 core.js 的 rng 逐位一致
 //---------------------------------------------------------------------------------------
 
+using MyGame;
+
 namespace BusJam.Common
 {
     /// <summary>
     /// mulberry32 的小变体。网页版用它生成关卡和洗牌，这里保持同样的序列，
     /// 这样同一个种子在 JS 和 C# 里会得到同一关、同一次洗牌。
     /// </summary>
-    public sealed class BusJamRng
+    public sealed class BusJamRng : IIndexRng
     {
         private uint mState;
 
@@ -43,6 +45,12 @@ namespace BusJam.Common
         public int Pick(int count)
         {
             return (int)(Next() * count);
+        }
+
+        /// <summary>[0, exclusiveUpper)，和 Pick 是同一次取数。</summary>
+        public int NextIndex(int exclusiveUpper)
+        {
+            return Pick(exclusiveUpper);
         }
     }
 }

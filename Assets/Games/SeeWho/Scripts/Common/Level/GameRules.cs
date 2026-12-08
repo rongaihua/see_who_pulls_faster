@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------------------
 
 using System;
+using MyGame;
 using System.Collections.Generic;
 
 namespace SeeWho.Common.Level
@@ -132,7 +133,7 @@ namespace SeeWho.Common.Level
         {
             var moves = new List<Move>();
 
-            if (state.QueueIndex < level.Passengers.Length)
+            if (QueueCursor.HasFront(state.QueueIndex, level.Passengers.Length))
             {
                 var color = level.Passengers[state.QueueIndex];
                 var canBoard = false;
@@ -192,7 +193,7 @@ namespace SeeWho.Common.Level
                         return false;
                     }
 
-                    state.QueueIndex++;
+                    QueueCursor.Advance(ref state.QueueIndex);
                     Board(state, level, move.Dock);
                     return true;
                 }
@@ -210,7 +211,7 @@ namespace SeeWho.Common.Level
                         return false;
                     }
 
-                    state.QueueIndex++;
+                    QueueCursor.Advance(ref state.QueueIndex);
                     state.Waiting[slot] = move.Color;
                     state.NormalizeWaiting();
                     return true;
@@ -243,7 +244,7 @@ namespace SeeWho.Common.Level
         /// <returns>通关为 true</returns>
         public static bool IsWin(LevelDefinition level, GameState state)
         {
-            return state.QueueIndex >= level.Passengers.Length && state.WaitingCount() == 0;
+            return !QueueCursor.HasFront(state.QueueIndex, level.Passengers.Length) && state.WaitingCount() == 0;
         }
 
         /// <summary>
@@ -254,7 +255,7 @@ namespace SeeWho.Common.Level
         /// <returns>死局为 true</returns>
         public static bool IsStuck(LevelDefinition level, GameState state)
         {
-            return !IsWin(level, state) && LegalMoves(level, state).Count == 0;
+            return Deadlock.IsStuck(IsWin(level, state), LegalMoves(level, state).Count > 0);
         }
 
         /// <summary>
@@ -262,7 +263,8 @@ namespace SeeWho.Common.Level
         /// </summary>
         private static bool IsQueueHead(GameState state, LevelDefinition level, int color)
         {
-            return state.QueueIndex < level.Passengers.Length && level.Passengers[state.QueueIndex] == color;
+            return QueueCursor.HasFront(state.QueueIndex, level.Passengers.Length)
+                   && level.Passengers[state.QueueIndex] == color;
         }
 
         /// <summary>

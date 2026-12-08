@@ -42,28 +42,32 @@
 
 ### 1.1 硬件
 
+> 2026-12-08 在本机重测。清单条目的评估日期仍是 2026-12-06。
+
 | 项目 | 实测值 | 对开发的影响 |
 |---|---|---|
-| CPU | Intel i7-4790 4C/8T @3.6GHz（2014） | 脚本编译、打 AssetBundle 慢 2~4 倍；2D 项目基本无感 |
-| 内存 | 16GB | 编辑器 4~6GB 尚可；开 3D 场景 + Rider + 浏览器会换页 |
-| 独显 | AMD R9 370，**2GB** 显存（GCN 1.0） | 2D/UGUI 完全够；3D 低模 1080p 够；HDRP、多光源 URP、实时 GI 不现实 |
-| 显卡驱动 | 26.20.12028.2（2019 年） | AMD 已停止 GCN 1.0 新驱动支持，是 Unity 2022.3 唯一的硬风险，建议升到该卡最后一版稳定版 |
-| 虚拟显示 | 存在 `OrayIddDriver`（向日葵虚拟显示器） | 远程桌面下 Game 视图掉帧、GPU 占用虚高，测性能会被误导 |
-| C 盘 | 剩 28.9GB | **项目与 Library 不要放 C 盘**，中等项目 Library 就 5~10GB |
-| D 盘 | 剩 737GB | 本工程在 D 盘，位置正确 |
+| CPU | Intel Core i9-12900KF，16 核（8P+8E）/ 24 线程，WMI 基频 3.2GHz（规格睿频至 5.2GHz） | 脚本编译、打 AssetBundle 可以当日常步骤；本工程这种 2D 体量没有 CPU 压力 |
+| 内存 | 48GB（3×16GB Micron DDR5-4800，当前运行 4000MT/s；可用约 47.7GB） | 编辑器、Rider、浏览器可以同时开；中等 3D 场景不用为内存腾空间 |
+| 独显 | NVIDIA GeForce RTX 3070，**8GB** 显存，PCIe 4.0 x16 | 2D/UGUI 余量很大；4K 下 URP 中等场景够用。HDRP、多盏实时光、实时 GI 在 4K 编辑器里要控规模 |
+| 显卡驱动 | 610.60（WDDM 32.0.16.1060，2026-06-09） | 现行 NVIDIA 驱动，和 Unity 2022.3 匹配 |
+| 显示 | 物理显示器 3840×2160；同时有 `OrayIddDriver` 17.1.58.818（向日葵虚拟显示器，2022-11-15） | 全分辨率 Game 视图本身就是 4K。远程桌面下再叠一层虚拟显示，帧数和 GPU 占用都会失真，不能用来测性能 |
+| C 盘 | 共 200GB，剩 47.4GB | **项目与 Library 不要放 C 盘**，中等项目 Library 就 5~10GB |
+| D 盘 | 共 752GB，剩 466GB（DATA1） | 空闲够用，本工程不在这 |
+| E 盘 | 共 1863GB，剩 1671GB | 空闲最多，适合放缓存和归档 |
+| F 盘 | 共 932GB，剩 731GB | 本工程在 `F:\Myself\Projects\see_who_pulls_faster`，位置正确 |
 
 ### 1.2 Unity
 
 | 项目 | 实测值 |
 |---|---|
-| 编辑器 | `D:\softs\Unity\Editor`（2022.3.62f3） |
-| 已装模块 | **Android**、**Windows Standalone** |
-| 未装模块 | **WebGL、iOS、Linux、macOS、UWP** |
+| 编辑器 | `F:\ProgramFiles\Editor`（2022.3.62f3） |
+| 已装模块 | **Android**、**iOS**、**Windows Standalone** |
+| 未装模块 | **WebGL、Linux、macOS、UWP** |
 
 两个直接后果：
 
-1. 想发网页试玩（itch.io 是最省事的曝光渠道）**必须先补装 WebGL Build Support**，约 1.5GB，D 盘有空间；
-2. 移动端只能 Android，iOS 现在做不了。
+1. 想发网页试玩（itch.io 是最省事的曝光渠道）**必须先补装 WebGL Build Support**，约 1.5GB，编辑器所在的 F 盘有空间；
+2. iOS 模块已经装上。本机是 Windows，签名安装包仍要在 Mac 上用 Xcode 编。
 
 ### 1.3 本工程架构（见 `Assets/Games/README.md`）
 
@@ -96,7 +100,7 @@
 | Adventure | 6 | 低（桌面冒险/太空模拟） | Endless Sky、Pioneer |
 | Business & Tycoon | 5 | 低（系统复杂度高） | OpenTTD、OpenRCT2、CorsixTH |
 | City-Building | 8 | 低中 | Cytopia、Julius |
-| First-Person | 36 | 低（3D，且本机吃力） | Doom、Quake、Wolfenstein 3D |
+| First-Person | 36 | 低（3D，和本工程 2D 合集方向不符） | Doom、Quake、Wolfenstein 3D |
 | **Platformers** | 12 | **中**（2D 机制可借鉴） | VVVVVV、Rigel Engine |
 | **Puzzle** | 3 | **最高**（体量小、算法清晰） | Whatajong、BlockOut II |
 | Racing | 12 | 低（3D 竞速劝退） | SuperTuxKart、Stunt Rally |
@@ -127,7 +131,7 @@
 - 表现层 `Scripts/Client` 用 UGUI + 对象池；
 - 关卡放 `Res/`，用 `ResPackSettings` 打包，避免进 Resources 撑内存。
 
-**周期**：单玩法 1~2 个月出成品版。
+**周期（一个人）**：单玩法 1~2 个月出成品版。由编码代理完成的重估见第 9 节。
 
 ### A2. 2D 回合制 Roguelike ⭐ 想要"耐玩"就选它
 
@@ -136,8 +140,8 @@
 - [Dungeon Crawl Stone Soup](https://github.com/crawl/crawl) — 体量过大，只用来查特定算法。`https://crawl.develz.org`
 - [Cataclysm: DDA](https://github.com/CleverRaven/Cataclysm-DDA) — 同上，需求驱动的巨型项目。
 
-**Unity 落地**：Tilemap + ScriptableObject 数据表 + 一个 Tick 调度器驱动所有 actor。全部 2D，2GB 显存无压力。
-**周期**：核心循环 2~3 周，战斗+物品 3~4 周，地图生成 2 周，存档+UI 2 周，内容填充 6~10 周。
+**Unity 落地**：Tilemap + ScriptableObject 数据表 + 一个 Tick 调度器驱动所有 actor。全部 2D，本机无压力。
+**周期（一个人）**：核心循环 2~3 周，战斗+物品 3~4 周，地图生成 2 周，存档+UI 2 周，内容填充 6~10 周。由编码代理完成的重估见第 9 节。
 
 ### A3. 2D 弹幕 / 俯视射击
 
@@ -145,13 +149,15 @@
 - [Hypersomnia](https://github.com/TeamHypersomnia/Hypersomnia) — 俯视竞技射击，**只学单机部分**，联机 netcode 是单人项目坟墓。`https://hypersomnia.io`
 
 **Unity 落地**：对象池 + 手写圆形碰撞（别用 MeshCollider 做弹幕）+ 固定步长模拟。
-**周期**：核心 3~4 周，关卡/Boss 6~8 周，打磨 4 周。
+**周期（一个人）**：核心 3~4 周，关卡/Boss 6~8 周，打磨 4 周。由编码代理完成的重估见第 9 节。
 
 ---
 
 ## 5. B 档：能做，但必须先砍到"一个人能填满"的规模
 
-| 品类 | 参考工程（含地址） | 落地要点 | 周期 |
+下表「周期」仍是一个人手写的日历。由编码代理完成、并砍到表里那个规模时，见第 9 节。
+
+| 品类 | 参考工程（含地址） | 落地要点 | 周期（一个人） |
 |---|---|---|---|
 | 2D 平台跳跃 | [VVVVVV](https://github.com/TerryCavanagh/VVVVVV)（重力翻转一个机制撑起整款游戏）、[Rigel Engine](https://github.com/lethal-guitar/RigelEngine)（2D 引擎结构清晰）、[DDraceNetwork](https://github.com/ddnet/ddnet)（合作平台跳跃+联机） | 代码不难，难在关卡产能：成熟 2D 平台要 40~80 关 | 3~4 个月 |
 | 塔防 / 迷你工厂 | [Server Survival](https://github.com/pshenok/server-survival)（Web 塔防，逻辑极干净）、[Mindustry](https://github.com/Anuken/Mindustry)（**单人开发**的活证据，Java/libGDX，2D 网格） | 砍到：一张图、10 种建筑、20 波 | 3~6 个月 |
@@ -170,8 +176,8 @@
 | 开放世界 RPG | [OpenMW](https://github.com/OpenMW/openmw)、[GemRB](https://gemrb.org)、[Veloren](https://github.com/veloren/veloren)、[Space Station 14](https://github.com/space-wizards/space-station-14) | 内容量工业级，单人做出来必然"空旷 Demo" |
 | Unity RPG 参考 | [Daggerfall Unity](https://github.com/Interkarma/daggerfall-unity)（`https://www.dfworkshop.net`） | **清单里唯一的 Unity 工程**，可读架构，但它是数据驱动的重制，需原版数据、代码量数十万行，抄不动 |
 | 3D 第三人称 | [Overgrowth](https://github.com/WolfireGames/overgrowth)、[OpenRW](https://github.com/rwengine/openrw)、[Lugaru](https://github.com/WolfireGames/lugaru) | 角色动画、镜头、关卡美术三样都要专业能力；Overgrowth 的程序化动画是 10 年积累 |
-| 3D 竞速 | [SuperTuxKart](https://github.com/supertuxkart/stk-code)、[Speed Dreams](https://forge.a-lec.org/xavi/speed-dreams-code)、[Stunt Rally](https://github.com/stuntrally/stuntrally3) | 载具物理 + 赛道美术 + AI 车手，2GB 显存也扛不住资产规模 |
-| 体素沙盒 | [Minosoft](https://github.com/bixilon/minosoft) | Unity 能做，但区块网格化、LOD、内存管理是专业级工程；16GB 内存做大地图易崩 |
+| 3D 竞速 | [SuperTuxKart](https://github.com/supertuxkart/stk-code)、[Speed Dreams](https://forge.a-lec.org/xavi/speed-dreams-code)、[Stunt Rally](https://github.com/stuntrally/stuntrally3) | 载具物理 + 赛道美术 + AI 车手，单人填不满这一套资产 |
+| 体素沙盒 | [Minosoft](https://github.com/bixilon/minosoft) | Unity 能做，但区块网格化、LOD、流式加载是专业级工程 |
 | 复古 FPS | [Doom](https://github.com/id-Software/DOOM)、[Quake](https://github.com/id-Software/Quake)、[Wolfenstein 3D](https://github.com/id-Software/wolf3d) | 代码门槛不高（id 官方开源），但关卡美术与敌人动画产能远大于代码 |
 
 ---
@@ -197,11 +203,79 @@ GPL 的规则是：发布衍生作品就得同样开源。做商业项目时正�
 
 ## 8. 执行建议
 
-1. **不要为这份清单开新游戏**。先用它优化现有三个游戏：把「死局检测 / 洗牌 / 网格落点 / 队列状态机」这四个轮子做进 `Packages/my-game-libra`，三个游戏共用。
-2. **想加第四款**，优先级：解谜（复用现有工具链，1~2 个月）> Roguelike（内容可生成，3~6 个月）> 弹幕（2~4 个月）。
-3. **补装 WebGL Build Support**（约 1.5GB，D 盘有空间），否则以后发网页试玩要返工。
-4. **升显卡驱动**到 R9 370 最后一版稳定版（现驱动 2019 年，是 2022.3 唯一硬风险）。
-5. **`Library`、`GI Cache`、`Package Cache` 全部指到 D 盘**，C 盘只剩 28.9GB。
+1. **四个轮子已经做完**（2026-12-08）。死局检测、洗牌、网格落点、队列游标在 `Packages/my-game-libra/Base/Core/Play/`，三个游戏改为调用，局面仍留在各自的字段上。
+2. **下一项是台球**，能打完的 8 球。推杆已经在 `Assets/Games/Putt/`。见第 9.8 节。
+3. **补装 WebGL Build Support**（约 1.5GB，编辑器在 F 盘，空间够），否则以后发网页试玩要返工。
+4. **测性能时避开向日葵远程桌面**（`OrayIddDriver` 仍在）。全分辨率 Game 视图已经是 4K，再叠虚拟显示，帧数和 GPU 占用都会失真。
+5. **`Library`、`GI Cache`、`Package Cache` 跟工程放 F 盘**。C 盘剩 47.4GB，不要指过去。
+
+---
+
+## 9. 若由编码代理完成：周期重估（2026-12-08）
+
+第 4、5 节的「月」是一个人从读源码、写逻辑、搭界面到自己试玩的日历。下面改成：**本仓库里的编码代理连续实现，你每完成一版玩一轮**。编译、改错、接到总入口都算在里面。你隔几天才看，墙钟会拉长，写代码的工作量不变。
+
+法律约束不变：读思路、重写，不把 C/Java 源码译进工程，不带原版素材。所以下面没有「把 Brogue 搬进 Unity」这一项，只有按那个规模重写一款小游戏。
+
+### 9.1 完成线对齐本仓库，不是商店包
+
+和 BusJam、挑战消除同一档，才叫成品：
+
+- `Scripts/Common` 纯逻辑，`Scripts/Client` 用 uGUI，`Scripts/Editor` 能批量验证；
+- 有主页、完整一局、胜负、本地存档，并挂进总入口；
+- 画面用运行时生成的图（BusJam 的圆角、色块、箭头这一档），不备原版切图；
+- 关卡要么生成后验证有解，要么写到下面写明的数量；
+- `uloop compile-check` 为 0 error。
+
+「可玩」是这条线的约四分之一：一个循环能打完，手感只过一轮。挑战消除那种对照原版一张张切图，不在这张表里；新游戏没有素材来源，硬要插画再另加一轮，不并进代码周期。
+
+### 9.2 重估
+
+| 项 | 一个人（原文） | 可玩 | 成品 | 仍然慢在哪 |
+|---|---|---|---|---|
+| 四个轮子进 `my-game-libra`（死局、洗牌、网格落点、队列状态机），并接回现有三个游戏 | 未单列，排在开新游戏之前 | 1~2 天（只抽出，带验证） | 3~5 天（三个游戏都改完并回归） | 三套现有规则语义不一样，接回去要逐个对关 |
+| 解谜，Whatajong 式连连看，约 50 个有解牌面，含洗牌 | 1~2 个月 | 2~3 天 | 1~1.5 周 | 点选手感、难度曲线 |
+| 2D 回合制 Roguelike，小体量：程序地牢、视野、8 种怪、15 件物品、约 8~12 层、死亡重开 | 3~6 个月 | 1 周 | 3~4 周 | 数值和「下一层还想不想玩」；不做 Brogue 那一本互动物 |
+| 2D 弹幕，竖屏，5 关 3 个 Boss，擦弹和残机，不做回放 | 2~4 个月 | 4~6 天 | 2~3 周 | 弹幕密了之后只能人眼看读不读得清 |
+| 2D 平台，一个机制撑住，约 20 关可读 | 3~4 个月（按 40~80 关） | 1 周 | 2~3 周 | 关要人玩才知道是不是好关；堆到 40 关再加 2~3 周 |
+| 塔防，1 张图、10 种建筑、20 波 | 3~6 个月 | 1 周 | 2 周 | 伤害和经济数值 |
+| 迷你高尔夫，18 洞 | 含在台球 2~3 个月里 | 4~6 天 | 1.5~2 周 | 洞型好不好玩 |
+| 台球，能打完的 8 球 | 2~3 个月 | 1 周 | 2~3 周 | 库边、摩擦、旋转，手感不跟代码量走 |
+| 俯视竞速，8 条赛道 | 3~5 个月 | 1 周 | 2~3 周 | 车的加速和碰撞手感 |
+| 等距经营，砍成一张图的玩具 | 6~12 个月 | 2 周 | 4~6 周 | 系统能跑，仍容易空；不做 OpenTTD |
+| 回合制策略，小地图遭遇战，简单 AI | 6~12 个月 | 1.5~2 周 | 4~6 周 | AI 不平推，要连打几局 |
+
+C 档不改建议。寻路、编队、一局遭遇我可以在 2~4 周做出能跑的切片，做完仍是空场景，玩家预期也不是小游戏合集。周期变短不构成开工理由。
+
+### 9.3 顺序
+
+人手日历里，弹幕（2~4 个月）短于 Roguelike（3~6 个月），是因为关卡和 Boss 得一个人磨。代理实现时内容改由生成器和数据表填，这段差距消失。
+
+成品墙钟变成：解谜 1~1.5 周，弹幕 2~3 周，小体量 Roguelike 3~4 周。只追最短成品，弹幕快于 Roguelike。仍把 Roguelike 排在弹幕前面，是同样几周换来的重复可玩性更高，和第 8 节的优先级一致。
+
+开工顺序里，四个轮子、连连看、小地牢、蹬墙、守塔和推杆已完成。后面是：砍过范围的 B 档，先做台球。C 档不做。
+
+### 9.4 连连看
+
+成品已经接上（2026-12-08）：`Assets/Games/LianLianKan/`。主页、本地存档、50 个有解牌面，难度从 4×4 收到 6×7。`uloop compile-check` 为 0 error。编辑器菜单 `LianLianKan/验证全部关卡` 检查每一关都能摆开。
+
+### 9.5 小地牢
+
+成品已经接上（2026-12-08）：`Assets/Games/LittleRogue/`。十层程序地牢，视野，8 种怪，15 件物品，死亡重开，主页和本地存档，总入口有按钮。`uloop compile-check` 为 0 error。编辑器菜单 `LittleRogue/验证地牢` 确认 8 个种子都能从第一层走到第十层。
+
+### 9.6 蹬墙
+
+成品已经接上（2026-12-08）：`Assets/Games/WallKick/`。竖屏，唯一多出来的跳法是蹬墙。二十关，掉落和刺只重开这一关。主页、本地存档、总入口有按钮。`uloop compile-check` 为 0 error。编辑器菜单 `WallKick/验证全部关卡` 用和局内同一套跳跃，确认二十关都能到终点。
+
+### 9.7 守塔
+
+成品已经接上（2026-12-08）：`Assets/Games/ShouTa/`。一张图，十种建筑，二十波。漏怪扣生命，生命归零这局结束。主页、本地存档、总入口有按钮。`uloop compile-check` 为 0 error。编辑器菜单 `ShouTa/验证全部波次` 用和局内同一套出怪和攻击，确认预定布局能守住，并且一座不盖会失守。
+
+### 9.8 推杆
+
+成品已经接上（2026-12-08）：`Assets/Games/Putt/`。俯视十八洞。往后拉、松手，球往反方向滚，碰边会弹，太快会越过洞口。一洞最多 8 杆，第八杆没进就收杆记 8，整轮不会卡在一洞上。主页、本地记分卡、总入口有按钮。`uloop compile-check` 为 0 error。编辑器菜单 `Putt/验证全部球洞` 用和局内同一拍，确认十八洞都有一杆能进。
+
+**下一项是台球**：能打完的 8 球。不从推杆再加沙坑或坡。
 
 ---
 
@@ -461,15 +535,17 @@ GPL 的规则是：发布衍生作品就得同样开源。做商业项目时正�
 # 附录 B：本机开发环境备忘
 
 ```
-Unity       D:\softs\Unity\Editor            2022.3.62f3
-模块        Android、Windows Standalone      （缺 WebGL、iOS）
-工程        D:\Work\SKR\see_who_pulls_faster
-CPU         i7-4790 4C/8T                    2014 年
-内存        16 GB
-GPU         R9 370 2GB（GCN 1.0）            驱动 26.20.12028.2（2019）
-C 盘剩余    28.9 GB                          ← 不要放 Library
-D 盘剩余    737 GB                           ← 项目、Library、GI Cache 都放这
-虚拟显示     OrayIddDriver                    ← 远程桌面下测性能会失真
+Unity       F:\ProgramFiles\Editor             2022.3.62f3
+模块        Android、iOS、Windows Standalone   （缺 WebGL、Linux、macOS、UWP）
+工程        F:\Myself\Projects\see_who_pulls_faster
+CPU         i9-12900KF 16C/24T（8P+8E）        WMI 基频 3.2GHz，规格睿频至 5.2GHz
+内存        48 GB（3×16GB DDR5-4800 @4000）
+GPU         RTX 3070 8GB，PCIe 4.0 x16         驱动 610.60（2026-06-09）
+显示        3840×2160                          OrayIddDriver 仍在，远程桌面下测性能会失真
+C 盘剩余    47.4 GB / 200 GB                   ← 不要放 Library
+D 盘剩余    466 GB / 752 GB
+E 盘剩余    1671 GB / 1863 GB
+F 盘剩余    731 GB / 932 GB                    ← 工程、Library、GI Cache 放这
 ```
 
 **注意**：`.md` 文件放在 `Assets/` 下会被 Unity 当 `TextAsset` 导入（体积很小，不影响构建）。若不想进包，可将其移出 `Assets/` 或用 `.bytes` 之外的处理；当前放在 `Assets/Games/` 仅作文档用途，无需额外操作。

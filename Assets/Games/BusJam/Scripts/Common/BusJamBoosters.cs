@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using MyGame;
 
 namespace BusJam.Common
 {
@@ -449,16 +450,10 @@ namespace BusJam.Common
             return streams;
         }
 
-        /// <summary>Fisher-Yates，和网页版 shuffleArr 一样从后往前</summary>
+        /// <summary>Fisher-Yates，和网页版 shuffleArr 一样从后往前。下标仍走 BusJamRng.Pick。</summary>
         private static void ShuffleList(BusJamRng rng, List<int> list)
         {
-            for (var i = list.Count - 1; i > 0; i--)
-            {
-                var j = rng.Pick(i + 1);
-                var tmp = list[i];
-                list[i] = list[j];
-                list[j] = tmp;
-            }
+            MyGame.Shuffle.FisherYates(list, rng);
         }
     }
 }

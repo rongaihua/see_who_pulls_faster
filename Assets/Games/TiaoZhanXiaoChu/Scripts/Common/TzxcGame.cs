@@ -6,6 +6,7 @@
 
 using System;
 using System.Collections.Generic;
+using MyGame;
 
 namespace Tzxc.Common
 {
@@ -134,15 +135,7 @@ namespace Tzxc.Common
         /// </summary>
         public int FirstFreeSlot()
         {
-            for (var i = 0; i < SlotCount; i++)
-            {
-                if (Unlocked[i] && Slots[i] == null)
-                {
-                    return i;
-                }
-            }
-
-            return -1;
+            return GridLanding.FirstOpenNull(Slots, Unlocked, SlotCount);
         }
 
         /// <summary>
@@ -150,16 +143,7 @@ namespace Tzxc.Common
         /// </summary>
         public int FreeSlotCount()
         {
-            var count = 0;
-            for (var i = 0; i < SlotCount; i++)
-            {
-                if (Unlocked[i] && Slots[i] == null)
-                {
-                    count++;
-                }
-            }
-
-            return count;
+            return GridLanding.CountOpenNull(Slots, Unlocked, SlotCount);
         }
 
         /// <summary>
@@ -167,7 +151,7 @@ namespace Tzxc.Common
         /// </summary>
         public TzxcBox Front(int column)
         {
-            return column >= 0 && column < Queue.Length && Queue[column].Count > 0 ? Queue[column][0] : null;
+            return column >= 0 && column < Queue.Length ? QueueCursor.Front(Queue[column]) : null;
         }
 
         public IReadOnlyList<TzxcBox> AllBoxes => mAll;
@@ -628,16 +612,7 @@ namespace Tzxc.Common
                 capacities[i] = boxes[i].Capacity;
             }
 
-            for (var i = colors.Length - 1; i > 0; i--)
-            {
-                var j = random.Next(i + 1);
-                var color = colors[i];
-                colors[i] = colors[j];
-                colors[j] = color;
-                var capacity = capacities[i];
-                capacities[i] = capacities[j];
-                capacities[j] = capacity;
-            }
+            MyGame.Shuffle.FisherYates(colors, capacities, colors.Length, new RandomIndexRng(random));
 
             for (var i = 0; i < boxes.Count; i++)
             {
@@ -703,6 +678,14 @@ namespace Tzxc.Common
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// 没通关，并且场上一步都走不了。
+        /// </summary>
+        public bool IsStuck(HashSet<int> reserved)
+        {
+            return Deadlock.IsStuck(IsWon, HasAnyMove(reserved));
         }
 
         /// <summary>
