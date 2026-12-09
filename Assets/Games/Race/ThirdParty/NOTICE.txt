@@ -1,0 +1,12 @@
+竞速的草地、路面和车来自 Dust Racing 2D，像素未改。
+
+草地：data/images/grass.png
+路面：data/images/asphalt.png
+车：data/images/carRed.png、carBlue.png、carYellow.png、carGreen.png
+https://github.com/juzzlin/DustRacing2D
+Copyright Jussi Lind
+这些图是 CC BY-SA 3.0。署名保留，裁进本工程后仍用这个许可证。
+https://creativecommons.org/licenses/by-sa/3.0/
+
+Dust Racing 2D 的代码是 GNU GPLv3，没有复制，也没有翻译。
+按钮和起跑线没有对应的图，仍是色块。
