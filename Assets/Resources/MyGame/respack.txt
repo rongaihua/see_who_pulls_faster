@@ -1,7 +1,7 @@
 location=0
 encrypt=1
 remoteUrl=
-version=7dc4ddca5b1a3b6835fd860c54698eb6
+version=46cde11a9ff98bcaa2f18f59bd3dc613
 patchFrom=
 patchUrl=
 bundle=seewho.ab
@@ -12,7 +12,7 @@ bundle=tiaozhanxiaochu.ab
 md5=f1297b602b4d1da03244acd432e96b00
 Assets/Games/TiaoZhanXiaoChu/Res/Levels.bytes
 bundle=com_rongaihua_my_game_libra.ab
-md5=eb14369565abe26f30eda1540d162735
+md5=c2f5d08206de88b6916de4f431538265
 Packages/com.rongaihua.my-game-libra/Res/Hub/Art/entry_bg.png
 Packages/com.rongaihua.my-game-libra/Res/Hub/Art/entry_btn.png
 Packages/com.rongaihua.my-game-libra/Res/Hub/Cover/music_01.jpg
