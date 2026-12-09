@@ -1,7 +1,7 @@
 //---
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
-// Date: 2026-12-08
+// Date: 2026-12-09
 // Desc: 推杆的一洞。场地搭一次，拖动瞄准，球按入口的那一拍走
 //---
 
@@ -41,6 +41,7 @@ namespace Putt.Client
         /// <summary>按这一洞把草地、挡板、洞和球摆好。</summary>
         public void Init(PuttEntry entry)
         {
+            PuttArt.Load();
             mEntry = entry;
             mEpoch = entry.Epoch;
             var hole = entry.Hole;
@@ -61,7 +62,13 @@ namespace Putt.Client
             mCourse = (RectTransform)courseGo.transform;
             PuttUi.Place(mCourse, 0f, 36f, hole.Width * Scale, hole.Height * Scale);
 
-            var grass = PuttUi.Block(mCourse, sprite, new Color(0.22f, 0.55f, 0.28f));
+            var grass = PuttUi.Block(mCourse, PuttArt.Grass != null ? PuttArt.Grass : sprite,
+                PuttArt.Grass != null ? Color.white : new Color(0.22f, 0.55f, 0.28f));
+            if (PuttArt.Grass != null)
+            {
+                grass.type = Image.Type.Tiled;
+            }
+
             PuttUi.Stretch(grass.rectTransform);
 
             SimToLocal(hole.TeeX, hole.TeeY, out var teeX, out var teeY);
@@ -69,11 +76,17 @@ namespace Putt.Client
             PuttUi.Place(tee.rectTransform, teeX, teeY, 22f, 22f);
 
             var wallColor = new Color(0.52f, 0.34f, 0.16f);
+            var wallSprite = PuttArt.Wood != null ? PuttArt.Wood : sprite;
+            if (PuttArt.Wood != null)
+            {
+                wallColor = Color.white;
+            }
+
             var walls = hole.Walls;
             for (var i = 0; i < walls; i++)
             {
                 hole.Wall(i, out var x, out var y, out var w, out var h);
-                var block = PuttUi.Block(mCourse, sprite, wallColor);
+                var block = PuttUi.Block(mCourse, wallSprite, wallColor);
                 SimToLocal(x + w * 0.5f, y + h * 0.5f, out var lx, out var ly);
                 PuttUi.Place(block.rectTransform, lx, ly, w * Scale, h * Scale);
             }

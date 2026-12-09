@@ -1,0 +1,10 @@
+推杆的草地和木墙来自 Open Golf。
+
+草地：data/textures/ground.png
+木墙：data/textures/wood.jpg
+https://github.com/mgerdes/Open-Golf
+Copyright 2020 Michael Gerdes
+该仓库代码为 MIT。仓库说明将这些贴图标为 Kenney 的 CC0 素材。
+https://creativecommons.org/publicdomain/zero/1.0/
+
+球没有正面贴图（原工程只有法线），所以球仍是白块。circle.png 是一块黑遮罩，没有拿来当球面。

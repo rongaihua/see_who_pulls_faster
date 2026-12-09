@@ -12,4 +12,6 @@
 
 编辑器菜单 `Putt/验证全部球洞` 用和局内同一拍，确认十八洞都有一杆能进。
 
+草地和木墙来自 Open Golf 的 Kenney 贴图（CC0）。球没有正面图，仍是白块。许可见 `ThirdParty/NOTICE.txt`。
+
 中文用的是工程里已有的方圆体，资源键 `SeeWho/Fonts/AlimamaFangYuanTiVF_Thin`。
