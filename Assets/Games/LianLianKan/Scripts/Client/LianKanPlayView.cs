@@ -18,8 +18,8 @@ namespace LianLianKan.Client
     public sealed class LianKanPlayView : MonoBehaviour
     {
 
-        private const float BoardWidth = 960f;
-        private const float BoardHeight = 980f;
+        private const float BoardWidth = 1480f;
+        private const float BoardHeight = 720f;
         private const float MaxStride = 150f;
 
         private LianKanEntry mEntry;
@@ -46,7 +46,7 @@ namespace LianLianKan.Client
 
             mStatus = LianKanUi.Label("Status", root, entry.Font, string.Empty, 44, TextAnchor.MiddleCenter);
             mStatus.color = entry.Theme.Text;
-            Place(mStatus.rectTransform, 0f, 800f, 960f, 80f);
+            Place(mStatus.rectTransform, 0f, 480f, 1200f, 56f);
 
             var tiles = new GameObject("Tiles", typeof(RectTransform));
             tiles.transform.SetParent(root, false);
@@ -54,14 +54,14 @@ namespace LianLianKan.Client
             mTiles.anchorMin = new Vector2(0.5f, 0.5f);
             mTiles.anchorMax = new Vector2(0.5f, 0.5f);
             mTiles.pivot = new Vector2(0.5f, 0.5f);
-            mTiles.anchoredPosition = new Vector2(0f, 40f);
+            mTiles.anchoredPosition = new Vector2(0f, 16f);
             mTiles.sizeDelta = new Vector2(mStride * board.Cols, mStride * board.Rows);
 
             var theme = entry.Theme;
-            mShuffle = MakeButton("Shuffle", "洗牌", -348f, theme.Button, OnShuffle);
-            MakeButton("Restart", "重开", -116f, theme.Button, () => mEntry.RestartLevel());
-            mNext = MakeButton("Next", "下一关", 116f, theme.Disabled, OnNext);
-            MakeButton("Home", "主页", 348f, theme.Button, () => mEntry.ShowHome());
+            mShuffle = MakeButton("Shuffle", "洗牌", -450f, theme.Button, OnShuffle);
+            MakeButton("Restart", "重开", -150f, theme.Button, () => mEntry.RestartLevel());
+            mNext = MakeButton("Next", "下一关", 150f, theme.Disabled, OnNext);
+            MakeButton("Home", "主页", 450f, theme.Button, () => mEntry.ShowHome());
             Rebuild();
         }
 
@@ -69,7 +69,7 @@ namespace LianLianKan.Client
         {
             var button = LianKanUi.Button(name, transform, mEntry.Sprite, mEntry.Font, title, 34, color, click,
                 mEntry.Theme.Mark);
-            Place(button.image.rectTransform, x, -840f, 220f, 96f);
+            Place(button.image.rectTransform, x, -470f, 260f, 72f);
             return button;
         }
 

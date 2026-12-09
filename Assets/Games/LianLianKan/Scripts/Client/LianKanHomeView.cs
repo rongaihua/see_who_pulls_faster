@@ -29,18 +29,18 @@ namespace LianLianKan.Client
 
             var title = LianKanUi.Label("Title", root, font, "连连看", 72, TextAnchor.MiddleCenter);
             title.color = theme.Text;
-            Place(title.rectTransform, 0f, 870f, 800f, 80f);
+            Place(title.rectTransform, 0f, 490f, 800f, 56f);
 
             var done = LianKanSave.ClearedCount(LianKanLevels.Count);
             var progress = LianKanUi.Label("Progress", root, font, "已通过 " + done + " / " + LianKanLevels.Count, 36,
                 TextAnchor.MiddleCenter);
             progress.color = theme.Text;
-            Place(progress.rectTransform, 0f, 790f, 800f, 44f);
+            Place(progress.rectTransform, 0f, 420f, 800f, 36f);
 
             var resume = LianKanSave.ResumeIndex(LianKanLevels.Count);
             var cont = LianKanUi.Button("Continue", root, sprite, font, "继续  第 " + (resume + 1) + " 关", 42,
                 theme.Continue, () => entry.StartLevel(resume), theme.Mark);
-            Place(cont.image.rectTransform, 0f, 700f, 720f, 100f);
+            Place(cont.image.rectTransform, 0f, 345f, 640f, 72f);
 
             BuildThemes(root, entry, sprite, font);
             BuildLevels(root, entry, sprite, font, theme);
@@ -50,12 +50,12 @@ namespace LianLianKan.Client
             {
                 var line = LianKanUi.Label("Notice", root, font, notice, 32, TextAnchor.MiddleCenter);
                 line.color = theme.Notice;
-                Place(line.rectTransform, 0f, -720f, 800f, 44f);
+                Place(line.rectTransform, -360f, -460f, 700f, 40f);
             }
 
             var hub = LianKanUi.Button("Hub", root, sprite, font, "返回", 36, theme.Button, MyGame.HubEntry.OpenHub,
                 theme.Mark);
-            Place(hub.image.rectTransform, 0f, -860f, 280f, 96f);
+            Place(hub.image.rectTransform, 620f, -460f, 240f, 80f);
         }
 
         private static void BuildThemes(RectTransform root, LianKanEntry entry, Sprite sprite, Font font)
@@ -67,12 +67,12 @@ namespace LianLianKan.Client
             }
 
             const float gap = 16f;
-            var width = 260f;
+            var width = 280f;
             var total = count * width + (count - 1) * gap;
-            if (total > 960f)
+            if (total > 1680f)
             {
-                width = (960f - (count - 1) * gap) / count;
-                total = 960f;
+                width = (1680f - (count - 1) * gap) / count;
+                total = 1680f;
             }
 
             var current = entry.Theme;
@@ -85,7 +85,7 @@ namespace LianLianKan.Client
                 var x = -total * 0.5f + width * 0.5f + i * (width + gap);
                 var button = LianKanUi.Button("Theme" + id, root, sprite, font, theme.Name, 32, face,
                     () => entry.UseTheme(id), theme.Mark);
-                Place(button.image.rectTransform, x, 555f, width, 76f);
+                Place(button.image.rectTransform, x, 255f, width, 60f);
                 var art = theme.TileSprite(1, 0);
                 if (art != null)
                 {
@@ -107,7 +107,7 @@ namespace LianLianKan.Client
             var scrollGo = new GameObject("Levels", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
             scrollGo.transform.SetParent(root, false);
             var scrollRect = (RectTransform)scrollGo.transform;
-            Place(scrollRect, 0f, -90f, 960f, 1020f);
+            Place(scrollRect, 0f, -50f, 1600f, 520f);
             var background = scrollGo.GetComponent<Image>();
             background.sprite = sprite;
             background.color = theme.Panel;
@@ -134,8 +134,8 @@ namespace LianLianKan.Client
             content.pivot = new Vector2(0.5f, 1f);
             content.anchoredPosition = new Vector2(0f, -16f);
 
-            const int columns = 5;
-            const float cell = 168f;
+            const int columns = 10;
+            const float cell = 140f;
             const float gap = 18f;
             var rows = (LianKanLevels.Count + columns - 1) / columns;
             var gridW = columns * cell + (columns - 1) * gap;
