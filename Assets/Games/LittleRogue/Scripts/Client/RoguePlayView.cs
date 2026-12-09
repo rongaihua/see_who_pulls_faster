@@ -1,8 +1,8 @@
 //---
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
-// Date: 2026-12-08
-// Desc: 小地牢局内。格子建一次，每回合只改颜色；背包关掉就销毁
+// Date: 2026-12-09
+// Desc: 小地牢局内。格子建一次，每回合只改颜色和图；背包关掉就销毁
 //---
 
 using LittleRogue.Common;
@@ -27,6 +27,7 @@ namespace LittleRogue.Client
         private static readonly Color Stair = new Color(0.36f, 0.66f, 0.40f);
         private static readonly Color Item = new Color(0.30f, 0.58f, 0.82f);
         private static readonly Color ButtonColor = new Color(0.22f, 0.20f, 0.18f);
+        private static readonly Color GlyphDim = new Color(0.45f, 0.45f, 0.45f, 1f);
 
         private static readonly Color[] MonsterColors =
         {
@@ -43,10 +44,11 @@ namespace LittleRogue.Client
 
         private static readonly string[] MonsterGlyph = { "", "鼠", "蝠", "哥", "骷", "蛛", "兽", "魔", "龙" };
 
-        private const float Stride = 34f;
+        private const float Stride = 40f;
 
         private RogueEntry mEntry;
         private Image[] mCells;
+        private Image[] mGlyphs;
         private Text[] mMarks;
         private Text mStatus;
         private Text mLog;
@@ -56,21 +58,23 @@ namespace LittleRogue.Client
         /// <summary>入口已经有一局之后调用。</summary>
         public void Init(RogueEntry entry)
         {
+            RogueArt.Load();
             mEntry = entry;
             var root = (RectTransform)transform;
             Stretch(root);
             mStatus = MakeLabel(root, 32);
-            Place(mStatus.rectTransform, 0f, 860f, 1000f, 48f);
+            Place(mStatus.rectTransform, 0f, 485f, 1400f, 40f);
             mLog = MakeLabel(root, 28);
             mLog.color = new Color(0.95f, 0.82f, 0.55f);
-            Place(mLog.rectTransform, 0f, 800f, 1000f, 44f);
+            Place(mLog.rectTransform, 0f, 440f, 1400f, 36f);
 
             var board = new GameObject("Board", typeof(RectTransform));
             board.transform.SetParent(root, false);
             var boardRect = (RectTransform)board.transform;
-            Place(boardRect, 0f, 80f, RogueMap.Width * Stride, RogueMap.Height * Stride);
+            Place(boardRect, 0f, 0f, RogueMap.Width * Stride, RogueMap.Height * Stride);
             var count = RogueMap.CellCount;
             mCells = new Image[count];
+            mGlyphs = new Image[count];
             mMarks = new Text[count];
             var originX = (RogueMap.Width - 1) * 0.5f;
             var originY = (RogueMap.Height - 1) * 0.5f;
@@ -92,15 +96,21 @@ namespace LittleRogue.Client
                 var mark = MakeLabel(image.transform, 18);
                 mark.raycastTarget = false;
                 Stretch(mark.rectTransform);
+                var glyph = MakeImage(image.transform, Color.white);
+                glyph.raycastTarget = false;
+                glyph.preserveAspect = true;
+                glyph.enabled = false;
+                Stretch(glyph.rectTransform);
                 mCells[i] = image;
+                mGlyphs[i] = glyph;
                 mMarks[i] = mark;
             }
 
-            MakeAction(root, "等待", -380f, () => Act(entry.Game.Wait));
-            MakeAction(root, "拾取", -190f, () => Act(entry.Game.Pickup));
+            MakeAction(root, "等待", -640f, () => Act(entry.Game.Wait));
+            MakeAction(root, "拾取", -320f, () => Act(entry.Game.Pickup));
             MakeAction(root, "背包", 0f, ToggleBag);
-            MakeAction(root, "下楼", 190f, () => Act(entry.Game.Descend));
-            MakeAction(root, "主页", 380f, entry.ShowHome);
+            MakeAction(root, "下楼", 320f, () => Act(entry.Game.Descend));
+            MakeAction(root, "主页", 640f, entry.ShowHome);
             Refresh();
         }
 
@@ -173,16 +183,16 @@ namespace LittleRogue.Client
             var panel = mBag.GetComponent<Image>();
             panel.sprite = mEntry.Sprite;
             panel.color = new Color(0.10f, 0.09f, 0.08f, 0.94f);
-            Place(panel.rectTransform, 0f, 40f, 860f, 980f);
+            Place(panel.rectTransform, 0f, 0f, 980f, 860f);
             var title = MakeLabel(mBag.transform, 36);
             title.text = "背包";
-            Place(title.rectTransform, 0f, 420f, 700f, 60f);
+            Place(title.rectTransform, 0f, 380f, 700f, 48f);
             var count = game.BagCount;
             if (count == 0)
             {
                 var empty = MakeLabel(mBag.transform, 32);
                 empty.text = "空的";
-                Place(empty.rectTransform, 0f, 80f, 700f, 50f);
+                Place(empty.rectTransform, 0f, 40f, 700f, 48f);
             }
 
             for (var i = 0; i < count; i++)
@@ -196,11 +206,11 @@ namespace LittleRogue.Client
                         AfterAct();
                     }
                 });
-                Place(button.image.rectTransform, 0f, 300f - i * 88f, 640f, 76f);
+                Place(button.image.rectTransform, 0f, 300f - i * 68f, 720f, 60f);
             }
 
             var close = MakeButton(mBag.transform, "关闭", ButtonColor, CloseBag);
-            Place(close.image.rectTransform, 0f, -420f, 280f, 76f);
+            Place(close.image.rectTransform, 0f, -370f, 240f, 64f);
         }
 
         private void CloseBag()
@@ -227,7 +237,7 @@ namespace LittleRogue.Client
                 for (var x = 0; x < RogueMap.Width; x++)
                 {
                     var cell = y * RogueMap.Width + x;
-                    Paint(game, map, x, y, mCells[cell], mMarks[cell]);
+                    Paint(game, map, x, y, mCells[cell], mGlyphs[cell], mMarks[cell]);
                 }
             }
 
@@ -248,10 +258,11 @@ namespace LittleRogue.Client
             mLog.text = game.Won ? "你走出了地牢" : game.Dead ? "你死了，回到主页再来" : game.Log;
         }
 
-        private static void Paint(RogueGame game, RogueMap map, int x, int y, Image image, Text mark)
+        private static void Paint(RogueGame game, RogueMap map, int x, int y, Image image, Image glyph, Text mark)
         {
             mark.text = "";
             mark.color = Color.white;
+            glyph.enabled = false;
             if (!map.Seen(x, y))
             {
                 image.color = Unseen;
@@ -263,7 +274,13 @@ namespace LittleRogue.Client
             if (!visible)
             {
                 image.color = floor ? SeenFloor : SeenWall;
-                if (floor && x == map.DownX && y == map.DownY)
+                if (!floor)
+                {
+                    Show(glyph, RogueArt.Wall, GlyphDim);
+                    return;
+                }
+
+                if (x == map.DownX && y == map.DownY && !Show(glyph, RogueArt.Stair, GlyphDim))
                 {
                     image.color = Stair;
                     mark.text = "梯";
@@ -275,13 +292,18 @@ namespace LittleRogue.Client
             image.color = floor ? Floor : Wall;
             if (!floor)
             {
+                Show(glyph, RogueArt.Wall, Color.white);
                 return;
             }
 
             if (x == game.X && y == game.Y)
             {
-                image.color = Player;
-                mark.text = "你";
+                if (!Show(glyph, RogueArt.Player, Color.white))
+                {
+                    image.color = Player;
+                    mark.text = "你";
+                }
+
                 return;
             }
 
@@ -289,29 +311,54 @@ namespace LittleRogue.Client
             if (monster >= 0)
             {
                 var kind = map.MonsterAt(monster).Kind;
-                image.color = kind < MonsterColors.Length ? MonsterColors[kind] : Floor;
-                mark.text = kind < MonsterGlyph.Length ? MonsterGlyph[kind] : "";
+                if (!Show(glyph, RogueArt.Monster(kind), Color.white))
+                {
+                    image.color = kind < MonsterColors.Length ? MonsterColors[kind] : Floor;
+                    mark.text = kind < MonsterGlyph.Length ? MonsterGlyph[kind] : "";
+                }
+
                 return;
             }
 
-            if (map.ItemOn(x, y) >= 0)
+            var item = map.ItemOn(x, y);
+            if (item >= 0)
             {
-                image.color = Item;
-                mark.text = "物";
+                if (!Show(glyph, RogueArt.Item(map.ItemAt(item).Kind), Color.white))
+                {
+                    image.color = Item;
+                    mark.text = "物";
+                }
+
                 return;
             }
 
             if ((x == map.UpX && y == map.UpY) || (x == map.DownX && y == map.DownY))
             {
-                image.color = Stair;
-                mark.text = "梯";
+                if (!Show(glyph, RogueArt.Stair, Color.white))
+                {
+                    image.color = Stair;
+                    mark.text = "梯";
+                }
             }
+        }
+
+        private static bool Show(Image glyph, Sprite sprite, Color tint)
+        {
+            if (sprite == null)
+            {
+                return false;
+            }
+
+            glyph.sprite = sprite;
+            glyph.color = tint;
+            glyph.enabled = true;
+            return true;
         }
 
         private void MakeAction(Transform parent, string title, float x, UnityEngine.Events.UnityAction click)
         {
             var button = MakeButton(parent, title, ButtonColor, click);
-            Place(button.image.rectTransform, x, -820f, 176f, 88f);
+            Place(button.image.rectTransform, x, -475f, 240f, 72f);
         }
 
         private Button MakeButton(Transform parent, string title, Color color, UnityEngine.Events.UnityAction click)

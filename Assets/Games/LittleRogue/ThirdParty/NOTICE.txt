@@ -1,0 +1,11 @@
+小地牢的格子图裁自 Brogue: Community Edition 的 bin/assets/tiles.png。
+
+Copyright (C) Brogue: Community Edition maintainers
+Tiles by Antony Boucher, based on Oryx Design Lab "Brogue Tiles"
+https://github.com/BrogueCE/BrogueCE
+
+Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+
+改动：按格子裁开，并把近黑背景抠成透明。裁出来的这些图仍是 CC BY-SA 4.0。
+没有复制 Brogue 的代码、icon.png 或 tiles.bin。
