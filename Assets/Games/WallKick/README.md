@@ -13,4 +13,6 @@
 
 编辑器菜单 `WallKick/验证全部关卡` 用和局内同一套跳跃，确认二十关都能到终点。
 
+人和土墙、终点裁自 DDNet（CC BY-SA 3.0）。刺没有对应原图，仍是红块。许可见 `ThirdParty/NOTICE.txt`。
+
 中文用的是工程里已有的方圆体，资源键 `SeeWho/Fonts/AlimamaFangYuanTiVF_Thin`。

@@ -1,0 +1,12 @@
+蹬墙的人和地形裁自 DDNet。
+
+人：data/skins/default.png
+墙、终点：data/mapres/grass_main.png
+https://github.com/ddnet/ddnet
+Copyright Magnus Auvinen and the DDNet contributors
+
+Creative Commons Attribution-ShareAlike 3.0
+https://creativecommons.org/licenses/by-sa/3.0/
+
+改动：从整张图里裁出单格。裁出来的这些图仍是 CC BY-SA 3.0。
+刺没有对应的原图，仍是色块。

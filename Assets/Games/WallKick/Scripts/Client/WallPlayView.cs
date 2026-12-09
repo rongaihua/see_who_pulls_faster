@@ -1,7 +1,7 @@
 //---
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
-// Date: 2026-12-08
+// Date: 2026-12-09
 // Desc: 蹬墙局内。格子搭一次，每拍只挪人和推身体
 //---
 
@@ -44,6 +44,7 @@ namespace WallKick.Client
         /// <summary>由入口搭一次。格子按这一关生成。</summary>
         public void Init(WallEntry entry)
         {
+            WallArt.Load();
             mEntry = entry;
             mEpoch = entry.Epoch;
             var root = (RectTransform)transform;
@@ -68,8 +69,9 @@ namespace WallKick.Client
             var playerGo = new GameObject("Player", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
             playerGo.transform.SetParent(mBoard, false);
             var player = playerGo.GetComponent<Image>();
-            player.sprite = sprite;
-            player.color = PlayerColor;
+            player.sprite = WallArt.Player != null ? WallArt.Player : sprite;
+            player.color = WallArt.Player != null ? Color.white : PlayerColor;
+            player.preserveAspect = WallArt.Player != null;
             player.raycastTarget = false;
             mPlayer = player.rectTransform;
             var pw = WallSim.HalfW * 2f / WallLevel.Tile * Stride;
@@ -202,11 +204,24 @@ namespace WallKick.Client
                     image.raycastTarget = false;
                     if (cell == '#')
                     {
-                        image.color = WallColor;
+                        if (WallArt.Wall != null)
+                        {
+                            image.sprite = WallArt.Wall;
+                            image.color = Color.white;
+                        }
+                        else
+                        {
+                            image.color = WallColor;
+                        }
                     }
                     else if (cell == '^')
                     {
                         image.color = SpikeColor;
+                    }
+                    else if (WallArt.Goal != null)
+                    {
+                        image.sprite = WallArt.Goal;
+                        image.color = Color.white;
                     }
                     else
                     {
