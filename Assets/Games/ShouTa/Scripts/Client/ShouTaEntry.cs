@@ -1,7 +1,7 @@
 //---
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
-// Date: 2026-12-08
+// Date: 2026-12-10
 // Desc: 守塔入口。一局在这里，休息时把布局写入存档，路上的敌人不另存
 //---
 
@@ -43,6 +43,7 @@ namespace ShouTa.Client
 
         private void Awake()
         {
+            MyGame.HubEntry.UsePortrait();
             MyGame.G.Init();
             Font = Resources.Load<Font>("SeeWho/Fonts/AlimamaFangYuanTiVF_Thin");
             if (Font == null)
@@ -92,26 +93,47 @@ namespace ShouTa.Client
             mView.AddComponent<ShouTaHomeView>().Init(this);
         }
 
-        /// <summary>丢掉没打完的布局，从第一波再开。</summary>
-        public void StartNew()
+        /// <summary>从这一张的第一波开一局。正在打的那张改走继续。</summary>
+        public void StartMap(int index)
         {
-            mGame = new LineGame();
-            mSettled = false;
-            mNotedWave = mGame.Wave;
-            SaveRun();
-            OpenPlay();
+            var data = ShouTaSave.Data;
+            if (data == null || index < 0 || index >= data.unlocked || index >= LineMaps.Count)
+            {
+                return;
+            }
+
+            if (data.run != null && data.run.map == index)
+            {
+                ContinueRun();
+                return;
+            }
+
+            Begin(index);
+        }
+
+        /// <summary>丢掉没打完的布局，把这一张从第一波再开。</summary>
+        public void Restart()
+        {
+            var data = ShouTaSave.Data;
+            var index = data != null && data.run != null ? data.run.map : 0;
+            Begin(index);
         }
 
         /// <summary>接着存档里的布局。没有就不动。</summary>
         public void ContinueRun()
         {
             var run = ShouTaSave.Data != null ? ShouTaSave.Data.run : null;
-            if (run == null)
+            if (run == null || run.map < 0 || run.map >= LineMaps.Count)
             {
                 return;
             }
 
-            mGame = new LineGame();
+            if (run.kinds == null || run.kinds.Length != LineMaps.Get(run.map).CellCount)
+            {
+                return;
+            }
+
+            mGame = new LineGame(run.map);
             mGame.Gold = run.gold;
             mGame.Lives = run.lives;
             mGame.RestAt(run.wave);
@@ -123,6 +145,21 @@ namespace ShouTa.Client
 
             mSettled = false;
             mNotedWave = mGame.Wave;
+            OpenPlay();
+        }
+
+        private void Begin(int index)
+        {
+            var data = ShouTaSave.Data;
+            if (data == null || index < 0 || index >= data.unlocked || index >= LineMaps.Count)
+            {
+                return;
+            }
+
+            mGame = new LineGame(index);
+            mSettled = false;
+            mNotedWave = mGame.Wave;
+            SaveRun();
             OpenPlay();
         }
 
@@ -230,12 +267,15 @@ namespace ShouTa.Client
             }
 
             var run = data.run;
+            var map = mGame.MapIndex;
+            run.map = map;
             run.wave = mGame.Wave;
             run.gold = mGame.Gold;
             run.lives = mGame.Lives;
-            if (run.kinds == null || run.kinds.Length != LineMap.CellCount)
+            var cells = mGame.Map.CellCount;
+            if (run.kinds == null || run.kinds.Length != cells)
             {
-                run.kinds = new int[LineMap.CellCount];
+                run.kinds = new int[cells];
             }
 
             for (var i = 0; i < run.kinds.Length; i++)
@@ -243,9 +283,9 @@ namespace ShouTa.Client
                 run.kinds[i] = mGame.KindAt(i);
             }
 
-            if (mGame.Reached > data.best)
+            if (data.far != null && map >= 0 && map < data.far.Length && mGame.Reached > data.far[map])
             {
-                data.best = mGame.Reached;
+                data.far[map] = mGame.Reached;
             }
 
             ShouTaSave.Save();
@@ -260,14 +300,28 @@ namespace ShouTa.Client
 
             mSettled = true;
             var data = ShouTaSave.Data;
+            var map = mGame.MapIndex;
             if (mGame.Phase == LineGame.PhaseWon)
             {
                 data.wins++;
-                data.best = LineCatalog.WaveCount;
+                if (data.held != null && map >= 0 && map < data.held.Length)
+                {
+                    data.held[map] = 1;
+                }
+
+                if (data.far != null && map >= 0 && map < data.far.Length)
+                {
+                    data.far[map] = LineCatalog.WaveCount;
+                }
+
+                if (data.unlocked == map + 1 && data.unlocked < LineMaps.Count)
+                {
+                    data.unlocked++;
+                }
             }
-            else if (mGame.Reached > data.best)
+            else if (data.far != null && map >= 0 && map < data.far.Length && mGame.Reached > data.far[map])
             {
-                data.best = mGame.Reached;
+                data.far[map] = mGame.Reached;
                 data.losses++;
             }
             else
@@ -316,7 +370,7 @@ namespace ShouTa.Client
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1080f, 1920f);
-            scaler.matchWidthOrHeight = 0f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             mRoot = (RectTransform)go.transform;
             ShouTaUi.Stretch(mRoot);
             if (FindObjectOfType<EventSystem>() == null)

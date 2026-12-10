@@ -160,7 +160,7 @@
 | 品类 | 参考工程（含地址） | 落地要点 | 周期（一个人） |
 |---|---|---|---|
 | 2D 平台跳跃 | [VVVVVV](https://github.com/TerryCavanagh/VVVVVV)（重力翻转一个机制撑起整款游戏）、[Rigel Engine](https://github.com/lethal-guitar/RigelEngine)（2D 引擎结构清晰）、[DDraceNetwork](https://github.com/ddnet/ddnet)（合作平台跳跃+联机） | 代码不难，难在关卡产能：成熟 2D 平台要 40~80 关 | 3~4 个月 |
-| 塔防 / 迷你工厂 | [Server Survival](https://github.com/pshenok/server-survival)（Web 塔防，逻辑极干净）、[Mindustry](https://github.com/Anuken/Mindustry)（**单人开发**的活证据，Java/libGDX，2D 网格） | 砍到：一张图、10 种建筑、20 波 | 3~6 个月 |
+| 塔防 / 迷你工厂 | [Server Survival](https://github.com/pshenok/server-survival)（Web 塔防，逻辑极干净）、[Mindustry](https://github.com/Anuken/Mindustry)（**单人开发**的活证据，Java/libGDX，2D 网格） | 砍到：八张图、10 种建筑、每张 20 波 | 3~6 个月 |
 | 台球 / 迷你高尔夫 | [Pooltool](https://github.com/ekiefl/pooltool)、[Open Golf](https://github.com/mgerdes/Open-Golf) | 3D 但场景极小；台球的旋转/摩擦调参比想象中难 | 2~3 个月 |
 | 俯视 2D 竞速 | [Dust Racing 2D](https://github.com/juzzlin/DustRacing2D)（带关卡编辑器思路）、[Trigger Rally](https://sourceforge.net/projects/trigger-rally) | 俯视视角绕开 3D 车辆与赛道美术，是唯一适合单人的竞速形态 | 3~5 个月 |
 | 2D 等距经营/城建 | [OpenTTD](https://github.com/OpenTTD/OpenTTD)、[OpenRCT2](https://github.com/OpenRCT2/OpenRCT2)、[Julius](https://github.com/bvschaik/julius)、[Cytopia](https://github.com/CytopiaTeam/Cytopia) | 经济系统与居民 AI 是无底洞，OpenTTD 迭代了 20 年 | 6~12 个月 |
@@ -228,7 +228,7 @@ GPL 的规则是：发布衍生作品就得同样开源。做商业项目时正�
 | 小地牢 | 已完成 | Brogue：一整本互动物 | 程序地牢，8 种怪，15 件物品，8～12 层 | 十层，8 种怪，15 件物品，横屏，`LittleRogue/` |
 | 弹幕 | 未做 | Taisei：完整弹幕和回放 | 竖屏，5 关 3 个 Boss，擦弹和残机，不做回放 | — |
 | 蹬墙 | 已完成 | 成熟 2D 平台 40～80 关 | 一个机制，80 关 | 蹬墙，八十关，竖屏，`WallKick/` |
-| 守塔 | 已完成 | Mindustry：多图工厂 | 1 张图，10 种建筑，20 波 | 1 张图，10 种建筑，20 波，`ShouTa/` |
+| 守塔 | 已完成 | Mindustry：多图工厂 | 8 张图，10 种建筑，每张 20 波 | 8 张图，10 种建筑，每张 20 波，`ShouTa/` |
 | 推杆 | 已完成 | Open Golf：整套高尔夫 | 18 洞 | 十八洞，一洞最多 8 杆，`Putt/` |
 | 台球 | 已完成 | Pooltool：3D 球桌 | 能打完的 8 球 | 俯视八球，横屏，`Pool/` |
 | 竞速 | 已完成 | Dust Racing 2D：关卡编辑器和多条赛道；代码 GPL | 俯视 8 条赛道 | 8 条，三圈，四车，横屏；代码未译；图 CC BY-SA，`Race/` |
@@ -257,7 +257,7 @@ GPL 的规则是：发布衍生作品就得同样开源。做商业项目时正�
 | 2D 回合制 Roguelike，小体量：程序地牢、视野、8 种怪、15 件物品、约 8~12 层、死亡重开 | 3~6 个月 | 1 周 | 3~4 周 | 数值和「下一层还想不想玩」；不做 Brogue 那一本互动物 |
 | 2D 弹幕，竖屏，5 关 3 个 Boss，擦弹和残机，不做回放 | 2~4 个月 | 4~6 天 | 2~3 周 | 弹幕密了之后只能人眼看读不读得清 |
 | 2D 平台，一个机制撑住，80 关 | 3~4 个月（按 40~80 关） | 1 周 | 2~3 周 | 关要人玩才知道是不是好关 |
-| 塔防，1 张图、10 种建筑、20 波 | 3~6 个月 | 1 周 | 2 周 | 伤害和经济数值 |
+| 塔防，8 张图、10 种建筑、每张 20 波 | 3~6 个月 | 1 周 | 2 周 | 伤害和经济数值 |
 | 迷你高尔夫，18 洞 | 含在台球 2~3 个月里 | 4~6 天 | 1.5~2 周 | 洞型好不好玩 |
 | 台球，能打完的 8 球 | 2~3 个月 | 1 周 | 2~3 周 | 库边、摩擦、旋转，手感不跟代码量走 |
 | 俯视竞速，8 条赛道 | 3~5 个月 | 1 周 | 2~3 周 | 车的加速和碰撞手感 |
@@ -288,7 +288,7 @@ C 档不改建议。寻路、编队、一局遭遇我可以在 2~4 周做出能�
 
 ### 9.7 守塔
 
-成品已经接上（2026-12-08）：`Assets/Games/ShouTa/`。一张图，十种建筑，二十波。漏怪扣生命，生命归零这局结束。主页、本地存档、总入口有按钮。`uloop compile-check` 为 0 error。编辑器菜单 `ShouTa/验证全部波次` 用和局内同一套出怪和攻击，确认预定布局能守住，并且一座不盖会失守。
+成品已经接上（2026-12-10）：`Assets/Games/ShouTa/`。八张图，十种建筑，每张二十波。蛇形、宽折、窄廊、竖折、内折、台阶、螺旋、急弯。守住一张再开下一张。漏怪扣生命，生命归零这局结束。主页、本地存档、总入口有按钮。已经守住过旧的一张图的存档会打开第二张。`uloop compile-check` 为 0 error。编辑器菜单 `ShouTa/验证全部波次` 用和局内同一套出怪和攻击，确认八张图的预定布局都能守住，并且一座不盖会失守。
 
 ### 9.8 推杆
 

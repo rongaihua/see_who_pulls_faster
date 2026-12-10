@@ -1,7 +1,7 @@
 //---
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
-// Date: 2026-12-08
+// Date: 2026-12-10
 // Desc: 守塔局内。格子和敌人的图各生成一次，每拍只改位置和颜色
 //---
 
@@ -18,7 +18,8 @@ namespace ShouTa.Client
     public sealed class ShouTaPlayView : MonoBehaviour
     {
 
-        private const float Cell = 58f;
+        private LineMap mMap;
+        private float Cell = 58f;
 
         private static readonly Color BlockColor = new Color(0.12f, 0.13f, 0.15f);
         private static readonly Color PathColor = new Color(0.42f, 0.36f, 0.26f);
@@ -76,22 +77,30 @@ namespace ShouTa.Client
         {
             mEntry = entry;
             mEpoch = entry.Epoch;
+            mMap = entry.Game.Map;
+            var fitW = 960f / mMap.Width;
+            var fitH = 820f / mMap.Height;
+            Cell = fitW < fitH ? fitW : fitH;
+            if (Cell > 68f)
+            {
+                Cell = 68f;
+            }
             var root = (RectTransform)transform;
             ShouTaUi.Stretch(root);
             var font = entry.Font;
             var sprite = entry.Sprite;
 
-            mWave = ShouTaUi.Label(root, font, string.Empty, 40);
-            ShouTaUi.Place(mWave.rectTransform, -320f, 860f, 360f, 56f);
-            mGold = ShouTaUi.Label(root, font, string.Empty, 36);
-            ShouTaUi.Place(mGold.rectTransform, 40f, 860f, 220f, 56f);
-            mLives = ShouTaUi.Label(root, font, string.Empty, 36);
-            ShouTaUi.Place(mLives.rectTransform, 320f, 860f, 220f, 56f);
+            mWave = ShouTaUi.Label(root, font, string.Empty, 32);
+            ShouTaUi.Place(mWave.rectTransform, -360f, 880f, 420f, 56f);
+            mGold = ShouTaUi.Label(root, font, string.Empty, 32);
+            ShouTaUi.Place(mGold.rectTransform, 40f, 880f, 180f, 56f);
+            mLives = ShouTaUi.Label(root, font, string.Empty, 32);
+            ShouTaUi.Place(mLives.rectTransform, 280f, 880f, 200f, 56f);
 
             var boardGo = new GameObject("Board", typeof(RectTransform));
             boardGo.transform.SetParent(root, false);
             var board = (RectTransform)boardGo.transform;
-            ShouTaUi.Place(board, 0f, 200f, LineMap.Width * Cell, LineMap.Height * Cell);
+            ShouTaUi.Place(board, 0f, 240f, mMap.Width * Cell, mMap.Height * Cell);
             BuildCells(board, sprite);
 
             var creepGo = new GameObject("Creeps", typeof(RectTransform));
@@ -174,8 +183,8 @@ namespace ShouTa.Client
                 return;
             }
 
-            var col = mCell % LineMap.Width;
-            var row = mCell / LineMap.Width;
+            var col = mCell % mMap.Width;
+            var row = mCell / mMap.Width;
             if (!mEntry.Build(col, row, kind))
             {
                 return;
@@ -192,8 +201,8 @@ namespace ShouTa.Client
                 return;
             }
 
-            var col = mCell % LineMap.Width;
-            var row = mCell / LineMap.Width;
+            var col = mCell % mMap.Width;
+            var row = mCell / mMap.Width;
             if (!mEntry.Sell(col, row))
             {
                 return;
@@ -237,24 +246,25 @@ namespace ShouTa.Client
             mShownPhase = game.Phase;
             mGold.text = "金币 " + mShownGold;
             mLives.text = "生命 " + mShownLives;
+            var name = game.Map.Name;
             if (game.Phase == LineGame.PhaseWon)
             {
-                mWave.text = "守住了";
-                mStatus.text = "二十波都挡住了。";
+                mWave.text = name + "  守住了";
+                mStatus.text = AllHeld() ? "八张图都守住了。" : "二十波都挡住了。回主页开下一张。";
             }
             else if (game.Phase == LineGame.PhaseLost)
             {
-                mWave.text = "失守";
+                mWave.text = name + "  失守";
                 mStatus.text = "生命没了。回主页可以重开。";
             }
             else if (game.Phase == LineGame.PhaseBreak)
             {
-                mWave.text = "准备 第 " + (game.Wave + 1) + " 波";
+                mWave.text = name + "  准备 第 " + (game.Wave + 1) + " 波";
                 mStatus.text = Describe();
             }
             else
             {
-                mWave.text = "第 " + (game.Wave + 1) + " / " + LineCatalog.WaveCount + " 波";
+                mWave.text = name + "  第 " + (game.Wave + 1) + " / " + LineCatalog.WaveCount + " 波";
                 mStatus.text = Describe();
             }
 
@@ -268,6 +278,25 @@ namespace ShouTa.Client
                 mBuild[i].interactable = mCell >= 0 && selectedKind == 0 && game.Gold >= cost &&
                                          game.Phase != LineGame.PhaseWon && game.Phase != LineGame.PhaseLost;
             }
+        }
+
+        private static bool AllHeld()
+        {
+            var data = ShouTaSave.Data;
+            if (data == null || data.held == null)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < LineMaps.Count; i++)
+            {
+                if (i >= data.held.Length || data.held[i] == 0)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private string Describe()
@@ -284,9 +313,9 @@ namespace ShouTa.Client
                 return build.Name + "  卖掉退回 " + build.Cost / 2;
             }
 
-            var col = mCell % LineMap.Width;
-            var row = mCell / LineMap.Width;
-            if (!LineMap.CanBuild(col, row))
+            var col = mCell % mMap.Width;
+            var row = mCell / mMap.Width;
+            if (!mMap.CanBuild(col, row))
             {
                 return "这里不能盖。";
             }
@@ -297,8 +326,8 @@ namespace ShouTa.Client
         private void PlaceCreeps()
         {
             var game = mEntry.Game;
-            var width = LineMap.Width * Cell;
-            var height = LineMap.Height * Cell;
+            var width = mMap.Width * Cell;
+            var height = mMap.Height * Cell;
             var count = game.CreepCount;
             for (var i = 0; i < mCreeps.Length; i++)
             {
@@ -341,14 +370,14 @@ namespace ShouTa.Client
 
         private void BuildCells(RectTransform board, Sprite sprite)
         {
-            mCells = new Image[LineMap.CellCount];
-            var width = LineMap.Width * Cell;
-            var height = LineMap.Height * Cell;
-            for (var row = 0; row < LineMap.Height; row++)
+            mCells = new Image[mMap.CellCount];
+            var width = mMap.Width * Cell;
+            var height = mMap.Height * Cell;
+            for (var row = 0; row < mMap.Height; row++)
             {
-                for (var col = 0; col < LineMap.Width; col++)
+                for (var col = 0; col < mMap.Width; col++)
                 {
-                    var cell = row * LineMap.Width + col;
+                    var cell = row * mMap.Width + col;
                     var go = new GameObject("Cell", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
                     go.transform.SetParent(board, false);
                     var image = go.GetComponent<Image>();
@@ -362,7 +391,7 @@ namespace ShouTa.Client
                     rect.anchorMax = new Vector2(0.5f, 0.5f);
                     rect.pivot = new Vector2(0.5f, 0.5f);
                     rect.sizeDelta = new Vector2(Cell - 3f, Cell - 3f);
-                    var fromBottom = LineMap.Height - 1 - row;
+                    var fromBottom = mMap.Height - 1 - row;
                     rect.anchoredPosition = new Vector2((col + 0.5f) * Cell - width * 0.5f,
                         (fromBottom + 0.5f) * Cell - height * 0.5f);
                     mCells[cell] = image;
@@ -410,9 +439,9 @@ namespace ShouTa.Client
                 return;
             }
 
-            var col = cell % LineMap.Width;
-            var row = cell / LineMap.Width;
-            var mark = LineMap.At(col, row);
+            var col = cell % mMap.Width;
+            var row = cell / mMap.Width;
+            var mark = mMap.At(col, row);
             if (mark == '.')
             {
                 image.color = EmptyColor;

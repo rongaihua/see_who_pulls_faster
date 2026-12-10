@@ -1,7 +1,7 @@
 //---
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
-// Date: 2026-12-08
+// Date: 2026-12-10
 // Desc: 守塔的一局。建筑和敌人都在这里，推进一步不分配
 //---
 
@@ -61,7 +61,7 @@ namespace ShouTa.Common
     }
 
     /// <summary>
-    /// 一局守塔。调用方持有这一份。图只读 LineMap，不在这里再存一份路。
+    /// 一局守塔。调用方持有这一份。路留在 LineMaps 那一张上，这里只记下标。
     /// </summary>
     public sealed class LineGame
     {
@@ -84,9 +84,10 @@ namespace ShouTa.Common
         /// <summary>同时在场的敌人上限。</summary>
         public const int MaxCreeps = 64;
 
+        private readonly LineMap mMap;
         private readonly LineTower[] mTowers = new LineTower[MaxTowers];
         private readonly LineCreep[] mCreeps = new LineCreep[MaxCreeps];
-        private readonly int[] mOcc = new int[LineMap.CellCount];
+        private readonly int[] mOcc;
         private readonly int[] mHit = new int[4];
         private int mTowerCount;
         private int mCreepCount;
@@ -97,6 +98,25 @@ namespace ShouTa.Common
         private float mBreak = LineCatalog.BreakTime;
         private int mPhase = PhaseBreak;
         private int mReached;
+
+        /// <summary>这一局打的是哪一张。下标从 0 开始。</summary>
+        public int MapIndex { get; }
+
+        /// <summary>这一局的图。路在图上，不在这一局里再存一份。</summary>
+        public LineMap Map => mMap;
+
+        /// <summary>开一局。图按下标从 LineMaps 拿。</summary>
+        public LineGame(int mapIndex)
+        {
+            if (mapIndex < 0 || mapIndex >= LineMaps.Count)
+            {
+                mapIndex = 0;
+            }
+
+            MapIndex = mapIndex;
+            mMap = LineMaps.Get(MapIndex);
+            mOcc = new int[mMap.CellCount];
+        }
 
         /// <summary>金币。</summary>
         public int Gold = LineCatalog.StartGold;
@@ -217,12 +237,12 @@ namespace ShouTa.Common
             }
 
             var build = LineCatalog.Build(kind);
-            if (build.Cost <= 0 || Gold < build.Cost || !LineMap.CanBuild(col, row))
+            if (build.Cost <= 0 || Gold < build.Cost || !mMap.CanBuild(col, row))
             {
                 return false;
             }
 
-            var cell = row * LineMap.Width + col;
+            var cell = row * mMap.Width + col;
             if (cell < 0 || cell >= mOcc.Length || mOcc[cell] != 0 || mTowerCount >= MaxTowers)
             {
                 return false;
@@ -241,7 +261,7 @@ namespace ShouTa.Common
                 return false;
             }
 
-            var cell = row * LineMap.Width + col;
+            var cell = row * mMap.Width + col;
             if (cell < 0 || cell >= mOcc.Length || mOcc[cell] == 0)
             {
                 return false;
@@ -275,9 +295,9 @@ namespace ShouTa.Common
                 return;
             }
 
-            var col = cell % LineMap.Width;
-            var row = cell / LineMap.Width;
-            if (!LineMap.CanBuild(col, row))
+            var col = cell % mMap.Width;
+            var row = cell / mMap.Width;
+            if (!mMap.CanBuild(col, row))
             {
                 return;
             }
@@ -318,9 +338,9 @@ namespace ShouTa.Common
             var tower = new LineTower();
             tower.Kind = kind;
             tower.Cell = cell;
-            var col = cell % LineMap.Width;
-            var row = cell / LineMap.Width;
-            LineMap.Center(col, row, out tower.X, out tower.Y);
+            var col = cell % mMap.Width;
+            var row = cell / mMap.Width;
+            mMap.Center(col, row, out tower.X, out tower.Y);
             mTowers[slot] = tower;
             mOcc[cell] = slot + 1;
         }
@@ -387,7 +407,7 @@ namespace ShouTa.Common
                 var creep = new LineCreep();
                 creep.Kind = spawn.Kind;
                 creep.Hp = foe.Hp;
-                LineMap.Along(0f, out creep.X, out creep.Y);
+                mMap.Along(0f, out creep.X, out creep.Y);
                 mCreeps[mCreepCount] = creep;
                 mCreepCount++;
                 mLeft--;
@@ -427,7 +447,7 @@ namespace ShouTa.Common
                 }
 
                 creep.Dist += speed * dt;
-                if (creep.Dist >= LineMap.PathLength)
+                if (creep.Dist >= mMap.PathLength)
                 {
                     Lives -= LineCatalog.Foe(creep.Kind).Leak;
                     RemoveCreep(i);
@@ -441,7 +461,7 @@ namespace ShouTa.Common
                     continue;
                 }
 
-                LineMap.Along(creep.Dist, out creep.X, out creep.Y);
+                mMap.Along(creep.Dist, out creep.X, out creep.Y);
                 mCreeps[i] = creep;
             }
         }
