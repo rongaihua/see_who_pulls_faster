@@ -1,0 +1,18 @@
+{
+    "name": "zaoyu_client",
+    "rootNamespace": "ZaoYu.Client",
+    "references": [
+        "zaoyu_common",
+        "MyGame.Shared",
+        "MyGame.Client"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

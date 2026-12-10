@@ -1,0 +1,21 @@
+{
+    "name": "zaoyu_editor",
+    "rootNamespace": "ZaoYu.Editor",
+    "references": [
+        "zaoyu_client",
+        "zaoyu_common",
+        "MyGame.Shared",
+        "MyGame.Client"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

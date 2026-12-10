@@ -204,7 +204,7 @@ GPL 的规则是：发布衍生作品就得同样开源。做商业项目时正�
 ## 8. 执行建议
 
 1. **四个轮子已经做完**（2026-12-08）。死局检测、洗牌、网格落点、队列游标在 `Packages/my-game-libra/Base/Core/Play/`，三个游戏改为调用，局面仍留在各自的字段上。
-2. **等距经营已经做完**（2026-12-10）。八张图在 `Assets/Games/Town/`。见第 9.11 节。下一项是回合制策略。
+2. **回合制策略已经做完**（2026-12-10）。八张图在 `Assets/Games/ZaoYu/`。见第 9.12 节。165 条的顺序和状态在第 9.0.1 节。下一项是弹幕。
 3. **补装 WebGL Build Support**（约 1.5GB，编辑器在 F 盘，空间够），否则以后发网页试玩要返工。
 4. **测性能时避开向日葵远程桌面**（`OrayIddDriver` 仍在）。全分辨率 Game 视图已经是 4K，再叠虚拟显示，帧数和 GPU 占用都会失真。
 5. **`Library`、`GI Cache`、`Package Cache` 跟工程放 F 盘**。C 盘剩 47.4GB，不要指过去。
@@ -219,22 +219,284 @@ GPL 的规则是：发布衍生作品就得同样开源。做商业项目时正�
 
 ### 9.0 范围对照
 
-状态只用：已完成、下一件、未做、不做。源码是竖线分隔的表，预览才画出网格。做完一个，先改这一行的「状态」和「实际接上」，再在下面写「成品已经接上」。改范围时改「砍到」。下面各节只写这一项怎么接上，不另记一套状态。
+12 批的状态只用：已完成、下一件、未做、不做。序号是开工顺序，做完不改号。源码是竖线分隔的表，预览才画出网格。做完一个，先改这一行的「状态」和「实际接上」，再改第 9.0.1 节里这一批每一条的状态，然后在下面写「成品已经接上」。改范围时改「砍到」。9.1 到 9.12 只写这一项怎么接上。165 条原工程各自的顺序和状态在第 9.0.1 节。
 
-| 项 | 状态 | 原作 | 砍到 | 实际接上 |
+| 序号 | 项 | 状态 | 原作 | 砍到 | 实际接上 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 四个轮子 | 已完成 | 三个游戏各自一份死局、洗牌、落点、队列 | 抽到 `my-game-libra`，局面仍留在各游戏 | `Base/Core/Play/`，三个游戏改为调用 |
+| 2 | 连连看 | 已完成 | Whatajong：整份连连看 | 约 50 个有解牌面 | 50 个，4×4 到 6×7，横屏，`LianLianKan/` |
+| 3 | 小地牢 | 已完成 | Brogue：一整本互动物 | 程序地牢，8 种怪，15 件物品，8～12 层 | 十层，8 种怪，15 件物品，横屏，`LittleRogue/` |
+| 4 | 弹幕 | 下一件 | Taisei：完整弹幕和回放 | 竖屏，5 关 3 个 Boss，擦弹和残机，不做回放 | — |
+| 5 | 蹬墙 | 已完成 | 成熟 2D 平台 40～80 关 | 一个机制，80 关 | 蹬墙，八十关，竖屏，`WallKick/` |
+| 6 | 守塔 | 已完成 | Mindustry：多图工厂 | 8 张图，10 种建筑，每张 20 波 | 8 张图，10 种建筑，每张 20 波，`ShouTa/` |
+| 7 | 推杆 | 已完成 | Open Golf：整套高尔夫 | 18 洞 | 十八洞，一洞最多 8 杆，`Putt/` |
+| 8 | 台球 | 已完成 | Pooltool：3D 球桌 | 能打完的 8 球 | 俯视八球，横屏，`Pool/` |
+| 9 | 竞速 | 已完成 | Dust Racing 2D：关卡编辑器和多条赛道；代码 GPL | 俯视 8 条赛道 | 8 条，三圈，四车，横屏；代码未译；图 CC BY-SA，`Race/` |
+| 10 | 等距经营 | 已完成 | OpenTTD、OpenRCT2、Julius、Cytopia：多场景，经济和居民 AI | 八张图，八种建筑，居民沿路去市场 | 八张图，横屏，`Town/` |
+| 11 | 回合制策略 | 已完成 | fheroes2、Wesnoth、Unciv：战役和完整 AI | 小地图遭遇战，简单 AI | 八张图，横屏，简单 AI，`ZaoYu/` |
+| 12 | C 档 | 不做 | RTS、开放世界、3D 第三人称、3D 竞速、复古 FPS | 不收成小游戏 | — |
+
+### 9.0.1 165 条开工顺序和状态（2026-12-10）
+
+165 条按上面 12 批排成顺序 1–165。一批只落成一款，同一批的状态相同。进行中没有。第 5 到 11 批已经做完。下一件是第 4 批弹幕。第 12 批不做。
+
+总入口原有三款（看谁先上车、挑战消除、公交大堵车）和四个轮子本身不在这 165 条里，都已完成。附录 A 另有 9 条外部清单，只是索引，不进顺序。OpenGOAL、Super Mario 64、Portal64 从原类别拆到第 12 批末尾。
+
+| 状态 | 条数 | 顺序 |
+| --- | --- | --- |
+| 已完成 | 51 | 1–9、13–54 |
+| 未完成 | 3 | 10–12 弹幕 |
+| 不做 | 111 | 55–165 |
+| 进行中 | 0 | — |
+
+#### 第 1 批 四个轮子 · 已完成
+
+| 顺序 | 项目 | 类别 | 状态 | 落成 |
 | --- | --- | --- | --- | --- |
-| 四个轮子 | 已完成 | 三个游戏各自一份死局、洗牌、落点、队列 | 抽到 `my-game-libra`，局面仍留在各游戏 | `Base/Core/Play/`，三个游戏改为调用 |
-| 连连看 | 已完成 | Whatajong：整份连连看 | 约 50 个有解牌面 | 50 个，4×4 到 6×7，横屏，`LianLianKan/` |
-| 小地牢 | 已完成 | Brogue：一整本互动物 | 程序地牢，8 种怪，15 件物品，8～12 层 | 十层，8 种怪，15 件物品，横屏，`LittleRogue/` |
-| 弹幕 | 未做 | Taisei：完整弹幕和回放 | 竖屏，5 关 3 个 Boss，擦弹和残机，不做回放 | — |
-| 蹬墙 | 已完成 | 成熟 2D 平台 40～80 关 | 一个机制，80 关 | 蹬墙，八十关，竖屏，`WallKick/` |
-| 守塔 | 已完成 | Mindustry：多图工厂 | 8 张图，10 种建筑，每张 20 波 | 8 张图，10 种建筑，每张 20 波，`ShouTa/` |
-| 推杆 | 已完成 | Open Golf：整套高尔夫 | 18 洞 | 十八洞，一洞最多 8 杆，`Putt/` |
-| 台球 | 已完成 | Pooltool：3D 球桌 | 能打完的 8 球 | 俯视八球，横屏，`Pool/` |
-| 竞速 | 已完成 | Dust Racing 2D：关卡编辑器和多条赛道；代码 GPL | 俯视 8 条赛道 | 8 条，三圈，四车，横屏；代码未译；图 CC BY-SA，`Race/` |
-| 等距经营 | 已完成 | OpenTTD、OpenRCT2、Julius、Cytopia：多场景，经济和居民 AI | 八张图，八种建筑，居民沿路去市场 | 八张图，横屏，`Town/` |
-| 回合制策略 | 下一件 | fheroes2、Wesnoth、Unciv：战役和完整 AI | 小地图遭遇战，简单 AI | — |
-| C 档 | 不做 | RTS、开放世界、3D 第三人称、3D 竞速、复古 FPS | 不收成小游戏 | — |
+| 1 | BlockOut II | Puzzle | 已完成 | 网格落点，在四个轮子里 |
+
+#### 第 2 批 连连看 · 已完成
+
+| 顺序 | 项目 | 类别 | 状态 | 落成 |
+| --- | --- | --- | --- | --- |
+| 2 | Whatajong | Puzzle | 已完成 | `LianLianKan/` |
+
+#### 第 3 批 小地牢 · 已完成
+
+| 顺序 | 项目 | 类别 | 状态 | 落成 |
+| --- | --- | --- | --- | --- |
+| 3 | Brogue CE | Roguelikes | 已完成 | `LittleRogue/` |
+| 4 | Shattered Pixel Dungeon | Roguelikes | 已完成 | 同批，不另开 |
+| 5 | Dungeon Crawl Stone Soup | Roguelikes | 已完成 | 同批，不另开 |
+| 6 | Cataclysm: Dark Days Ahead | Roguelikes | 已完成 | 同批，不另开 |
+| 7 | NetHack | Roguelikes | 已完成 | 同批，不另开 |
+| 8 | Meritous | Roguelikes | 已完成 | 同批，不另开 |
+| 9 | OpenNefia | Roguelikes | 已完成 | 同批，不另开 |
+
+#### 第 4 批 弹幕 · 未完成（下一件，还没开工）
+
+| 顺序 | 项目 | 类别 | 状态 | 落成 |
+| --- | --- | --- | --- | --- |
+| 10 | Taisei Project | Shoot 'em up | 未完成 | 还没做 |
+| 11 | Hypersomnia | Action | 未完成 | 还没做 |
+| 12 | SDL Sopwith | Shoot 'em up | 未完成 | 还没做 |
+
+#### 第 5 批 蹬墙 · 已完成
+
+| 顺序 | 项目 | 类别 | 状态 | 落成 |
+| --- | --- | --- | --- | --- |
+| 13 | VVVVVV | Platformers | 已完成 | `WallKick/` |
+| 14 | Rigel Engine | Platformers | 已完成 | 同批，不另开 |
+| 15 | DDraceNetwork | Platformers | 已完成 | 同批，不另开 |
+| 16 | Commander-Genius | Platformers | 已完成 | 同批，不另开 |
+| 17 | Commander Keen in Keen Dreams | Platformers | 已完成 | 同批，不另开 |
+| 18 | Omnispeak | Platformers | 已完成 | 同批，不另开 |
+| 19 | Jumpy | Platformers | 已完成 | 同批，不另开 |
+| 20 | Punchy | Platformers | 已完成 | 同批，不另开 |
+| 21 | Frogatto & Friends | Platformers | 已完成 | 同批，不另开 |
+| 22 | Sonic Robo Blast 2 | Platformers | 已完成 | 同批，不另开 |
+
+#### 第 6 批 守塔 · 已完成
+
+| 顺序 | 项目 | 类别 | 状态 | 落成 |
+| --- | --- | --- | --- | --- |
+| 23 | Server Survival | Tower Defence | 已完成 | `ShouTa/` |
+| 24 | Mindustry | RTS | 已完成 | 同批，不另开 |
+
+#### 第 7 批 推杆 · 已完成
+
+| 顺序 | 项目 | 类别 | 状态 | 落成 |
+| --- | --- | --- | --- | --- |
+| 25 | Open Golf | Sport | 已完成 | `Putt/` |
+
+#### 第 8 批 台球 · 已完成
+
+| 顺序 | 项目 | 类别 | 状态 | 落成 |
+| --- | --- | --- | --- | --- |
+| 26 | Pooltool | Sport | 已完成 | `Pool/` |
+
+#### 第 9 批 竞速 · 已完成
+
+| 顺序 | 项目 | 类别 | 状态 | 落成 |
+| --- | --- | --- | --- | --- |
+| 27 | Dust Racing 2D | Racing | 已完成 | `Race/` |
+| 28 | Trigger Rally | Racing | 已完成 | 同批，不另开 |
+
+#### 第 10 批 等距经营 · 已完成
+
+| 顺序 | 项目 | 类别 | 状态 | 落成 |
+| --- | --- | --- | --- | --- |
+| 29 | OpenTTD | Business and Tycoon | 已完成 | `Town/` |
+| 30 | OpenRCT2 | Business and Tycoon | 已完成 | 同批，不另开 |
+| 31 | Julius | City-Building | 已完成 | 同批，不另开 |
+| 32 | Cytopia | City-Building | 已完成 | 同批，不另开 |
+| 33 | IsoCity | City-Building | 已完成 | 同批，不另开 |
+| 34 | CorsixTH | Business and Tycoon | 已完成 | 同批，不另开 |
+| 35 | Hurry Curry! | Business and Tycoon | 已完成 | 同批，不另开 |
+| 36 | OpenLoco | Business and Tycoon | 已完成 | 同批，不另开 |
+| 37 | Akhenaten | City-Building | 已完成 | 同批，不另开 |
+| 38 | Citybound | City-Building | 已完成 | 同批，不另开 |
+| 39 | Egregoria | City-Building | 已完成 | 同批，不另开 |
+| 40 | micropolisJS | City-Building | 已完成 | 同批，不另开 |
+| 41 | Unknown Horizons | City-Building | 已完成 | 同批，不另开 |
+
+#### 第 11 批 回合制策略 · 已完成
+
+| 顺序 | 项目 | 类别 | 状态 | 落成 |
+| --- | --- | --- | --- | --- |
+| 42 | fheroes2 | Turn-Based | 已完成 | `ZaoYu/` |
+| 43 | The Battle for Wesnoth | Turn-Based | 已完成 | 同批，不另开 |
+| 44 | Unciv | Turn-Based | 已完成 | 同批，不另开 |
+| 45 | Ancient Beast | Turn-Based | 已完成 | 同批，不另开 |
+| 46 | Athena Crisis | Turn-Based | 已完成 | 同批，不另开 |
+| 47 | C-evo | Turn-Based | 已完成 | 同批，不另开 |
+| 48 | FreeCol | Turn-Based | 已完成 | 同批，不另开 |
+| 49 | Freeciv | Turn-Based | 已完成 | 同批，不另开 |
+| 50 | FreeOrion | Turn-Based | 已完成 | 同批，不另开 |
+| 51 | Hnefatafl | Turn-Based | 已完成 | 同批，不另开 |
+| 52 | OpenPanzer | Turn-Based | 已完成 | 同批，不另开 |
+| 53 | OpenXcom | Turn-Based | 已完成 | 同批，不另开 |
+| 54 | VCMI | Turn-Based | 已完成 | 同批，不另开 |
+
+#### 第 12 批 C 档与计划外 · 不做
+
+即时战略（Mindustry 已归第 6 批）：
+
+| 顺序 | 项目 | 类别 | 状态 |
+| --- | --- | --- | --- |
+| 55 | 0 A.D. | RTS | 不做 |
+| 56 | BAR | RTS | 不做 |
+| 57 | Dune II The Maker | RTS | 不做 |
+| 58 | Freeserf.net | RTS | 不做 |
+| 59 | KeeperFX | RTS | 不做 |
+| 60 | OpenAge | RTS | 不做 |
+| 61 | OpenHV | RTS | 不做 |
+| 62 | OpenRA | RTS | 不做 |
+| 63 | Permafrost Engine | RTS | 不做 |
+| 64 | Standard Of Iron | RTS | 不做 |
+| 65 | Warzone 2100 | RTS | 不做 |
+| 66 | Widelands | RTS | 不做 |
+| 67 | Zero-K | RTS | 不做 |
+| 68 | OpenBW | RTS | 不做 |
+| 69 | Strategus | RTS | 不做 |
+| 70 | War1gus | RTS | 不做 |
+| 71 | Wargus | RTS | 不做 |
+| 72 | Wyrmsun | RTS | 不做 |
+| 73 | Stargus | RTS | 不做 |
+| 74 | Warsmash Mod Engine | RTS | 不做 |
+| 75 | C&C Remastered Collection | RTS | 不做 |
+| 76 | Generals / Zero Hour | RTS | 不做 |
+| 77 | Red Alert | RTS | 不做 |
+| 78 | Tiberian Dawn | RTS | 不做 |
+
+角色扮演：
+
+| 顺序 | 项目 | 类别 | 状态 |
+| --- | --- | --- | --- |
+| 79 | Ambermoon.net | RPG | 不做 |
+| 80 | Daggerfall Unity | RPG | 不做 |
+| 81 | Exult | RPG | 不做 |
+| 82 | Fallout Community Edition | RPG | 不做 |
+| 83 | Fallout 2 Community Edition | RPG | 不做 |
+| 84 | GemRB | RPG | 不做 |
+| 85 | Kandria | RPG | 不做 |
+| 86 | Naev | RPG | 不做 |
+| 87 | Oolite | RPG | 不做 |
+| 88 | OpenEnroth | RPG | 不做 |
+| 89 | OpenMW | RPG | 不做 |
+| 90 | OpenNox | RPG | 不做 |
+| 91 | reone | RPG | 不做 |
+| 92 | Severed Chains | RPG | 不做 |
+| 93 | Space Station 14 | RPG | 不做 |
+| 94 | Ultima VII: Revisited | RPG | 不做 |
+| 95 | Veloren | RPG | 不做 |
+| 96 | Abyss Engine | RPG | 不做 |
+| 97 | DevilutionX | RPG | 不做 |
+| 98 | Freeablo | RPG | 不做 |
+| 99 | Open Diablo II | RPG | 不做 |
+| 100 | OpenKO | RPG | 不做 |
+| 101 | OpenKore | RPG | 不做 |
+
+第三人称：
+
+| 顺序 | 项目 | 类别 | 状态 |
+| --- | --- | --- | --- |
+| 102 | C&C Renegade | Third-Person | 不做 |
+| 103 | CroftEngine | Third-Person | 不做 |
+| 104 | Lugaru | Third-Person | 不做 |
+| 105 | OpenLara | Third-Person | 不做 |
+| 106 | OpenRW | Third-Person | 不做 |
+| 107 | Overgrowth | Third-Person | 不做 |
+| 108 | RE3 | Third-Person | 不做 |
+| 109 | Tomb Engine | Third-Person | 不做 |
+
+三维竞速（俯视两条已归第 9 批）：
+
+| 顺序 | 项目 | 类别 | 状态 |
+| --- | --- | --- | --- |
+| 110 | ManiaDrive | Racing | 不做 |
+| 111 | Rigs of Rods | Racing | 不做 |
+| 112 | RVGL | Racing | 不做 |
+| 113 | Speed Dreams | Racing | 不做 |
+| 114 | Stunt Rally | Racing | 不做 |
+| 115 | SuperTuxKart | Racing | 不做 |
+| 116 | TORCS | Racing | 不做 |
+| 117 | VDrift | Racing | 不做 |
+| 118 | Yorg | Racing | 不做 |
+| 119 | wipEout | Racing | 不做 |
+
+沙盒、第一人称、冒险，以及拆出的反编译：
+
+| 顺序 | 项目 | 类别 | 状态 |
+| --- | --- | --- | --- |
+| 120 | Minosoft | Sandbox | 不做 |
+| 121 | .kkrieger | First-Person | 不做 |
+| 122 | Anarch | First-Person | 不做 |
+| 123 | AssaultCube | First-Person | 不做 |
+| 124 | Cube 2: Sauerbraten | First-Person | 不做 |
+| 125 | Descent 3 | First-Person | 不做 |
+| 126 | Liblast | First-Person | 不做 |
+| 127 | Red Eclipse | First-Person | 不做 |
+| 128 | Surreal Engine | First-Person | 不做 |
+| 129 | The Dark Mod | First-Person | 不做 |
+| 130 | Xonotic | First-Person | 不做 |
+| 131 | AvP Forever | First-Person | 不做 |
+| 132 | avpmp | First-Person | 不做 |
+| 133 | NakedAVP | First-Person | 不做 |
+| 134 | Duke Nukem 3D | First-Person | 不做 |
+| 135 | Shadow Warrior | First-Person | 不做 |
+| 136 | BuildGDX | First-Person | 不做 |
+| 137 | EDuke32 | First-Person | 不做 |
+| 138 | JFDuke3D | First-Person | 不做 |
+| 139 | JFShadowWarrior | First-Person | 不做 |
+| 140 | NBlood | First-Person | 不做 |
+| 141 | NuBuildGDX | First-Person | 不做 |
+| 142 | Raze | First-Person | 不做 |
+| 143 | Doom | First-Person | 不做 |
+| 144 | DOOM64-RE | First-Person | 不做 |
+| 145 | Doom 3 BFG | First-Person | 不做 |
+| 146 | Quake | First-Person | 不做 |
+| 147 | Quake II | First-Person | 不做 |
+| 148 | Quake III Arena | First-Person | 不做 |
+| 149 | Wolfenstein 3D | First-Person | 不做 |
+| 150 | CatacombGL | First-Person | 不做 |
+| 151 | Chocolate Doom | First-Person | 不做 |
+| 152 | ZDoom / UZDoom | First-Person | 不做 |
+| 153 | Chocolate Quake | First-Person | 不做 |
+| 154 | FTEQW | First-Person | 不做 |
+| 155 | ECWolf | First-Person | 不做 |
+| 156 | Wolf4SDL | First-Person | 不做 |
+| 157 | Dead Ascend | Adventure | 不做 |
+| 158 | Endless Sky | Adventure | 不做 |
+| 159 | Pioneer | Adventure | 不做 |
+| 160 | ScummVM | Adventure | 不做 |
+| 161 | The Legend of Zelda: Twilight Princess | Adventure | 不做 |
+| 162 | Zelda 3 | Adventure | 不做 |
+| 163 | OpenGOAL | Platformers | 不做 |
+| 164 | Super Mario 64 | Platformers | 不做 |
+| 165 | Portal64 | Puzzle | 不做 |
+
+合计 165。已完成 51 条，未完成 3 条，不做 111 条，进行中 0 条。
 
 ### 9.1 完成线对齐本仓库，不是商店包
 
@@ -272,7 +534,7 @@ C 档不改建议。寻路、编队、一局遭遇我可以在 2~4 周做出能�
 
 成品墙钟变成：解谜 1~1.5 周，弹幕 2~3 周，小体量 Roguelike 3~4 周。只追最短成品，弹幕快于 Roguelike。仍把 Roguelike 排在弹幕前面，是同样几周换来的重复可玩性更高，和第 8 节的优先级一致。
 
-开工顺序和每一项砍到哪，以第 9.0 节为准。后面是砍过范围的 B 档，先做回合制策略。C 档不做。
+开工顺序和每一项砍到哪，以第 9.0 节的序号为准。165 条各自的状态在第 9.0.1 节。第 5 到 11 号已经做完。下一件是第 4 号弹幕。第 12 号 C 档不做。
 
 ### 9.4 连连看
 
@@ -310,13 +572,19 @@ Dust Racing 2D 的代码是 GPLv3，没有翻译它的代码。图是 CC BY-SA 3
 
 OpenTTD、OpenRCT2 是 GPL，Julius 要自备原版数据，Cytopia 的图不能当素材。IsoCity 是 MIT，但图是代码里画的菱形，没有可裁的贴图，这里也没有翻译它的代码。地块是运行时生成的菱形色块。
 
-**下一项是回合制策略**：小地图遭遇战，简单 AI。
+### 9.12 回合制策略
+
+成品已经接上（2026-12-10）：`Assets/Games/ZaoYu/`。横屏。八张小图：平原、林地、高地、渡口、侧翼、夺旗、突围、坚守。五种兵：枪、弓、骑、步、法。枪克骑，骑冲两格有冲锋，弓在丘上打得更远，林挡住远程。你和对方轮流，一支兵一回合走一次再打一下。对方会看克制和地形，骑不去贴枪，血少会退。平原和夺旗要占住旗并撑过对方的回合，突围走到出口，坚守守到第 5 回合，其余四张在回合上限前消灭对方。赢过一张再开下一张。主页、本地存档、总入口有按钮。`uloop compile-check` 为 0 error。编辑器菜单 `ZaoYu/验证全部图` 用和局内同一套走法，确认八张图稳妥都能过，干站会输，除渡口外只往前冲会输。骑对着枪和残血的步时，稳妥去打那支步，平推去撞枪。
+
+fheroes2、Wesnoth 是 GPL，还要自备原版数据。Unciv 的图不能当素材。没有翻译那些代码。地块和兵是运行时生成的色块。
+
+165 条的顺序和状态在第 9.0.1 节。下一项是第 4 批弹幕：竖屏，5 关 3 个 Boss。顺序 10–12，还没开工。
 
 ---
 
 # 附录 A：全量工程地址索引（17 类 165 条 + 9 条外部清单）
 
-> 格式：`- **项目名** — 源码地址`。地址取自清单 README，均为各项目官方仓库。
+> 格式：`- **项目名** — 源码地址`。地址取自清单 README，均为各项目官方仓库。每条的开工顺序和状态在第 9.0.1 节。
 
 ## Action（1）
 
