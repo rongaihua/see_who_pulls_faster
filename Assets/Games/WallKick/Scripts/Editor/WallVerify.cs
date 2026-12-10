@@ -1,8 +1,8 @@
 //---
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
-// Date: 2026-12-08
-// Desc: 编辑器里确认二十关都能蹬到终点
+// Date: 2026-12-10
+// Desc: 编辑器里确认每一关都能蹬到终点
 //---
 
 using UnityEditor;
@@ -18,7 +18,7 @@ namespace WallKick.Editor
     public static class WallVerify
     {
 
-        /// <summary>二十关都要能到。</summary>
+        /// <summary>每一关都要能到。</summary>
         [MenuItem("WallKick/验证全部关卡")]
         public static void RunAll()
         {
@@ -29,7 +29,7 @@ namespace WallKick.Editor
                 return;
             }
 
-            Debug.Log("[WallKick] 20 关都能到达终点");
+            Debug.Log("[WallKick] " + WallLevels.Count + " 关都能到达终点");
         }
     }
 }

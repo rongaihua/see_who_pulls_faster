@@ -1,7 +1,7 @@
 //---
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
-// Date: 2026-12-08
+// Date: 2026-12-10
 // Desc: 蹬墙主页：继续、选已解锁的关、回总入口
 //---
 
@@ -49,12 +49,18 @@ namespace WallKick.Client
             WallUi.Place(cont.image.rectTransform, 0f, 540f, 720f, 100f);
 
             const int columns = 5;
-            const float cell = 150f;
-            const float gap = 16f;
+            const float gap = 12f;
+            const float gridTop = 450f;
+            const float gridBottom = -750f;
             var rows = (WallLevels.Count + columns - 1) / columns;
+            var cell = (gridTop - gridBottom - (rows - 1) * gap) / rows;
+            if (cell > 150f)
+            {
+                cell = 150f;
+            }
+
             var gridW = columns * cell + (columns - 1) * gap;
-            var gridH = rows * cell + (rows - 1) * gap;
-            var originY = 360f;
+            var originY = gridTop;
             for (var i = 0; i < WallLevels.Count; i++)
             {
                 var index = i;

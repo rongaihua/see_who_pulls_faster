@@ -1,7 +1,7 @@
 //---
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
-// Date: 2026-12-08
+// Date: 2026-12-10
 // Desc: 蹬墙本地进度：解锁到第几关、最后一关有没有到过
 //---
 
@@ -57,6 +57,15 @@ namespace WallKick.Client
 
             var count = levelCount < 1 ? 1 : levelCount;
             Data.unlocked = Mathf.Clamp(Data.unlocked, 1, count);
+            // 已经打完旧的最后一关。关卡变多以后，读档这一拍打开新的下一关。
+            if (Data.finished != 0 && Data.unlocked < count)
+            {
+                Data.unlocked++;
+                Data.finished = 0;
+                Save();
+                return;
+            }
+
             Data.finished = Data.finished != 0 && Data.unlocked >= count ? 1 : 0;
         }
 
