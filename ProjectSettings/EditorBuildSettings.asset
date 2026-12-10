@@ -44,4 +44,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Games/ZaoYu/Scenes/entry_ZaoYu.unity
     guid: 7c1e9a2b4d6f48e0a1b3c5d7e9f10234
+  - enabled: 1
+    path: Assets/Games/DanMu/Scenes/entry_DanMu.unity
+    guid: e6b2c8d94f3a4b7c8d1e2f3a4b5c6d7e
   m_configObjects: {}

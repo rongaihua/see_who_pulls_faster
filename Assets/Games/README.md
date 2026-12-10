@@ -71,3 +71,4 @@ Assets/
 | 推杆（Putt） | `Assets/Games/Putt` | `Assets/Games/Putt/Scenes/entry_Putt.unity` | 见 `Putt/README.md` |
 | 经营（Town） | `Assets/Games/Town` | `Assets/Games/Town/Scenes/entry_Town.unity` | 见 `Town/README.md` |
 | 遭遇（ZaoYu） | `Assets/Games/ZaoYu` | `Assets/Games/ZaoYu/Scenes/entry_ZaoYu.unity` | 见 `ZaoYu/README.md` |
+| 弹幕（DanMu） | `Assets/Games/DanMu` | `Assets/Games/DanMu/Scenes/entry_DanMu.unity` | 见 `DanMu/README.md` |
