@@ -65,6 +65,7 @@ namespace Race.Client
 
         private void Awake()
         {
+            MyGame.HubEntry.UseLandscape();
             MyGame.G.Init();
             Font = Resources.Load<Font>("SeeWho/Fonts/AlimamaFangYuanTiVF_Thin");
             if (Font == null)
@@ -285,8 +286,7 @@ namespace Race.Client
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
-            MyGame.HubEntry.UseLandscape();
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             mRoot = (RectTransform)go.transform;
             RaceUi.Stretch(mRoot);
             if (FindObjectOfType<EventSystem>() == null)

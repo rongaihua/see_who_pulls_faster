@@ -58,6 +58,7 @@ namespace WallKick.Client
 
         private void Awake()
         {
+            MyGame.HubEntry.UsePortrait();
             MyGame.G.Init();
             Font = Resources.Load<Font>("SeeWho/Fonts/AlimamaFangYuanTiVF_Thin");
             if (Font == null)
@@ -191,7 +192,7 @@ namespace WallKick.Client
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1080f, 1920f);
-            scaler.matchWidthOrHeight = 0f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             mRoot = (RectTransform)go.transform;
             WallUi.Stretch(mRoot);
             if (FindObjectOfType<EventSystem>() == null)

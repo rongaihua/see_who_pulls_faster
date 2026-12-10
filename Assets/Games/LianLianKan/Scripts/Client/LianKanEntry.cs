@@ -49,6 +49,7 @@ namespace LianLianKan.Client
 
         private void Awake()
         {
+            MyGame.HubEntry.UseLandscape();
             MyGame.G.Init();
             mBoard = new LianKanBoard();
             mRandom = new System.Random();
@@ -239,8 +240,7 @@ namespace LianLianKan.Client
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
-            MyGame.HubEntry.UseLandscape();
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             mRoot = (RectTransform)go.transform;
             LianKanUi.Stretch(mRoot);
 

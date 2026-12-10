@@ -45,6 +45,7 @@ namespace Tzxc.Client
         private void Awake()
         {
             sInstance = this;
+            MyGame.HubEntry.UsePortrait();
             SetupCamera();
             if (Application.isPlaying)
             {
@@ -89,7 +90,7 @@ namespace Tzxc.Client
         }
 
         /// <summary>
-        /// 加载页和主画布同一套匹配：比 16:9 高锁宽度，更宽锁高度。
+        /// 加载页跟主画布一样扩展。参考分辨率整页留在屏幕里。
         /// </summary>
         private void FitLoadingScaler()
         {
@@ -101,7 +102,7 @@ namespace Tzxc.Client
             var scaler = mLoadingCanvas.GetComponent<CanvasScaler>();
             if (scaler != null)
             {
-                scaler.matchWidthOrHeight = ScreenIsTall() ? 0f : 1f;
+                scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             }
         }
 
@@ -542,16 +543,7 @@ namespace Tzxc.Client
         }
 
         /// <summary>
-        /// 比 16:9 更高，按高屏锁宽度。
-        /// </summary>
-        private static bool ScreenIsTall()
-        {
-            var width = Mathf.Max(1, Screen.width);
-            return Screen.height / (float)width >= 1920f / 1080f;
-        }
-
-        /// <summary>
-        /// 建覆盖全屏的主画布。高屏锁宽，宽屏锁高。没有 EventSystem 就补一个。
+        /// 建覆盖全屏的主画布。参考分辨率整页留在屏幕里。没有 EventSystem 就补一个。
         /// </summary>
         private void SetupCanvas()
         {
@@ -564,9 +556,7 @@ namespace Tzxc.Client
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1080f, 1920f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            // 比 16:9 高的屏幕锁宽度，多出来的高度留给棋盘和底栏；更宽的屏幕锁高度，左右留边
-            scaler.matchWidthOrHeight = ScreenIsTall() ? 0f : 1f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
             Root = (RectTransform)go.transform;
             Root.anchorMin = Vector2.zero;

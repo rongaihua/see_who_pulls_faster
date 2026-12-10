@@ -45,6 +45,7 @@ namespace BusJam.Client
         private void Awake()
         {
             sInstance = this;
+            MyGame.HubEntry.UsePortrait();
             MyGame.G.Init();
             SetupCamera();
             SetupCanvas();
@@ -212,7 +213,7 @@ namespace BusJam.Client
             }
         }
 
-        /// <summary>比 16:9 高的屏幕用锁宽度，多出来的高度给画面</summary>
+        /// <summary>竖屏画布。多出来的边留白，界面不裁出屏幕。</summary>
         private void SetupCanvas()
         {
             var go = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -224,8 +225,7 @@ namespace BusJam.Client
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1080f, 1920f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
             Root = (RectTransform)go.transform;
             Root.anchorMin = Vector2.zero;

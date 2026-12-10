@@ -48,7 +48,9 @@ namespace SeeWho.Client
         private void Awake()
         {
             sInstance = this;
+            MyGame.HubEntry.UsePortrait();
             MyGame.G.Init();
+            FitEntryCanvas();
             SetupCamera();
             EnsureHubBack();
             PlayBgm();
@@ -150,6 +152,27 @@ namespace SeeWho.Client
         {
             sInstance = null;
             MyGame.G.Destroy();
+        }
+
+        /// <summary>
+        /// 入口页按竖屏参考分辨率扩展。场景里原来按宽高各一半匹配，横屏会裁掉两侧。
+        /// </summary>
+        private void FitEntryCanvas()
+        {
+            if (mEntryCanvas == null)
+            {
+                return;
+            }
+
+            var scaler = mEntryCanvas.GetComponent<CanvasScaler>();
+            if (scaler == null)
+            {
+                return;
+            }
+
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1080f, 1920f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         }
 
         /// <summary>
