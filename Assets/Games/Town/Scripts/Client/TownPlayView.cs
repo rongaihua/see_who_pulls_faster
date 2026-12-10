@@ -1,0 +1,482 @@
+//---
+// Copyright (c) WithMe8 2023-2030
+// Author: rongaihua
+// Date: 2026-12-10
+// Desc: 经营局内。菱形地块生成一次，人每步只改位置
+//---
+
+using Town.Common;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace Town.Client
+{
+
+    /// <summary>点一格，再选要盖的建筑。人按入口的那一步走。</summary>
+    public sealed class TownPlayView : MonoBehaviour
+    {
+
+        private const float Hw = 30f;
+        private const float Hh = 15f;
+        private const float BoardX = -300f;
+        private const float BoardY = 70f;
+
+        private static readonly Color[] GroundColors =
+        {
+            new Color(0.36f, 0.55f, 0.28f),
+            new Color(0.20f, 0.45f, 0.68f),
+            new Color(0.16f, 0.38f, 0.18f),
+            new Color(0.45f, 0.43f, 0.40f),
+            new Color(0.72f, 0.62f, 0.34f),
+            new Color(0.28f, 0.62f, 0.58f)
+        };
+
+        private static readonly Color[] KindColors =
+        {
+            new Color(0f, 0f, 0f, 0f),
+            new Color(0.55f, 0.46f, 0.30f),
+            new Color(0.75f, 0.38f, 0.28f),
+            new Color(0.78f, 0.70f, 0.26f),
+            new Color(0.32f, 0.62f, 0.82f),
+            new Color(0.78f, 0.42f, 0.52f),
+            new Color(0.55f, 0.34f, 0.22f),
+            new Color(0.28f, 0.70f, 0.40f),
+            new Color(0.62f, 0.48f, 0.26f)
+        };
+
+        private static readonly Color ButtonColor = new Color(0.18f, 0.28f, 0.24f);
+        private static readonly Color PersonColor = new Color(0.98f, 0.92f, 0.55f);
+
+        private TownEntry mEntry;
+        private int mEpoch;
+        private TownGame mGame;
+        private Image[] mCells;
+        private Image[] mPeople;
+        private Text mMonth;
+        private Text mGold;
+        private Text mFood;
+        private Text mWater;
+        private Text mPeopleText;
+        private Text mStatus;
+        private int mSelected = -1;
+        private int mShownMonth = -1;
+        private int mShownGold = int.MinValue;
+        private int mShownFood = int.MinValue;
+        private int mShownWater = int.MinValue;
+        private int mShownPeople = int.MinValue;
+        private int mShownGoods = int.MinValue;
+        private int mShownPhase = -1;
+        private float mAcc;
+
+        /// <summary>按这一局把地块和按钮搭出来。</summary>
+        public void Init(TownEntry entry)
+        {
+            mEntry = entry;
+            mEpoch = entry.Epoch;
+            mGame = entry.Game;
+            var root = transform;
+            TownUi.Stretch((RectTransform)root);
+            var font = entry.Font;
+            var sprite = entry.Sprite;
+            var map = mGame != null ? mGame.Map : null;
+            var ground = TownUi.Block(root, sprite, new Color(0.12f, 0.16f, 0.14f));
+            TownUi.Stretch(ground.rectTransform);
+
+            var board = new GameObject("Board", typeof(RectTransform));
+            board.transform.SetParent(root, false);
+            TownUi.Place((RectTransform)board.transform, BoardX, BoardY, 10f, 10f);
+
+            var hit = TownUi.Block(board.transform, sprite, new Color(0f, 0f, 0f, 0f));
+            hit.raycastTarget = true;
+            TownUi.Place(hit.rectTransform, 0f, 0f, 980f, 560f);
+            var boardClick = hit.gameObject.AddComponent<TownBoard>();
+            boardClick.View = this;
+            boardClick.Board = (RectTransform)board.transform;
+
+            mCells = new Image[TownGame.CellCount];
+            for (var sum = 0; sum < TownGame.Width + TownGame.Height - 1; sum++)
+            {
+                for (var col = 0; col <= sum; col++)
+                {
+                    var row = sum - col;
+                    if (col >= TownGame.Width || row >= TownGame.Height)
+                    {
+                        continue;
+                    }
+
+                    var cell = row * TownGame.Width + col;
+                    var image = TownUi.Block(board.transform, entry.Diamond, Color.white);
+                    TownUi.Place(image.rectTransform, CellX(col, row), CellY(col, row), Hw * 2f, Hh * 2f);
+                    mCells[cell] = image;
+                }
+            }
+
+            mPeople = new Image[mGame != null ? mGame.PersonSlots : 0];
+            for (var i = 0; i < mPeople.Length; i++)
+            {
+                var dot = TownUi.Block(board.transform, sprite, PersonColor);
+                TownUi.Place(dot.rectTransform, 0f, 0f, 14f, 14f);
+                dot.gameObject.SetActive(false);
+                mPeople[i] = dot;
+            }
+
+            var name = map != null ? map.Name : "经营";
+            var title = TownUi.Label(root, font, name, 40);
+            TownUi.Place(title.rectTransform, 680f, 470f, 420f, 56f);
+            var goal = map != null
+                ? "住到 " + map.GoalPeople + " 人，攒到 " + map.GoalGold + " 钱"
+                : string.Empty;
+            if (map != null && map.NeedPark)
+            {
+                goal = goal + "，户户挨着园子";
+            }
+
+            var goalLabel = TownUi.Label(root, font, goal, 26);
+            TownUi.Place(goalLabel.rectTransform, 680f, 410f, 520f, 40f);
+            mMonth = TownUi.Label(root, font, string.Empty, 30);
+            TownUi.Place(mMonth.rectTransform, 680f, 340f, 420f, 44f);
+            mGold = TownUi.Label(root, font, string.Empty, 30);
+            TownUi.Place(mGold.rectTransform, 680f, 280f, 420f, 44f);
+            mFood = TownUi.Label(root, font, string.Empty, 30);
+            TownUi.Place(mFood.rectTransform, 680f, 220f, 420f, 44f);
+            mWater = TownUi.Label(root, font, string.Empty, 30);
+            TownUi.Place(mWater.rectTransform, 680f, 160f, 420f, 44f);
+            mPeopleText = TownUi.Label(root, font, string.Empty, 30);
+            TownUi.Place(mPeopleText.rectTransform, 680f, 100f, 420f, 44f);
+            mStatus = TownUi.Label(root, font, "点一格，再选建筑。人会自己去市场。", 26);
+            TownUi.Place(mStatus.rectTransform, 680f, 20f, 540f, 80f);
+
+            var kinds = new[]
+            {
+                TownCatalog.KindRoad, TownCatalog.KindHouse, TownCatalog.KindFarm, TownCatalog.KindWell,
+                TownCatalog.KindMarket, TownCatalog.KindMill, TownCatalog.KindPark, TownCatalog.KindBarn
+            };
+            for (var i = 0; i < kinds.Length; i++)
+            {
+                var kind = kinds[i];
+                var color = KindColors[kind];
+                var button = TownUi.Button(root, sprite, font,
+                    TownCatalog.KindName(kind) + " " + TownCatalog.Cost(kind), 24, color, () => Build(kind));
+                TownUi.Place(button.image.rectTransform, -860f + i * 155f, -450f, 148f, 78f);
+            }
+
+            var sell = TownUi.Button(root, sprite, font, "卖掉", 28, ButtonColor, Sell);
+            TownUi.Place(sell.image.rectTransform, 520f, -450f, 180f, 78f);
+            var home = TownUi.Button(root, sprite, font, "主页", 28, ButtonColor, entry.ShowHome);
+            TownUi.Place(home.image.rectTransform, 760f, -450f, 180f, 78f);
+            Paint();
+            Note(true);
+        }
+
+        /// <summary>按菱形反算点中的格子。</summary>
+        public void Pick(Vector2 local)
+        {
+            var a = (local.x + 60f) / Hw;
+            var b = -(local.y - 165f) / Hh;
+            var col = (int)Mathf.Floor((a + b) * 0.5f + 0.5f);
+            var row = (int)Mathf.Floor((b - a) * 0.5f + 0.5f);
+            if (col < 0 || row < 0 || col >= TownGame.Width || row >= TownGame.Height)
+            {
+                return;
+            }
+
+            Select(row * TownGame.Width + col);
+        }
+
+        /// <summary>点中这一格。</summary>
+        public void Select(int cell)
+        {
+            if (mEntry == null || mEntry.Epoch != mEpoch || mGame == null)
+            {
+                return;
+            }
+
+            mSelected = cell;
+            Paint();
+            var kind = mGame.KindAt(cell);
+            if (kind == TownCatalog.KindNone)
+            {
+                mStatus.text = GroundName(mGame.Map, cell) + "。选下面的建筑盖上。";
+            }
+            else
+            {
+                mStatus.text = TownCatalog.KindName(kind) + "。可以卖掉，退回一半。";
+            }
+        }
+
+        private void Update()
+        {
+            if (mEntry == null || mEntry.Epoch != mEpoch || mEntry.Game == null)
+            {
+                return;
+            }
+
+            var game = mEntry.Game;
+            if (game.Phase == TownGame.PhasePlay)
+            {
+                mAcc += Time.deltaTime;
+                if (mAcc > TownCatalog.StepDt)
+                {
+                    mAcc = TownCatalog.StepDt;
+                }
+
+                var steps = 0;
+                while (mAcc >= TownCatalog.StepDt && steps < 4)
+                {
+                    mEntry.Step();
+                    mAcc -= TownCatalog.StepDt;
+                    steps++;
+                    if (mEntry.Game == null || mEntry.Game.Phase != TownGame.PhasePlay)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            if (mEntry.Game == null)
+            {
+                return;
+            }
+
+            MovePeople();
+            Note(false);
+        }
+
+        private void Build(int kind)
+        {
+            if (mEntry == null || mEntry.Epoch != mEpoch || mGame == null || mSelected < 0)
+            {
+                if (mStatus != null)
+                {
+                    mStatus.text = "先点一格空地。";
+                }
+
+                return;
+            }
+
+            var code = mGame.CanPlace(kind, mSelected);
+            if (code != TownGame.CanOk)
+            {
+                mStatus.text = Why(code);
+                return;
+            }
+
+            if (!mEntry.Place(mSelected, kind))
+            {
+                return;
+            }
+
+            Paint();
+            mStatus.text = "盖了" + TownCatalog.KindName(kind) + "。";
+        }
+
+        private void Sell()
+        {
+            if (mEntry == null || mEntry.Epoch != mEpoch || mGame == null || mSelected < 0)
+            {
+                return;
+            }
+
+            if (mGame.KindAt(mSelected) == TownCatalog.KindNone)
+            {
+                mStatus.text = "这格是空的。";
+                return;
+            }
+
+            if (!mEntry.Sell(mSelected))
+            {
+                return;
+            }
+
+            Paint();
+            mStatus.text = "卖掉了。";
+        }
+
+        private void Paint()
+        {
+            if (mGame == null || mCells == null)
+            {
+                return;
+            }
+
+            var map = mGame.Map;
+            for (var i = 0; i < mCells.Length; i++)
+            {
+                var kind = mGame.KindAt(i);
+                var color = kind == TownCatalog.KindNone ? GroundColor(map, i) : KindColors[kind];
+                if (i == mSelected)
+                {
+                    color = Color.Lerp(color, Color.white, 0.4f);
+                }
+
+                mCells[i].color = color;
+            }
+        }
+
+        private void MovePeople()
+        {
+            var game = mEntry.Game;
+            if (game == null || mPeople == null)
+            {
+                return;
+            }
+
+            for (var i = 0; i < mPeople.Length; i++)
+            {
+                var dot = mPeople[i];
+                if (!game.PersonAt(i, out var cell))
+                {
+                    if (dot.gameObject.activeSelf)
+                    {
+                        dot.gameObject.SetActive(false);
+                    }
+
+                    continue;
+                }
+
+                if (!dot.gameObject.activeSelf)
+                {
+                    dot.gameObject.SetActive(true);
+                }
+
+                var col = cell % TownGame.Width;
+                var row = cell / TownGame.Width;
+                var rect = dot.rectTransform;
+                var pos = rect.anchoredPosition;
+                var x = CellX(col, row);
+                var y = CellY(col, row) + 8f;
+                if (pos.x != x || pos.y != y)
+                {
+                    rect.anchoredPosition = new Vector2(x, y);
+                }
+            }
+        }
+
+        private void Note(bool force)
+        {
+            var game = mEntry.Game;
+            if (game == null)
+            {
+                return;
+            }
+
+            if (!force && mShownMonth == game.Month && mShownGold == game.Gold && mShownFood == game.Food &&
+                mShownWater == game.Water && mShownPeople == game.People && mShownGoods == game.Goods &&
+                mShownPhase == game.Phase)
+            {
+                return;
+            }
+
+            mShownMonth = game.Month;
+            mShownGold = game.Gold;
+            mShownFood = game.Food;
+            mShownWater = game.Water;
+            mShownPeople = game.People;
+            mShownGoods = game.Goods;
+            mShownPhase = game.Phase;
+            var limit = game.Map != null ? game.Map.MonthLimit : 0;
+            mMonth.text = "第 " + game.Month + " / " + limit + " 月";
+            mGold.text = "钱 " + game.Gold;
+            mFood.text = "粮 " + game.Food;
+            mWater.text = "水 " + game.Water;
+            mPeopleText.text = "人 " + game.People + "    货 " + game.Goods;
+            if (game.Phase == TownGame.PhaseWon)
+            {
+                mStatus.text = "守住了。人数和钱都够。";
+            }
+            else if (game.Phase == TownGame.PhaseLost)
+            {
+                mStatus.text = "月数用完，这一张没守住。";
+            }
+        }
+
+        private static float CellX(int col, int row)
+        {
+            return (col - row) * Hw - 60f;
+        }
+
+        private static float CellY(int col, int row)
+        {
+            return -(col + row) * Hh + 165f;
+        }
+
+        private static Color GroundColor(TownMap map, int cell)
+        {
+            var ground = map != null ? map.GroundAt(cell) : TownCatalog.GroundGrass;
+            if (ground < 0 || ground >= GroundColors.Length)
+            {
+                return GroundColors[0];
+            }
+
+            return GroundColors[ground];
+        }
+
+        private static string GroundName(TownMap map, int cell)
+        {
+            var ground = map != null ? map.GroundAt(cell) : TownCatalog.GroundGrass;
+            switch (ground)
+            {
+                case TownCatalog.GroundWater:
+                    return "水。只能修路当桥";
+                case TownCatalog.GroundForest:
+                    return "林子。作坊挨着它才出货";
+                case TownCatalog.GroundRock:
+                    return "石头。盖不了";
+                case TownCatalog.GroundSand:
+                    return "沙地。田和井都比较瘦";
+                case TownCatalog.GroundSpring:
+                    return "泉眼。适合打井";
+                default:
+                    return "草地";
+            }
+        }
+
+        private static string Why(int code)
+        {
+            switch (code)
+            {
+                case TownGame.CanGold:
+                    return "钱不够。";
+                case TownGame.CanBusy:
+                    return "这格已经有东西。";
+                case TownGame.CanGround:
+                    return "这种地盖不了。";
+                case TownGame.CanMill:
+                    return "作坊要挨着林子。";
+                case TownGame.CanFull:
+                    return "人已经住满了。";
+                default:
+                    return "这里盖不了。";
+            }
+        }
+    }
+
+    /// <summary>整张图的点击。点在哪一格，按菱形换算，不给每格再挂一份逻辑。</summary>
+    public sealed class TownBoard : MonoBehaviour, IPointerClickHandler
+    {
+
+        /// <summary>局内画面。</summary>
+        public TownPlayView View;
+
+        /// <summary>格子的父节点。点的位置相对它。</summary>
+        public RectTransform Board;
+
+        /// <summary>点中图上的一处。</summary>
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (View == null || Board == null)
+            {
+                return;
+            }
+
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(Board, eventData.position, eventData.pressEventCamera,
+                    out var local))
+            {
+                return;
+            }
+
+            View.Pick(local);
+        }
+    }
+}

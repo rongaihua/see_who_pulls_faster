@@ -1,0 +1,21 @@
+{
+    "name": "town_editor",
+    "rootNamespace": "Town.Editor",
+    "references": [
+        "town_client",
+        "town_common",
+        "MyGame.Shared",
+        "MyGame.Client"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

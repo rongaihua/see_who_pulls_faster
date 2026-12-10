@@ -1,0 +1,181 @@
+//---
+// Copyright (c) WithMe8 2023-2030
+// Author: rongaihua
+// Date: 2026-12-10
+// Desc: 八张图各一份能过关的盖法，验证和局内用同一套收支
+//---
+
+namespace Town.Common
+{
+
+    /// <summary>预定盖法。高 16 位是种类，接着是行和列。</summary>
+    public static class TownPlan
+    {
+
+        /// <summary>这一张的盖法。没有就返回 null。</summary>
+        public static int[] For(int index)
+        {
+            switch (index)
+            {
+                case 0:
+                    return Pack(
+                        At(TownCatalog.KindWell, 5, 3),
+                        At(TownCatalog.KindRoad, 5, 4),
+                        At(TownCatalog.KindMarket, 5, 5),
+                        At(TownCatalog.KindFarm, 4, 5),
+                        At(TownCatalog.KindFarm, 6, 5),
+                        At(TownCatalog.KindRoad, 5, 6),
+                        At(TownCatalog.KindRoad, 6, 6),
+                        At(TownCatalog.KindRoad, 7, 6),
+                        At(TownCatalog.KindRoad, 8, 6),
+                        At(TownCatalog.KindHouse, 7, 7),
+                        At(TownCatalog.KindHouse, 8, 7));
+                case 1:
+                    return Pack(
+                        At(TownCatalog.KindMarket, 10, 5),
+                        At(TownCatalog.KindWell, 2, 5),
+                        At(TownCatalog.KindRoad, 3, 5),
+                        At(TownCatalog.KindRoad, 4, 5),
+                        At(TownCatalog.KindRoad, 5, 5),
+                        At(TownCatalog.KindRoad, 6, 5),
+                        At(TownCatalog.KindRoad, 7, 5),
+                        At(TownCatalog.KindRoad, 8, 5),
+                        At(TownCatalog.KindRoad, 9, 5),
+                        At(TownCatalog.KindRoad, 10, 6),
+                        At(TownCatalog.KindRoad, 11, 6),
+                        At(TownCatalog.KindHouse, 10, 7),
+                        At(TownCatalog.KindHouse, 11, 7),
+                        At(TownCatalog.KindFarm, 11, 5),
+                        At(TownCatalog.KindFarm, 10, 4));
+                case 2:
+                    return Pack(
+                        At(TownCatalog.KindMarket, 6, 5),
+                        At(TownCatalog.KindWell, 4, 4),
+                        At(TownCatalog.KindRoad, 4, 5),
+                        At(TownCatalog.KindRoad, 5, 5),
+                        At(TownCatalog.KindMill, 3, 2),
+                        At(TownCatalog.KindRoad, 3, 3),
+                        At(TownCatalog.KindRoad, 3, 4),
+                        At(TownCatalog.KindRoad, 3, 5),
+                        At(TownCatalog.KindFarm, 6, 4),
+                        At(TownCatalog.KindFarm, 7, 5),
+                        At(TownCatalog.KindRoad, 6, 6),
+                        At(TownCatalog.KindRoad, 7, 6),
+                        At(TownCatalog.KindRoad, 8, 6),
+                        At(TownCatalog.KindHouse, 7, 7),
+                        At(TownCatalog.KindHouse, 8, 7));
+                case 3:
+                    return Pack(
+                        At(TownCatalog.KindWell, 4, 4),
+                        At(TownCatalog.KindRoad, 5, 4),
+                        At(TownCatalog.KindMarket, 6, 4),
+                        At(TownCatalog.KindFarm, 6, 3),
+                        At(TownCatalog.KindFarm, 6, 5),
+                        At(TownCatalog.KindRoad, 7, 4),
+                        At(TownCatalog.KindRoad, 7, 5),
+                        At(TownCatalog.KindRoad, 7, 6),
+                        At(TownCatalog.KindRoad, 7, 7),
+                        At(TownCatalog.KindRoad, 7, 8),
+                        At(TownCatalog.KindRoad, 6, 8),
+                        At(TownCatalog.KindRoad, 8, 8),
+                        At(TownCatalog.KindHouse, 6, 9),
+                        At(TownCatalog.KindHouse, 8, 9));
+                case 4:
+                    return Pack(
+                        At(TownCatalog.KindWell, 5, 4),
+                        At(TownCatalog.KindRoad, 5, 5),
+                        At(TownCatalog.KindMarket, 5, 6),
+                        At(TownCatalog.KindFarm, 4, 6),
+                        At(TownCatalog.KindFarm, 6, 6),
+                        At(TownCatalog.KindFarm, 4, 5),
+                        At(TownCatalog.KindRoad, 5, 7),
+                        At(TownCatalog.KindRoad, 6, 7),
+                        At(TownCatalog.KindRoad, 7, 7),
+                        At(TownCatalog.KindHouse, 6, 8),
+                        At(TownCatalog.KindHouse, 7, 8));
+                case 5:
+                    return Pack(
+                        At(TownCatalog.KindMarket, 10, 3),
+                        At(TownCatalog.KindWell, 2, 2),
+                        At(TownCatalog.KindRoad, 3, 2),
+                        At(TownCatalog.KindRoad, 4, 2),
+                        At(TownCatalog.KindRoad, 5, 2),
+                        At(TownCatalog.KindRoad, 6, 2),
+                        At(TownCatalog.KindRoad, 7, 2),
+                        At(TownCatalog.KindRoad, 8, 2),
+                        At(TownCatalog.KindRoad, 9, 2),
+                        At(TownCatalog.KindRoad, 9, 3),
+                        At(TownCatalog.KindMill, 12, 3),
+                        At(TownCatalog.KindFarm, 11, 3),
+                        At(TownCatalog.KindFarm, 9, 4),
+                        At(TownCatalog.KindRoad, 10, 4),
+                        At(TownCatalog.KindRoad, 11, 4),
+                        At(TownCatalog.KindRoad, 12, 4),
+                        At(TownCatalog.KindHouse, 10, 5),
+                        At(TownCatalog.KindHouse, 11, 5));
+                case 6:
+                    return Pack(
+                        At(TownCatalog.KindWell, 6, 3),
+                        At(TownCatalog.KindRoad, 6, 4),
+                        At(TownCatalog.KindMarket, 6, 5),
+                        At(TownCatalog.KindFarm, 5, 5),
+                        At(TownCatalog.KindFarm, 7, 5),
+                        At(TownCatalog.KindPark, 8, 5),
+                        At(TownCatalog.KindRoad, 6, 6),
+                        At(TownCatalog.KindRoad, 7, 6),
+                        At(TownCatalog.KindRoad, 8, 6),
+                        At(TownCatalog.KindHouse, 7, 7),
+                        At(TownCatalog.KindHouse, 8, 7));
+                case 7:
+                    return Pack(
+                        At(TownCatalog.KindMarket, 6, 5),
+                        At(TownCatalog.KindBarn, 6, 4),
+                        At(TownCatalog.KindWell, 4, 3),
+                        At(TownCatalog.KindWell, 9, 3),
+                        At(TownCatalog.KindRoad, 4, 4),
+                        At(TownCatalog.KindRoad, 5, 4),
+                        At(TownCatalog.KindRoad, 5, 5),
+                        At(TownCatalog.KindRoad, 9, 4),
+                        At(TownCatalog.KindRoad, 8, 4),
+                        At(TownCatalog.KindRoad, 7, 4),
+                        At(TownCatalog.KindRoad, 7, 5),
+                        At(TownCatalog.KindPark, 7, 7),
+                        At(TownCatalog.KindPark, 4, 6),
+                        At(TownCatalog.KindFarm, 4, 5),
+                        At(TownCatalog.KindFarm, 6, 8),
+                        At(TownCatalog.KindFarm, 9, 5),
+                        At(TownCatalog.KindRoad, 6, 6),
+                        At(TownCatalog.KindRoad, 6, 7),
+                        At(TownCatalog.KindRoad, 5, 7),
+                        At(TownCatalog.KindRoad, 5, 8),
+                        At(TownCatalog.KindRoad, 7, 6),
+                        At(TownCatalog.KindRoad, 8, 6),
+                        At(TownCatalog.KindRoad, 8, 7),
+                        At(TownCatalog.KindHouse, 8, 8),
+                        At(TownCatalog.KindHouse, 9, 6),
+                        At(TownCatalog.KindHouse, 4, 7),
+                        At(TownCatalog.KindHouse, 4, 8));
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>拆开一条盖法。</summary>
+        public static void Unpack(int packed, out int kind, out int col, out int row)
+        {
+            kind = packed >> 16;
+            row = (packed >> 8) & 255;
+            col = packed & 255;
+        }
+
+        private static int At(int kind, int col, int row)
+        {
+            return (kind << 16) | (row << 8) | col;
+        }
+
+        private static int[] Pack(params int[] cells)
+        {
+            return cells;
+        }
+    }
+}

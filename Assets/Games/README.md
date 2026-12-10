@@ -69,3 +69,4 @@ Assets/
 | 蹬墙（WallKick） | `Assets/Games/WallKick` | `Assets/Games/WallKick/Scenes/entry_WallKick.unity` | 见 `WallKick/README.md` |
 | 守塔（ShouTa） | `Assets/Games/ShouTa` | `Assets/Games/ShouTa/Scenes/entry_ShouTa.unity` | 见 `ShouTa/README.md` |
 | 推杆（Putt） | `Assets/Games/Putt` | `Assets/Games/Putt/Scenes/entry_Putt.unity` | 见 `Putt/README.md` |
+| 经营（Town） | `Assets/Games/Town` | `Assets/Games/Town/Scenes/entry_Town.unity` | 见 `Town/README.md` |
