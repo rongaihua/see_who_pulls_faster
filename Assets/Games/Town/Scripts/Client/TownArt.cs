@@ -27,6 +27,21 @@ namespace Town.Client
         /// <summary>林子。叠在草地菱形上。</summary>
         public static Sprite Tree { get; private set; }
 
+        /// <summary>草地。没有就用色块。</summary>
+        public static Sprite Grass { get; private set; }
+
+        /// <summary>道路。没有就用色块。</summary>
+        public static Sprite Road { get; private set; }
+
+        /// <summary>石头。</summary>
+        public static Sprite Rock { get; private set; }
+
+        /// <summary>沙地。</summary>
+        public static Sprite Sand { get; private set; }
+
+        /// <summary>泉眼。</summary>
+        public static Sprite Spring { get; private set; }
+
         /// <summary>这种建筑的图。路和空地没有，返回空。</summary>
         public static Sprite ForKind(int kind)
         {
@@ -36,6 +51,27 @@ namespace Town.Client
             }
 
             return sKind[kind];
+        }
+
+        /// <summary>这种地的图。林子底下用草地。没有就是空。</summary>
+        public static Sprite ForGround(int ground)
+        {
+            switch (ground)
+            {
+                case TownCatalog.GroundGrass:
+                case TownCatalog.GroundForest:
+                    return Grass;
+                case TownCatalog.GroundWater:
+                    return Water;
+                case TownCatalog.GroundRock:
+                    return Rock;
+                case TownCatalog.GroundSand:
+                    return Sand;
+                case TownCatalog.GroundSpring:
+                    return Spring;
+                default:
+                    return null;
+            }
         }
 
         /// <summary>读一次。没读到的留空，下次打开不再试。</summary>
@@ -56,6 +92,11 @@ namespace Town.Client
             sKind[TownCatalog.KindBarn] = Resources.Load<Sprite>("Town/barn");
             Water = Resources.Load<Sprite>("Town/water");
             Tree = Resources.Load<Sprite>("Town/tree");
+            Grass = Resources.Load<Sprite>("Town/grass");
+            Road = Resources.Load<Sprite>("Town/road");
+            Rock = Resources.Load<Sprite>("Town/rock");
+            Sand = Resources.Load<Sprite>("Town/sand");
+            Spring = Resources.Load<Sprite>("Town/spring");
             sReady = true;
         }
     }

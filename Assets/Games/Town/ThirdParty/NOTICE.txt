@@ -9,7 +9,8 @@ Copyright (c) 2025 amilich
 园子：public/assets/buildings/park.webp
 林子：public/assets/buildings/trees.webp
 水井：public/assets/buildings/watertower.webp
-农田、粮仓：public/assets/sprites_red_water_new_farm.webp 里各取一格
+农田：public/assets/sprites_red_water_new_farm.webp 里取一格
+粮仓：public/assets/buildings/warehouse.webp
 水面：public/assets/water.webp，裁成菱形
 
 这些图是 MIT。裁进本工程后仍用这个许可证。
@@ -37,6 +38,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 IsoCity 的代码没有复制，也没有翻译。
-带 SimCity 字样的仓库图没有用。
+粮仓这张图上有 SimCity 字样，按仓库原图使用。
 OpenTTD、OpenRCT2、Cytopia 的代码是 GPL，Julius 要自备原版数据，图都没有拿。
-路、草地、石头、沙地、泉眼没有能用的图，仍是色块。
+路、草地、石头、沙地、泉眼没有能用的原图。放进 Resources/Town 的 road、grass、rock、sand、spring 会用上，缺的那张仍是色块。

@@ -323,35 +323,54 @@ namespace Town.Client
                 var ground = map != null ? map.GroundAt(i) : TownCatalog.GroundGrass;
                 var tile = diamond;
                 var color = GroundColor(map, i);
+                var textured = false;
                 Sprite markSprite = null;
                 var tree = false;
                 if (kind == TownCatalog.KindRoad)
                 {
-                    color = KindColors[kind];
-                }
-                else if (kind != TownCatalog.KindNone)
-                {
-                    markSprite = TownArt.ForKind(kind);
-                    if (markSprite == null)
+                    if (TownArt.Road != null)
+                    {
+                        tile = TownArt.Road;
+                        color = Color.white;
+                        textured = true;
+                    }
+                    else
                     {
                         color = KindColors[kind];
                     }
                 }
-                else if (ground == TownCatalog.GroundForest)
+                else
                 {
-                    markSprite = TownArt.Tree;
-                    tree = markSprite != null;
-                }
+                    var groundSprite = TownArt.ForGround(ground);
+                    if (groundSprite != null)
+                    {
+                        tile = groundSprite;
+                        color = Color.white;
+                        textured = true;
+                    }
 
-                if (kind != TownCatalog.KindRoad && ground == TownCatalog.GroundWater && TownArt.Water != null)
-                {
-                    tile = TownArt.Water;
-                    color = Color.white;
+                    if (kind != TownCatalog.KindNone)
+                    {
+                        markSprite = TownArt.ForKind(kind);
+                        if (markSprite == null)
+                        {
+                            tile = diamond;
+                            color = KindColors[kind];
+                            textured = false;
+                        }
+                    }
+                    else if (ground == TownCatalog.GroundForest)
+                    {
+                        markSprite = TownArt.Tree;
+                        tree = markSprite != null;
+                    }
                 }
 
                 if (i == mSelected)
                 {
-                    color = Color.Lerp(color, Color.white, 0.4f);
+                    color = textured
+                        ? new Color(1f, 0.96f, 0.72f)
+                        : Color.Lerp(color, Color.white, 0.4f);
                 }
 
                 var cellImage = mCells[i];
