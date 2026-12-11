@@ -40,4 +40,4 @@ SOFTWARE.
 IsoCity 的代码没有复制，也没有翻译。
 粮仓这张图上有 SimCity 字样，按仓库原图使用。
 OpenTTD、OpenRCT2、Cytopia 的代码是 GPL，Julius 要自备原版数据，图都没有拿。
-路、草地、石头、沙地、泉眼没有能用的原图。放进 Resources/Town 的 road、grass、rock、sand、spring 会用上，缺的那张仍是色块。
+路、草地、石头、沙地、泉眼没有能用的原图。这五张是即梦生成的菱形，角上的水印已去掉，放在 Resources/Town。不是 IsoCity 的图。

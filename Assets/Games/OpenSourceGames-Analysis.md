@@ -570,7 +570,7 @@ Dust Racing 2D 的代码是 GPLv3，没有翻译它的代码。图是 CC BY-SA 3
 
 成品已经接上（2026-12-10）：`Assets/Games/Town/`。横屏。八张图：平原、河岸、林地、丘陵、旱地、河谷、港湾、大镇。八种建筑：道路、住房、农田、水井、市场、作坊、园子、粮仓。住房里的人沿路走到市场才领到粮和水，领不到就搬走。田、井、作坊要有路连到市场才交货。河岸和河谷要修桥，林地和河谷不作坊攒不够钱，港湾和大镇要园子，大镇不盖粮仓就装不下。守住一张再开下一张。主页、本地存档、总入口有按钮。`uloop compile-check` 为 0 error。编辑器菜单 `Town/验证全部图` 用和局内同一套收支，确认八张图的预定盖法都能守住，什么都不盖会失败，拆掉桥、作坊、园子或粮仓也会失败。
 
-OpenTTD、OpenRCT2 是 GPL，Julius 要自备原版数据，Cytopia 仓库的 `license.txt` 是 GPLv3，图不拿。IsoCity 是 MIT。住房、农田、水井、市场、作坊、园子、粮仓、水面和林子用了它的图，裁进 `Assets/Games/Town/Resources/Town`，署名在 `ThirdParty/NOTICE.txt`。没有翻译它的代码。粮仓用仓库原图，上面有 SimCity 字样。路、草地、石头、沙地、泉眼没有原图。同目录的 `road`、`grass`、`rock`、`sand`、`spring` 读得到就用，缺的仍是菱形色块。IsoCity、Cytopia 都能滚轮缩放并拖动地图，这一版同样可以，双指也行。
+OpenTTD、OpenRCT2 是 GPL，Julius 要自备原版数据，Cytopia 仓库的 `license.txt` 是 GPLv3，图不拿。IsoCity 是 MIT。住房、农田、水井、市场、作坊、园子、粮仓、水面和林子用了它的图，裁进 `Assets/Games/Town/Resources/Town`，署名在 `ThirdParty/NOTICE.txt`。没有翻译它的代码。粮仓用仓库原图，上面有 SimCity 字样。路、草地、石头、沙地、泉眼没有原图，用的是即梦生成的菱形，角上的水印已去掉。IsoCity、Cytopia 都能滚轮缩放并拖动地图，这一版同样可以，双指也行。
 
 ### 9.12 回合制策略
 
