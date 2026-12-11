@@ -1,8 +1,8 @@
 //---
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
-// Date: 2026-12-10
-// Desc: 经营主页：八张图、继续没打完的镇、回总入口
+// Date: 2026-12-11
+// Desc: 经营主页：十二张图、继续没打完的镇、回总入口
 //---
 
 using Town.Common;
@@ -49,19 +49,19 @@ namespace Town.Client
             TownUi.Place(title.rectTransform, 0f, 460f, 800f, 90f);
             var line = TownUi.Label(root, font, record, 32);
             TownUi.Place(line.rectTransform, 0f, 390f, 1200f, 48f);
-            var hint = TownUi.Label(root, font, "八张图。人沿路去市场，粮和水要运得到。守住一张再开下一张。", 28);
-            TownUi.Place(hint.rectTransform, 0f, 330f, 1400f, 40f);
+            var hint = TownUi.Label(root, font, "十二张图。人先上班再去市场，住房会升级。守住一张再开下一张。", 28);
+            TownUi.Place(hint.rectTransform, 0f, 310f, 1500f, 40f);
 
-            var top = 220f;
+            var top = 250f;
             if (data != null && data.run != null)
             {
                 var map = TownMaps.Get(data.run.map);
                 var name = map != null ? map.Name : "这一张";
                 var cont = TownUi.Button(root, sprite, font, "继续  " + name, 32, ButtonColor, entry.ContinueRun);
-                TownUi.Place(cont.image.rectTransform, -280f, top, 520f, 88f);
+                TownUi.Place(cont.image.rectTransform, -280f, top, 520f, 72f);
                 var again = TownUi.Button(root, sprite, font, "重开  " + name, 32, ButtonColor, entry.Restart);
-                TownUi.Place(again.image.rectTransform, 280f, top, 520f, 88f);
-                top = 100f;
+                TownUi.Place(again.image.rectTransform, 280f, top, 520f, 72f);
+                top = 160f;
             }
 
             var unlocked = data != null ? data.unlocked : 1;
@@ -94,13 +94,13 @@ namespace Town.Client
                     openMap = () => entry.StartMap(index);
                 }
 
-                var button = TownUi.Button(root, sprite, font, label, 30, color, openMap);
+                var button = TownUi.Button(root, sprite, font, label, 28, color, openMap);
                 if (!open)
                 {
                     button.interactable = false;
                 }
 
-                TownUi.Place(button.image.rectTransform, col == 0 ? -360f : 360f, top - row * 110f, 640f, 96f);
+                TownUi.Place(button.image.rectTransform, col == 0 ? -360f : 360f, top - row * 78f, 640f, 70f);
             }
 
             var hub = TownUi.Button(root, sprite, font, "返回", 36, ButtonColor, MyGame.HubEntry.OpenHub);

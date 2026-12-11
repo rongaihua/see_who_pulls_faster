@@ -1,8 +1,8 @@
 //---
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
-// Date: 2026-12-10
-// Desc: 经营本地进度：开到第几张图，以及没结算完的建筑
+// Date: 2026-12-11
+// Desc: 经营本地进度：开到第几张图，以及没结算完的建筑和库存
 //---
 
 using System;
@@ -32,11 +32,26 @@ namespace Town.Client
         /// <summary>这时的水。</summary>
         public int water;
 
+        /// <summary>这时的货。</summary>
+        public int goods;
+
+        /// <summary>这时的木。</summary>
+        public int timber;
+
+        /// <summary>这时的泥。</summary>
+        public int clay;
+
+        /// <summary>码头已经装出的货。</summary>
+        public int trade;
+
         /// <summary>每一格的建筑。0 是空的。</summary>
         public int[] kinds;
 
         /// <summary>住房已经挨饿的月数。搬走的户保持到搬走为止。</summary>
         public int[] hunger;
+
+        /// <summary>住房等级。棚是 1，空房是 0。</summary>
+        public int[] level;
     }
 
     /// <summary>存档。没打完的布局在 run 里，守住或没守住就清掉。</summary>
@@ -66,7 +81,7 @@ namespace Town.Client
     public static class TownSave
     {
 
-        private const string Key = "town.save.v1";
+        private const string Key = "town.save.v2";
 
         /// <summary>当前进度。Load 之后才有。</summary>
         public static TownSaveData Data { get; private set; }
@@ -136,7 +151,8 @@ namespace Town.Client
             }
 
             if (run.map < 0 || run.map >= TownMaps.Count || run.kinds == null || run.hunger == null ||
-                run.kinds.Length != TownGame.CellCount || run.hunger.Length != TownGame.CellCount)
+                run.level == null || run.kinds.Length != TownGame.CellCount ||
+                run.hunger.Length != TownGame.CellCount || run.level.Length != TownGame.CellCount)
             {
                 Data.run = null;
                 changed = true;

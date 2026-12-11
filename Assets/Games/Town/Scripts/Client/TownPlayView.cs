@@ -44,7 +44,15 @@ namespace Town.Client
             new Color(0.78f, 0.42f, 0.52f),
             new Color(0.55f, 0.34f, 0.22f),
             new Color(0.28f, 0.70f, 0.40f),
-            new Color(0.62f, 0.48f, 0.26f)
+            new Color(0.62f, 0.48f, 0.26f),
+            new Color(0.48f, 0.40f, 0.62f),
+            new Color(0.42f, 0.28f, 0.16f),
+            new Color(0.62f, 0.42f, 0.28f),
+            new Color(0.28f, 0.42f, 0.55f),
+            new Color(0.82f, 0.84f, 0.86f),
+            new Color(0.72f, 0.62f, 0.28f),
+            new Color(0.35f, 0.48f, 0.72f),
+            new Color(0.72f, 0.32f, 0.48f)
         };
 
         private static readonly Color ButtonColor = new Color(0.18f, 0.28f, 0.24f);
@@ -62,8 +70,9 @@ namespace Town.Client
         private Text mMonth;
         private Text mGold;
         private Text mFood;
-        private Text mWater;
         private Text mPeopleText;
+        private Text mStock;
+        private Text mTrade;
         private Text mStatus;
         private int mSelected = -1;
         private int mShownMonth = -1;
@@ -72,6 +81,11 @@ namespace Town.Client
         private int mShownWater = int.MinValue;
         private int mShownPeople = int.MinValue;
         private int mShownGoods = int.MinValue;
+        private int mShownTimber = int.MinValue;
+        private int mShownClay = int.MinValue;
+        private int mShownTrade = int.MinValue;
+        private int mShownEmployed = int.MinValue;
+        private int mShownLevel = int.MinValue;
         private int mShownPhase = -1;
         private float mAcc;
 
@@ -138,47 +152,48 @@ namespace Town.Client
             var name = map != null ? map.Name : "经营";
             var title = TownUi.Label(root, font, name, 40);
             TownUi.Place(title.rectTransform, 680f, 470f, 420f, 56f);
-            var goal = map != null
-                ? "住到 " + map.GoalPeople + " 人，攒到 " + map.GoalGold + " 钱"
-                : string.Empty;
-            if (map != null && map.NeedPark)
-            {
-                goal = goal + "，户户挨着园子";
-            }
-
-            var goalLabel = TownUi.Label(root, font, goal, 26);
-            TownUi.Place(goalLabel.rectTransform, 680f, 410f, 520f, 40f);
+            var goal = map != null ? map.GoalLine() : string.Empty;
+            var goalLabel = TownUi.Label(root, font, goal, 24);
+            goalLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
+            TownUi.Place(goalLabel.rectTransform, 700f, 390f, 500f, 80f);
             mMonth = TownUi.Label(root, font, string.Empty, 30);
-            TownUi.Place(mMonth.rectTransform, 680f, 340f, 420f, 44f);
+            TownUi.Place(mMonth.rectTransform, 700f, 300f, 460f, 44f);
             mGold = TownUi.Label(root, font, string.Empty, 30);
-            TownUi.Place(mGold.rectTransform, 680f, 280f, 420f, 44f);
-            mFood = TownUi.Label(root, font, string.Empty, 30);
-            TownUi.Place(mFood.rectTransform, 680f, 220f, 420f, 44f);
-            mWater = TownUi.Label(root, font, string.Empty, 30);
-            TownUi.Place(mWater.rectTransform, 680f, 160f, 420f, 44f);
-            mPeopleText = TownUi.Label(root, font, string.Empty, 30);
-            TownUi.Place(mPeopleText.rectTransform, 680f, 100f, 420f, 44f);
-            mStatus = TownUi.Label(root, font, "点一格，再选建筑。拖动平移，滚轮或双指缩放。", 26);
-            TownUi.Place(mStatus.rectTransform, 680f, 20f, 540f, 80f);
+            TownUi.Place(mGold.rectTransform, 700f, 250f, 460f, 44f);
+            mFood = TownUi.Label(root, font, string.Empty, 28);
+            TownUi.Place(mFood.rectTransform, 700f, 200f, 460f, 40f);
+            mPeopleText = TownUi.Label(root, font, string.Empty, 28);
+            TownUi.Place(mPeopleText.rectTransform, 700f, 155f, 460f, 40f);
+            mStock = TownUi.Label(root, font, string.Empty, 28);
+            TownUi.Place(mStock.rectTransform, 700f, 110f, 460f, 40f);
+            mTrade = TownUi.Label(root, font, string.Empty, 28);
+            TownUi.Place(mTrade.rectTransform, 700f, 65f, 460f, 40f);
+            mStatus = TownUi.Label(root, font, "点一格，再选建筑。人先上班，再去市场。拖动平移，滚轮或双指缩放。", 24);
+            mStatus.horizontalOverflow = HorizontalWrapMode.Wrap;
+            TownUi.Place(mStatus.rectTransform, 700f, -10f, 500f, 80f);
 
             var kinds = new[]
             {
                 TownCatalog.KindRoad, TownCatalog.KindHouse, TownCatalog.KindFarm, TownCatalog.KindWell,
-                TownCatalog.KindMarket, TownCatalog.KindMill, TownCatalog.KindPark, TownCatalog.KindBarn
+                TownCatalog.KindMarket, TownCatalog.KindMill, TownCatalog.KindPark, TownCatalog.KindBarn,
+                TownCatalog.KindWarehouse, TownCatalog.KindTimber, TownCatalog.KindClay, TownCatalog.KindDock,
+                TownCatalog.KindClinic, TownCatalog.KindTemple, TownCatalog.KindSchool, TownCatalog.KindTheater
             };
             for (var i = 0; i < kinds.Length; i++)
             {
                 var kind = kinds[i];
                 var color = KindColors[kind];
                 var button = TownUi.Button(root, sprite, font,
-                    TownCatalog.KindName(kind) + " " + TownCatalog.Cost(kind), 24, color, () => Build(kind));
-                TownUi.Place(button.image.rectTransform, -860f + i * 155f, -450f, 148f, 78f);
+                    TownCatalog.KindName(kind) + " " + TownCatalog.Cost(kind), 22, color, () => Build(kind));
+                var col = i % 8;
+                var row = i / 8;
+                TownUi.Place(button.image.rectTransform, -860f + col * 168f, -400f - row * 82f, 160f, 74f);
             }
 
             var sell = TownUi.Button(root, sprite, font, "卖掉", 28, ButtonColor, Sell);
-            TownUi.Place(sell.image.rectTransform, 520f, -450f, 180f, 78f);
+            TownUi.Place(sell.image.rectTransform, 560f, -120f, 180f, 70f);
             var home = TownUi.Button(root, sprite, font, "主页", 28, ButtonColor, entry.ShowHome);
-            TownUi.Place(home.image.rectTransform, 760f, -450f, 180f, 78f);
+            TownUi.Place(home.image.rectTransform, 820f, -120f, 180f, 70f);
             Paint();
             Note(true);
         }
@@ -212,6 +227,12 @@ namespace Town.Client
             if (kind == TownCatalog.KindNone)
             {
                 mStatus.text = GroundName(mGame.Map, cell) + "。选下面的建筑盖上。";
+            }
+            else if (kind == TownCatalog.KindHouse)
+            {
+                var level = mGame.LevelAt(cell);
+                mStatus.text = "住房 · " + TownCatalog.LevelName(level) + "，" + TownCatalog.HeadsOf(level) +
+                               " 人。可以卖掉，退回一半。";
             }
             else
             {
@@ -543,9 +564,11 @@ namespace Town.Client
                 return;
             }
 
+            var level = game.TopLevel;
             if (!force && mShownMonth == game.Month && mShownGold == game.Gold && mShownFood == game.Food &&
                 mShownWater == game.Water && mShownPeople == game.People && mShownGoods == game.Goods &&
-                mShownPhase == game.Phase)
+                mShownTimber == game.Timber && mShownClay == game.Clay && mShownTrade == game.Trade &&
+                mShownEmployed == game.Employed && mShownLevel == level && mShownPhase == game.Phase)
             {
                 return;
             }
@@ -556,16 +579,22 @@ namespace Town.Client
             mShownWater = game.Water;
             mShownPeople = game.People;
             mShownGoods = game.Goods;
+            mShownTimber = game.Timber;
+            mShownClay = game.Clay;
+            mShownTrade = game.Trade;
+            mShownEmployed = game.Employed;
+            mShownLevel = level;
             mShownPhase = game.Phase;
             var limit = game.Map != null ? game.Map.MonthLimit : 0;
             mMonth.text = "第 " + game.Month + " / " + limit + " 月";
             mGold.text = "钱 " + game.Gold;
-            mFood.text = "粮 " + game.Food;
-            mWater.text = "水 " + game.Water;
-            mPeopleText.text = "人 " + game.People + "    货 " + game.Goods;
+            mFood.text = "粮 " + game.Food + "    水 " + game.Water;
+            mPeopleText.text = "人 " + game.People + "    在职 " + game.Employed;
+            mStock.text = "货 " + game.Goods + "    木 " + game.Timber + "    泥 " + game.Clay;
+            mTrade.text = "售 " + game.Sold + "    出口 " + game.Trade + "    " + TownCatalog.LevelName(level);
             if (game.Phase == TownGame.PhaseWon)
             {
-                mStatus.text = "守住了。人数和钱都够。";
+                mStatus.text = "守住了。";
             }
             else if (game.Phase == TownGame.PhaseLost)
             {
@@ -624,8 +653,12 @@ namespace Town.Client
                     return "这格已经有东西。";
                 case TownGame.CanGround:
                     return "这种地盖不了。";
-                case TownGame.CanMill:
-                    return "作坊要挨着林子。";
+                case TownGame.CanTimber:
+                    return "伐木要挨着林子。";
+                case TownGame.CanDock:
+                    return "码头要挨着水。";
+                case TownGame.CanClay:
+                    return "泥场只能盖在沙地上。";
                 case TownGame.CanFull:
                     return "人已经住满了。";
                 default:

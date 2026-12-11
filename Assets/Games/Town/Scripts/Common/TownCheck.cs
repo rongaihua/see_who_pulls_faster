@@ -1,18 +1,18 @@
 //---
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
-// Date: 2026-12-10
-// Desc: 用和局内同一套收支确认八张图都能过，空着或拆掉关键建筑就过不了
+// Date: 2026-12-11
+// Desc: 用和局内同一套收支确认十二张图都能过，空着或拆掉关键建筑就过不了
 //---
 
 namespace Town.Common
 {
 
-    /// <summary>批量走八张图。过了返回 null。</summary>
+    /// <summary>批量走十二张图。过了返回 null。</summary>
     public static class TownCheck
     {
 
-        /// <summary>预定盖法要过关。什么都不盖、拆掉桥、作坊、园子或粮仓，要失败。</summary>
+        /// <summary>预定盖法要过关。什么都不盖，或拆掉这张图靠的那一种建筑，要失败。</summary>
         public static string Prove()
         {
             for (var i = 0; i < TownMaps.Count; i++)
@@ -31,31 +31,70 @@ namespace Town.Common
                     return map.Name + " 什么都不盖也过了";
                 }
 
-                if (Has(plan, TownCatalog.KindMill))
+                var text = Skip(map, plan, TownCatalog.KindMill);
+                if (text != null)
                 {
-                    var bare = Play(map, plan, TownCatalog.KindMill, false);
-                    if (bare == null)
-                    {
-                        return map.Name + " 不作坊也过了";
-                    }
+                    return text;
                 }
 
-                if (map.NeedPark)
+                text = Skip(map, plan, TownCatalog.KindPark);
+                if (text != null)
                 {
-                    var bare = Play(map, plan, TownCatalog.KindPark, false);
-                    if (bare == null)
-                    {
-                        return map.Name + " 不盖园子也过了";
-                    }
+                    return text;
                 }
 
-                if (Has(plan, TownCatalog.KindBarn))
+                text = Skip(map, plan, TownCatalog.KindBarn);
+                if (text != null)
                 {
-                    var bare = Play(map, plan, TownCatalog.KindBarn, false);
-                    if (bare == null)
-                    {
-                        return map.Name + " 不盖粮仓也过了";
-                    }
+                    return text;
+                }
+
+                text = Skip(map, plan, TownCatalog.KindDock);
+                if (text != null)
+                {
+                    return text;
+                }
+
+                text = Skip(map, plan, TownCatalog.KindTimber);
+                if (text != null)
+                {
+                    return text;
+                }
+
+                text = Skip(map, plan, TownCatalog.KindWarehouse);
+                if (text != null)
+                {
+                    return text;
+                }
+
+                text = Skip(map, plan, TownCatalog.KindClay);
+                if (text != null)
+                {
+                    return text;
+                }
+
+                text = Skip(map, plan, TownCatalog.KindTheater);
+                if (text != null)
+                {
+                    return text;
+                }
+
+                text = Skip(map, plan, TownCatalog.KindClinic);
+                if (text != null)
+                {
+                    return text;
+                }
+
+                text = Skip(map, plan, TownCatalog.KindTemple);
+                if (text != null)
+                {
+                    return text;
+                }
+
+                text = Skip(map, plan, TownCatalog.KindSchool);
+                if (text != null)
+                {
+                    return text;
                 }
 
                 if (HasWaterRoad(map, plan))
@@ -69,6 +108,48 @@ namespace Town.Common
             }
 
             return null;
+        }
+
+        private static string Skip(TownMap map, int[] plan, int kind)
+        {
+            if (!Has(plan, kind) || !Depends(map, kind))
+            {
+                return null;
+            }
+
+            var bare = Play(map, plan, kind, false);
+            if (bare == null)
+            {
+                return map.Name + " 不盖" + TownCatalog.KindName(kind) + "也过了";
+            }
+
+            return null;
+        }
+
+        private static bool Depends(TownMap map, int kind)
+        {
+            switch (kind)
+            {
+                case TownCatalog.KindMill:
+                    return map.GoalLevel >= 2 || map.GoalTrade > 0 || map.GoalJobs > 0;
+                case TownCatalog.KindPark:
+                    return map.GoalLevel >= 3;
+                case TownCatalog.KindBarn:
+                    return map.GoalPeople > TownCatalog.BaseCap;
+                case TownCatalog.KindDock:
+                    return map.GoalTrade > 0 || map.GoalJobs > 0;
+                case TownCatalog.KindClinic:
+                case TownCatalog.KindTemple:
+                case TownCatalog.KindSchool:
+                    return map.GoalLevel >= 4;
+                case TownCatalog.KindTimber:
+                case TownCatalog.KindWarehouse:
+                case TownCatalog.KindClay:
+                case TownCatalog.KindTheater:
+                    return map.GoalJobs > 0;
+                default:
+                    return false;
+            }
         }
 
         private static string Play(TownMap map, int[] plan, int skipKind, bool skipWater)
@@ -112,7 +193,8 @@ namespace Town.Common
             }
 
             return "月" + game.Month + " 金" + game.Gold + " 人" + game.People + " 粮" + game.Food + " 水" + game.Water +
-                   " 阶段" + game.Phase;
+                   " 货" + game.Goods + " 木" + game.Timber + " 泥" + game.Clay + " 售" + game.Sold + " 出口" +
+                   game.Trade + " 在职" + game.Employed + " 住房" + game.TopLevel + " 阶段" + game.Phase;
         }
 
         private static int IndexOf(TownMap map)

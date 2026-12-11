@@ -1,8 +1,8 @@
 //---
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
-// Date: 2026-12-10
-// Desc: 经营入口。一局在这里，离开时把建筑写入存档，人的位置不另存
+// Date: 2026-12-11
+// Desc: 经营入口。一局在这里，离开时把建筑和库存写入存档，人的位置不另存
 //---
 
 using UnityEngine;
@@ -142,14 +142,16 @@ namespace Town.Client
                 return;
             }
 
-            if (run.kinds == null || run.hunger == null || run.kinds.Length != TownGame.CellCount ||
-                run.hunger.Length != TownGame.CellCount)
+            if (run.kinds == null || run.hunger == null || run.level == null ||
+                run.kinds.Length != TownGame.CellCount || run.hunger.Length != TownGame.CellCount ||
+                run.level.Length != TownGame.CellCount)
             {
                 return;
             }
 
             mGame = new TownGame(run.map);
-            mGame.Read(run.kinds, run.hunger, run.gold, run.food, run.water, run.month);
+            mGame.Read(run.kinds, run.hunger, run.level, run.gold, run.food, run.water, run.goods, run.timber,
+                run.clay, run.trade, run.month);
             mSettled = false;
             OpenPlay();
         }
@@ -254,6 +256,10 @@ namespace Town.Client
             run.gold = mGame.Gold;
             run.food = mGame.Food;
             run.water = mGame.Water;
+            run.goods = mGame.Goods;
+            run.timber = mGame.Timber;
+            run.clay = mGame.Clay;
+            run.trade = mGame.Trade;
             if (run.kinds == null || run.kinds.Length != TownGame.CellCount)
             {
                 run.kinds = new int[TownGame.CellCount];
@@ -264,7 +270,12 @@ namespace Town.Client
                 run.hunger = new int[TownGame.CellCount];
             }
 
-            mGame.Write(run.kinds, run.hunger);
+            if (run.level == null || run.level.Length != TownGame.CellCount)
+            {
+                run.level = new int[TownGame.CellCount];
+            }
+
+            mGame.Write(run.kinds, run.hunger, run.level);
             TownSave.Save();
         }
 
