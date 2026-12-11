@@ -16,4 +16,4 @@
 
 拖动平移地图。滚轮或双指缩放，大约 0.55 到 2.5 倍，对准手指。IsoCity 和 Cytopia 都能缩放。
 
-OpenTTD、OpenRCT2 是 GPL，Julius 要自备原版数据，Cytopia 仓库的 `license.txt` 是 GPLv3，图不拿。IsoCity 是 MIT。住房、农田、水井、市场、作坊、园子、粮仓、水面和林子用了它的图，裁进 `Resources/Town`，署名在 `ThirdParty/NOTICE.txt`。没有翻译它的代码。粮仓用仓库原图，上面有 SimCity 字样。路、草地、石头、沙地、泉眼没有原图，用的是即梦生成的菱形，角上的水印已去掉。中文用工程里已有的方圆体，资源键 `SeeWho/Fonts/AlimamaFangYuanTiVF_Thin`。
+OpenTTD、OpenRCT2 是 GPL，Julius 要自备原版数据，Cytopia 仓库的 `license.txt` 是 GPLv3，图不拿。IsoCity 是 MIT。住房、农田、水井、市场、作坊、园子、水面和林子用了它的图，裁进 `Resources/Town`，署名在 `ThirdParty/NOTICE.txt`。没有翻译它的代码。粮仓原来的仓库图上有 SimCity 字样，已换成即梦生成的木仓。路、草地、石头、沙地、泉眼没有原图，用的是即梦生成的菱形。这六张角上的水印已去掉。中文用工程里已有的方圆体，资源键 `SeeWho/Fonts/AlimamaFangYuanTiVF_Thin`。

@@ -1,4 +1,4 @@
-经营的住房、农田、水井、市场、作坊、园子、粮仓、水面和林子来自 IsoCity，按格子裁过、缩过。
+经营的住房、农田、水井、市场、作坊、园子、水面和林子来自 IsoCity，按格子裁过、缩过。
 
 https://github.com/amilich/isometric-city
 Copyright (c) 2025 amilich
@@ -10,7 +10,6 @@ Copyright (c) 2025 amilich
 林子：public/assets/buildings/trees.webp
 水井：public/assets/buildings/watertower.webp
 农田：public/assets/sprites_red_water_new_farm.webp 里取一格
-粮仓：public/assets/buildings/warehouse.webp
 水面：public/assets/water.webp，裁成菱形
 
 这些图是 MIT。裁进本工程后仍用这个许可证。
@@ -38,6 +37,5 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 IsoCity 的代码没有复制，也没有翻译。
-粮仓这张图上有 SimCity 字样，按仓库原图使用。
 OpenTTD、OpenRCT2、Cytopia 的代码是 GPL，Julius 要自备原版数据，图都没有拿。
-路、草地、石头、沙地、泉眼没有能用的原图。这五张是即梦生成的菱形，角上的水印已去掉，放在 Resources/Town。不是 IsoCity 的图。
+路、草地、石头、沙地、泉眼没有能用的原图。粮仓原来的仓库图上有 SimCity 字样，已换成即梦生成的木仓。这六张角上的水印已去掉，放在 Resources/Town。不是 IsoCity 的图。
