@@ -1,8 +1,8 @@
 //---
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
-// Date: 2026-12-10
-// Desc: 经营局内。菱形地块生成一次，人每步只改位置
+// Date: 2026-12-11
+// Desc: 经营局内。贴图读一次，拖动平移，滚轮或双指缩放
 //---
 
 using Town.Common;
@@ -21,6 +21,8 @@ namespace Town.Client
         private const float Hh = 15f;
         private const float BoardX = -300f;
         private const float BoardY = 70f;
+        private const float ZoomMin = 0.55f;
+        private const float ZoomMax = 2.5f;
 
         private static readonly Color[] GroundColors =
         {
@@ -51,7 +53,11 @@ namespace Town.Client
         private TownEntry mEntry;
         private int mEpoch;
         private TownGame mGame;
+        private RectTransform mBoard;
+        private float mZoom = 1f;
+        private float mPinchDist;
         private Image[] mCells;
+        private Image[] mMarks;
         private Image[] mPeople;
         private Text mMonth;
         private Text mGold;
@@ -83,18 +89,23 @@ namespace Town.Client
             var ground = TownUi.Block(root, sprite, new Color(0.12f, 0.16f, 0.14f));
             TownUi.Stretch(ground.rectTransform);
 
+            TownArt.Load();
             var board = new GameObject("Board", typeof(RectTransform));
             board.transform.SetParent(root, false);
-            TownUi.Place((RectTransform)board.transform, BoardX, BoardY, 10f, 10f);
+            mBoard = (RectTransform)board.transform;
+            TownUi.Place(mBoard, BoardX, BoardY, 10f, 10f);
+            mZoom = 1f;
+            mBoard.localScale = Vector3.one;
 
             var hit = TownUi.Block(board.transform, sprite, new Color(0f, 0f, 0f, 0f));
             hit.raycastTarget = true;
-            TownUi.Place(hit.rectTransform, 0f, 0f, 980f, 560f);
+            TownUi.Place(hit.rectTransform, 0f, 0f, 1200f, 760f);
             var boardClick = hit.gameObject.AddComponent<TownBoard>();
             boardClick.View = this;
-            boardClick.Board = (RectTransform)board.transform;
+            boardClick.Board = mBoard;
 
             mCells = new Image[TownGame.CellCount];
+            mMarks = new Image[TownGame.CellCount];
             for (var sum = 0; sum < TownGame.Width + TownGame.Height - 1; sum++)
             {
                 for (var col = 0; col <= sum; col++)
@@ -109,6 +120,9 @@ namespace Town.Client
                     var image = TownUi.Block(board.transform, entry.Diamond, Color.white);
                     TownUi.Place(image.rectTransform, CellX(col, row), CellY(col, row), Hw * 2f, Hh * 2f);
                     mCells[cell] = image;
+                    var mark = TownUi.Block(board.transform, sprite, Color.white);
+                    mark.gameObject.SetActive(false);
+                    mMarks[cell] = mark;
                 }
             }
 
@@ -144,7 +158,7 @@ namespace Town.Client
             TownUi.Place(mWater.rectTransform, 680f, 160f, 420f, 44f);
             mPeopleText = TownUi.Label(root, font, string.Empty, 30);
             TownUi.Place(mPeopleText.rectTransform, 680f, 100f, 420f, 44f);
-            mStatus = TownUi.Label(root, font, "点一格，再选建筑。人会自己去市场。", 26);
+            mStatus = TownUi.Label(root, font, "点一格，再选建筑。拖动平移，滚轮或双指缩放。", 26);
             TownUi.Place(mStatus.rectTransform, 680f, 20f, 540f, 80f);
 
             var kinds = new[]
@@ -241,6 +255,7 @@ namespace Town.Client
 
             MovePeople();
             Note(false);
+            Pinch();
         }
 
         private void Build(int kind)
@@ -301,17 +316,165 @@ namespace Town.Client
             }
 
             var map = mGame.Map;
+            var diamond = mEntry != null ? mEntry.Diamond : null;
             for (var i = 0; i < mCells.Length; i++)
             {
                 var kind = mGame.KindAt(i);
-                var color = kind == TownCatalog.KindNone ? GroundColor(map, i) : KindColors[kind];
+                var ground = map != null ? map.GroundAt(i) : TownCatalog.GroundGrass;
+                var tile = diamond;
+                var color = GroundColor(map, i);
+                Sprite markSprite = null;
+                var tree = false;
+                if (kind == TownCatalog.KindRoad)
+                {
+                    color = KindColors[kind];
+                }
+                else if (kind != TownCatalog.KindNone)
+                {
+                    markSprite = TownArt.ForKind(kind);
+                    if (markSprite == null)
+                    {
+                        color = KindColors[kind];
+                    }
+                }
+                else if (ground == TownCatalog.GroundForest)
+                {
+                    markSprite = TownArt.Tree;
+                    tree = markSprite != null;
+                }
+
+                if (kind != TownCatalog.KindRoad && ground == TownCatalog.GroundWater && TownArt.Water != null)
+                {
+                    tile = TownArt.Water;
+                    color = Color.white;
+                }
+
                 if (i == mSelected)
                 {
                     color = Color.Lerp(color, Color.white, 0.4f);
                 }
 
-                mCells[i].color = color;
+                var cellImage = mCells[i];
+                if (tile != null && cellImage.sprite != tile)
+                {
+                    cellImage.sprite = tile;
+                }
+
+                cellImage.color = color;
+                var mark = mMarks[i];
+                if (markSprite == null)
+                {
+                    if (mark.gameObject.activeSelf)
+                    {
+                        mark.gameObject.SetActive(false);
+                    }
+
+                    continue;
+                }
+
+                if (mark.sprite != markSprite)
+                {
+                    mark.sprite = markSprite;
+                    PlaceMark(mark, i, markSprite, tree);
+                }
+
+                if (!mark.gameObject.activeSelf)
+                {
+                    mark.gameObject.SetActive(true);
+                }
+
+                mark.color = i == mSelected ? new Color(1f, 0.96f, 0.72f) : Color.white;
             }
+        }
+
+        /// <summary>建筑脚落在格子中心。林子贴着草地菱形。</summary>
+        private static void PlaceMark(Image mark, int cell, Sprite sprite, bool tree)
+        {
+            var rect = mark.rectTransform;
+            var aspect = sprite.rect.height / Mathf.Max(1f, sprite.rect.width);
+            var width = tree ? 46f : (aspect > 1.35f ? 52f : 68f);
+            var foot = tree ? 0.1f : Mathf.Clamp(0.25f / aspect, 0.05f, 0.45f);
+            var col = cell % TownGame.Width;
+            var row = cell / TownGame.Width;
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, foot);
+            rect.sizeDelta = new Vector2(width, width * aspect);
+            rect.anchoredPosition = new Vector2(CellX(col, row), CellY(col, row));
+        }
+
+        /// <summary>绕手指缩放。原作滚轮大约 0.3 到 2.5，这里收到还能看清整张图。</summary>
+        public void ZoomAt(Vector2 screen, Camera camera, float factor)
+        {
+            if (mBoard == null || factor <= 0f)
+            {
+                return;
+            }
+
+            var parent = mBoard.parent as RectTransform;
+            if (parent == null)
+            {
+                return;
+            }
+
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screen, camera, out var point))
+            {
+                return;
+            }
+
+            var next = Mathf.Clamp(mZoom * factor, ZoomMin, ZoomMax);
+            if (Mathf.Abs(next - mZoom) < 0.0001f)
+            {
+                return;
+            }
+
+            var pos = mBoard.anchoredPosition;
+            var local = (point - pos) / mZoom;
+            mZoom = next;
+            mBoard.localScale = new Vector3(next, next, 1f);
+            mBoard.anchoredPosition = point - local * next;
+            ClampBoard();
+        }
+
+        /// <summary>平移。位移是画布坐标。</summary>
+        public void Pan(Vector2 delta)
+        {
+            if (mBoard == null)
+            {
+                return;
+            }
+
+            mBoard.anchoredPosition += delta;
+            ClampBoard();
+        }
+
+        private void ClampBoard()
+        {
+            var pos = mBoard.anchoredPosition;
+            var extraX = 380f * mZoom;
+            var extraY = 260f * mZoom;
+            pos.x = Mathf.Clamp(pos.x, BoardX - extraX, BoardX + extraX);
+            pos.y = Mathf.Clamp(pos.y, BoardY - extraY, BoardY + extraY);
+            mBoard.anchoredPosition = pos;
+        }
+
+        private void Pinch()
+        {
+            if (Input.touchCount < 2)
+            {
+                mPinchDist = 0f;
+                return;
+            }
+
+            var a = Input.GetTouch(0).position;
+            var b = Input.GetTouch(1).position;
+            var dist = Vector2.Distance(a, b);
+            if (mPinchDist > 1f && dist > 1f)
+            {
+                ZoomAt((a + b) * 0.5f, null, dist / mPinchDist);
+            }
+
+            mPinchDist = dist;
         }
 
         private void MovePeople()
@@ -452,8 +615,8 @@ namespace Town.Client
         }
     }
 
-    /// <summary>整张图的点击。点在哪一格，按菱形换算，不给每格再挂一份逻辑。</summary>
-    public sealed class TownBoard : MonoBehaviour, IPointerClickHandler
+    /// <summary>整张图的点击、拖动和滚轮。点在哪一格按菱形换算，不给每格再挂一份逻辑。</summary>
+    public sealed class TownBoard : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler, IScrollHandler
     {
 
         /// <summary>局内画面。</summary>
@@ -462,10 +625,57 @@ namespace Town.Client
         /// <summary>格子的父节点。点的位置相对它。</summary>
         public RectTransform Board;
 
-        /// <summary>点中图上的一处。</summary>
-        public void OnPointerClick(PointerEventData eventData)
+        private bool mDragged;
+        private float mMoved;
+
+        /// <summary>按下时清掉上一次的拖动。</summary>
+        public void OnPointerDown(PointerEventData eventData)
         {
-            if (View == null || Board == null)
+            mDragged = false;
+            mMoved = 0f;
+        }
+
+        /// <summary>拖过一点才平移，免得手抖把点击吃掉。</summary>
+        public void OnDrag(PointerEventData eventData)
+        {
+            if (View == null || Board == null || Input.touchCount >= 2)
+            {
+                return;
+            }
+
+            var parent = Board.parent as RectTransform;
+            if (parent == null)
+            {
+                return;
+            }
+
+            var cam = eventData.pressEventCamera;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, eventData.position, cam, out var now))
+            {
+                return;
+            }
+
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, eventData.position - eventData.delta, cam,
+                    out var was))
+            {
+                return;
+            }
+
+            var delta = now - was;
+            mMoved += delta.magnitude;
+            if (mMoved < 14f)
+            {
+                return;
+            }
+
+            mDragged = true;
+            View.Pan(delta);
+        }
+
+        /// <summary>没有拖动才算点中一格。</summary>
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            if (mDragged || View == null || Board == null)
             {
                 return;
             }
@@ -477,6 +687,25 @@ namespace Town.Client
             }
 
             View.Pick(local);
+        }
+
+        /// <summary>滚轮缩放。原作就是这样看整张图。</summary>
+        public void OnScroll(PointerEventData eventData)
+        {
+            if (View == null)
+            {
+                return;
+            }
+
+            var y = eventData.scrollDelta.y;
+            if (y > 0.01f)
+            {
+                View.ZoomAt(eventData.position, eventData.pressEventCamera, 1.12f);
+            }
+            else if (y < -0.01f)
+            {
+                View.ZoomAt(eventData.position, eventData.pressEventCamera, 1f / 1.12f);
+            }
         }
     }
 }

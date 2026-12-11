@@ -14,4 +14,6 @@
 
 编辑器菜单 `Town/验证全部图` 用和局内同一套收支，确认八张图的预定盖法都能守住。什么都不盖会失败。河岸和河谷拆掉桥、林地和河谷拆掉作坊、港湾和大镇拆掉园子、大镇拆掉粮仓，也会失败。
 
-OpenTTD、OpenRCT2 是 GPL，Julius 要自备原版数据，Cytopia 的图不能当素材。IsoCity 是 MIT，图是代码里画的菱形，没有可裁的贴图，这里也没有翻译它的代码。地块是打开界面时生成的一块菱形，按地形和建筑上色。中文用工程里已有的方圆体，资源键 `SeeWho/Fonts/AlimamaFangYuanTiVF_Thin`。
+拖动平移地图。滚轮或双指缩放，大约 0.55 到 2.5 倍，对准手指。IsoCity 和 Cytopia 都能缩放。
+
+OpenTTD、OpenRCT2 是 GPL，Julius 要自备原版数据，Cytopia 仓库的 `license.txt` 是 GPLv3，图不拿。IsoCity 是 MIT。住房、农田、水井、市场、作坊、园子、粮仓、水面和林子用了它的图，裁进 `Resources/Town`，署名在 `ThirdParty/NOTICE.txt`。没有翻译它的代码。带 SimCity 字样的那张仓库图没有用。路、草地、石头、沙地、泉眼在原作里是画出来的，或没有对应的图，这些格仍是菱形色块。中文用工程里已有的方圆体，资源键 `SeeWho/Fonts/AlimamaFangYuanTiVF_Thin`。
