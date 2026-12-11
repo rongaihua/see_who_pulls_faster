@@ -232,7 +232,6 @@ namespace BusJam.Client
             Root.anchorMax = Vector2.one;
             Root.offsetMin = Vector2.zero;
             Root.offsetMax = Vector2.zero;
-            Root.localScale = Vector3.one;
 
             if (FindObjectOfType<EventSystem>() == null)
             {

@@ -78,7 +78,7 @@ namespace BusJam.Editor
                 }
 
                 var canvas = GameObject.Find("EntryCanvas");
-                var button = canvas != null ? canvas.transform.Find("BusJam") : null;
+                var button = canvas != null ? FindNamed(canvas.transform, "BusJam") : null;
                 var component = button != null ? button.GetComponent<Button>() : null;
                 Debug.Log("[BusJam] HUBTEST 按钮=" + (component != null) + " 监听=" +
                           (component != null ? component.onClick.GetPersistentEventCount() : -1));
@@ -102,6 +102,28 @@ namespace BusJam.Editor
             var active = SceneManager.GetActiveScene().name;
             Debug.Log("[BusJam] HUBTEST 活动场景=" + active);
             Finish(active == "entry_BusJam" ? 1 : 2, active);
+        }
+
+        /// <summary>
+        /// 按钮进滚动列表后不再是画布的直接子节点。
+        /// </summary>
+        private static Transform FindNamed(Transform root, string name)
+        {
+            if (root.name == name)
+            {
+                return root;
+            }
+
+            for (var i = 0; i < root.childCount; i++)
+            {
+                var found = FindNamed(root.GetChild(i), name);
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+
+            return null;
         }
 
         private static void Finish(int result, string message)

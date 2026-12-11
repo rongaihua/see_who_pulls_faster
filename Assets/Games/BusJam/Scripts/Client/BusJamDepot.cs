@@ -1,7 +1,7 @@
 //---------------------------------------------------------------------------------------
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
-// Date: 2026-12-06
+// Date: 2026-12-11
 // Desc: 快递分拣中心。正交相机看一块 3D 场地：传送带、月台、纸箱和货车都是代码里的方块
 //---------------------------------------------------------------------------------------
 
@@ -51,14 +51,17 @@ namespace BusJam.Client
         private readonly DrawBatch mDust = new DrawBatch();
 
         private readonly Matrix4x4[] mMatrices = new Matrix4x4[BatchCap];
-        private readonly Vector4[] mColors = new Vector4[BatchCap];
         private readonly List<Object> mOwned = new List<Object>();
         private MaterialPropertyBlock mBlock;
 
+        private static readonly int sInstanceColor = Shader.PropertyToID("_InstanceColor");
+
         private Material mLit;
+        private Material mMeshLit;
         private Material mUnlit;
         private Material mMarkMat;
         private Camera mCamera;
+        private readonly List<Vector4> mColorBatch = new List<Vector4>(BatchCap);
         private float mJamBottom;
         private Mesh mArrowMesh;
         private bool mReady;
@@ -259,19 +262,19 @@ namespace BusJam.Client
             mArrowMesh = BuildArrow();
             mOwned.Add(mArrowMesh);
 
-            var litShader = Shader.Find("BusJam/Lambert");
-            var unlitShader = Shader.Find("BusJam/Unlit");
-            if (litShader == null || unlitShader == null)
+            mLit = LoadMaterial("BusJam/Materials/BusJamLambert", "BusJam/Lambert");
+            mUnlit = LoadMaterial("BusJam/Materials/BusJamUnlit", "BusJam/Unlit");
+            if (mLit == null || mUnlit == null)
             {
                 Debug.LogError("[BusJam] 找不到 BusJam/Lambert 或 BusJam/Unlit");
                 return;
             }
 
-            mLit = Own(new Material(litShader) { enableInstancing = true });
-            mLit.SetColor("_InstanceColor", Color.white);
-            mUnlit = Own(new Material(unlitShader) { enableInstancing = true });
+            mLit.SetColor(sInstanceColor, Color.white);
+            mMeshLit = Own(new Material(mLit));
+            mMeshLit.enableInstancing = false;
             mUnlit.SetFloat("_Cutout", 0f);
-            mMarkMat = Own(new Material(unlitShader) { enableInstancing = true });
+            mMarkMat = Own(new Material(mUnlit));
             mMarkMat.SetFloat("_Cutout", 1f);
             mMarkMat.SetTexture("_MainTex", Own(QuestionTexture()));
             mMarkMat.renderQueue = 3000;
@@ -314,10 +317,10 @@ namespace BusJam.Client
         private void BuildFloor()
         {
             var tex = Own(GridTexture());
-            var mat = Own(new Material(mLit));
+            var mat = Own(new Material(mMeshLit));
             mat.SetTexture("_MainTex", tex);
             mat.SetTextureScale("_MainTex", new Vector2(28f, 28f));
-            mat.SetColor("_InstanceColor", Color.white);
+            mat.SetColor(sInstanceColor, Color.white);
             var go = new GameObject("Floor");
             go.transform.SetParent(transform, false);
             go.transform.position = new Vector3(0f, 0f, -4f);
@@ -545,11 +548,11 @@ namespace BusJam.Client
             go.transform.SetParent(transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = go.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = mLit;
+            renderer.sharedMaterial = mMeshLit;
             renderer.shadowCastingMode = shadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
             renderer.receiveShadows = true;
             var block = new MaterialPropertyBlock();
-            block.SetColor("_InstanceColor", color);
+            block.SetColor(sInstanceColor, color);
             renderer.SetPropertyBlock(block);
         }
 
@@ -608,11 +611,38 @@ namespace BusJam.Client
             var size = Mathf.Max(contentH / (2f * avail), contentW / (2f * Mathf.Max(0.1f, camera.aspect)));
             camera.orthographicSize = size * 1.03f;
             camera.ResetProjectionMatrix();
-            var projection = camera.projectionMatrix;
             var bandCenter = marginBottom + avail * 0.5f;
-            projection.m03 = -projection.m00 * centerX;
-            projection.m13 = (bandCenter * 2f - 1f) - projection.m11 * centerY;
-            camera.projectionMatrix = projection;
+            var yBias = bandCenter * 2f - 1f;
+            camera.transform.position += camera.transform.right * centerX
+                + camera.transform.up * (centerY - yBias * camera.orthographicSize);
+            camera.ResetCullingMatrix();
+        }
+
+        /// <summary>
+        /// 优先读 Resources 里的材质，打包时着色器和实例变体跟着材质走。
+        /// 读不到再按名字找，避免只靠 Shader.Find 在包里被裁掉。
+        /// </summary>
+        private Material LoadMaterial(string resourcePath, string shaderName)
+        {
+            var source = Resources.Load<Material>(resourcePath);
+            Material mat;
+            if (source != null)
+            {
+                mat = new Material(source);
+            }
+            else
+            {
+                var shader = Shader.Find(shaderName);
+                if (shader == null)
+                {
+                    return null;
+                }
+
+                mat = new Material(shader);
+            }
+
+            mat.enableInstancing = true;
+            return Own(mat);
         }
 
         private static Quaternion Facing(float angleDeg)
@@ -648,11 +678,25 @@ namespace BusJam.Client
                 for (var i = 0; i < n; i++)
                 {
                     mMatrices[i] = batch.Matrices[start + i];
-                    mColors[i] = batch.Colors[start + i];
                 }
 
-                mBlock.Clear();
-                mBlock.SetVectorArray("_InstanceColor", mColors);
+                if (start == 0 && n == count)
+                {
+                    mBlock.Clear();
+                    mBlock.SetVectorArray(sInstanceColor, batch.Colors);
+                }
+                else
+                {
+                    mColorBatch.Clear();
+                    for (var i = 0; i < n; i++)
+                    {
+                        mColorBatch.Add(batch.Colors[start + i]);
+                    }
+
+                    mBlock.Clear();
+                    mBlock.SetVectorArray(sInstanceColor, mColorBatch);
+                }
+
                 Graphics.DrawMeshInstanced(mesh, 0, material, mMatrices, n, mBlock, cast, true, 0, mCamera,
                     LightProbeUsage.Off, null);
             }
