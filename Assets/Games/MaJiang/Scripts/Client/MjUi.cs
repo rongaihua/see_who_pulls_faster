@@ -5,6 +5,7 @@
 // Desc: 主页和牌桌共用的字、按钮、牌面
 //---
 
+using MaJiang.Common;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -12,7 +13,7 @@ using UnityEngine.UI;
 namespace MaJiang.Client
 {
 
-    /// <summary>界面小工具。牌面是字，万条筒分色。</summary>
+    /// <summary>界面小工具。牌面用图，缺图就退回分色的字。</summary>
     public static class MjUi
     {
 
@@ -21,6 +22,8 @@ namespace MaJiang.Client
         public static readonly Color Paper = new Color(0.96f, 0.93f, 0.86f);
 
         public static readonly Color Back = new Color(0.1f, 0.42f, 0.28f);
+
+        private static readonly string[] Glyphs = MakeGlyphs();
 
         /// <summary>铺满父节点。</summary>
         public static void Stretch(RectTransform rect)
@@ -119,8 +122,68 @@ namespace MaJiang.Client
             return input;
         }
 
-        /// <summary>一张字牌。点下去就是这张的编号。</summary>
+        /// <summary>一张牌。点下去就是这张的编号。左右两家把 turn 设成 90 或 -90，牌跟着侧过来。</summary>
         public static Button Face(Transform parent, Sprite sprite, Font font, byte tile, float width, float height,
+            int size, UnityAction click, float turn = 0f)
+        {
+            var front = MjArt.Front();
+            var mark = MjArt.Face(tile);
+            if (mark == null)
+            {
+                return GlyphFace(parent, sprite, font, tile, width, height, size, click);
+            }
+
+            var go = new GameObject("Tile", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var hit = go.GetComponent<Image>();
+            hit.sprite = sprite;
+            hit.color = new Color(1f, 1f, 1f, 0f);
+            hit.raycastTarget = click != null;
+            var button = go.AddComponent<Button>();
+            button.targetGraphic = hit;
+            if (click != null)
+            {
+                button.onClick.AddListener(click);
+            }
+
+            if (front != null)
+            {
+                var body = Paint(go.transform, front, width, height, turn);
+                if (mark != null)
+                {
+                    var ink = Paint(body, mark, width, height, 0f);
+                    Stretch(ink);
+                }
+            }
+            else
+            {
+                hit.color = Paper;
+                Paint(go.transform, mark, width, height, turn);
+            }
+
+            Place(hit.rectTransform, 0f, 0f, width, height);
+            return button;
+        }
+
+        /// <summary>扣着的牌背。没有牌背图就退回绿块。</summary>
+        public static Image Hidden(Transform parent, Sprite sprite, float width, float height, float turn = 0f)
+        {
+            var back = MjArt.Back();
+            var root = Block(parent, sprite, new Color(1f, 1f, 1f, 0f));
+            Place(root.rectTransform, 0f, 0f, width, height);
+            if (back == null)
+            {
+                root.color = Back;
+                return root;
+            }
+
+            root.raycastTarget = false;
+            Paint(root.transform, back, width, height, turn);
+            return root;
+        }
+
+        /// <summary>字牌。万条筒分色。</summary>
+        private static Button GlyphFace(Transform parent, Sprite sprite, Font font, byte tile, float width, float height,
             int size, UnityAction click)
         {
             var button = Button(parent, sprite, font, Glyph(tile), size, Paper, click);
@@ -130,55 +193,59 @@ namespace MaJiang.Client
             return button;
         }
 
-        /// <summary>扣着的牌背。</summary>
-        public static Image Hidden(Transform parent, Sprite sprite, float width, float height)
+        /// <summary>一张图。侧放时先换成竖的尺寸再转，转完仍占原来的宽和高。</summary>
+        private static RectTransform Paint(Transform parent, Sprite art, float width, float height, float turn)
         {
-            var image = Block(parent, sprite, Back);
-            Place(image.rectTransform, 0f, 0f, width, height);
-            return image;
+            var go = new GameObject("Art", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var image = go.GetComponent<Image>();
+            image.sprite = art;
+            image.color = Color.white;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            var rect = image.rectTransform;
+            if (Mathf.Abs(turn) > 0.1f)
+            {
+                Place(rect, 0f, 0f, height, width);
+                rect.localEulerAngles = new Vector3(0f, 0f, turn);
+            }
+            else
+            {
+                Place(rect, 0f, 0f, width, height);
+            }
+
+            return rect;
         }
 
         /// <summary>牌面两个字。一万、一条、东。</summary>
         public static string Glyph(byte tile)
         {
-            if (tile < 27)
+            if (tile >= Glyphs.Length)
             {
-                var digit = "一二三四五六七八九"[tile % 9];
-                var suit = tile < 9 ? "万" : tile < 18 ? "条" : "筒";
-                return digit + suit;
+                return "";
             }
 
-            if (tile == 27)
+            return Glyphs[tile];
+        }
+
+        private static string[] MakeGlyphs()
+        {
+            var all = new string[MjTile.KindCount];
+            var digits = "一二三四五六七八九";
+            for (var i = 0; i < 27; i++)
             {
-                return "东";
+                var suit = i < 9 ? "万" : i < 18 ? "条" : "筒";
+                all[i] = digits[i % 9] + suit;
             }
 
-            if (tile == 28)
-            {
-                return "南";
-            }
-
-            if (tile == 29)
-            {
-                return "西";
-            }
-
-            if (tile == 30)
-            {
-                return "北";
-            }
-
-            if (tile == 31)
-            {
-                return "中";
-            }
-
-            if (tile == 32)
-            {
-                return "发";
-            }
-
-            return "白";
+            all[27] = "东";
+            all[28] = "南";
+            all[29] = "西";
+            all[30] = "北";
+            all[31] = "中";
+            all[32] = "发";
+            all[33] = "白";
+            return all;
         }
 
         /// <summary>万和中偏红，条和发偏绿，筒偏蓝，风是黑字。</summary>

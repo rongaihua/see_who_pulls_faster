@@ -26,11 +26,11 @@ namespace DouDiZhu.Client
     public sealed class DdzEntry : MonoBehaviour
     {
 
-        private const float AiDelay = 0.45f;
+        /// <summary>叫分限时，秒。</summary>
+        public const float BidLimit = 15f;
 
-        private const float BidLimit = 15f;
-
-        private const float PlayLimit = 20f;
+        /// <summary>出牌限时，秒。</summary>
+        public const float PlayLimit = 20f;
 
         private enum Mode
         {
@@ -70,6 +70,8 @@ namespace DouDiZhu.Client
 
         private float mThink;
 
+        private float mAiWait;
+
         private int mKey = -1;
 
         private bool mDid;
@@ -95,6 +97,9 @@ namespace DouDiZhu.Client
 
         /// <summary>这台机器可以再开一局。</summary>
         public bool CanAgain => mMode == Mode.Solo || mMode == Mode.Host;
+
+        /// <summary>这一手已经想了多久。牌桌不在这台机器上时是 0。</summary>
+        public float TurnElapsed => mThink;
 
         /// <summary>本机局域网地址。没有就写回环。</summary>
         public static string LocalIp()
@@ -161,7 +166,7 @@ namespace DouDiZhu.Client
 
         private void Awake()
         {
-            HubEntry.UsePortrait();
+            HubEntry.UseLandscape();
             G.Init();
             Font = Resources.Load<Font>("SeeWho/Fonts/AlimamaFangYuanTiVF_Thin");
             if (Font == null)
@@ -180,6 +185,7 @@ namespace DouDiZhu.Client
             mPixel.SetPixels32(pixels);
             mPixel.Apply(false, true);
             Sprite = Sprite.Create(mPixel, new Rect(0f, 0f, 4f, 4f), new Vector2(0.5f, 0.5f), 4f);
+            DdzAudio.Bind(gameObject);
             DdzSave.Load();
             if (G.IsReady)
             {
@@ -466,6 +472,7 @@ namespace DouDiZhu.Client
                 mThink = 0f;
                 mDid = false;
                 mNote = "";
+                mAiWait = IsAi(mTable.Turn) ? ThinkSpan() : 0f;
             }
 
             if (mDid)
@@ -476,7 +483,7 @@ namespace DouDiZhu.Client
             mThink += Time.unscaledDeltaTime;
             var seat = mTable.Turn;
             var ai = IsAi(seat);
-            var limit = ai ? AiDelay : mTable.Phase == DdzTable.PhaseBid ? BidLimit : PlayLimit;
+            var limit = ai ? mAiWait : mTable.Phase == DdzTable.PhaseBid ? BidLimit : PlayLimit;
             if (mThink < limit)
             {
                 return;
@@ -493,6 +500,51 @@ namespace DouDiZhu.Client
 
             mNote = "";
             After();
+        }
+
+        /// <summary>电脑想一会儿再动。同一手算出来的秒数不变，至少两秒，不会把整段限时耗完。</summary>
+        private float ThinkSpan()
+        {
+            var seat = mTable.Turn;
+            var n = mTable.Epoch * 17 + mTable.Phase * 3 + seat * 11 + mTable.Bid * 5 + mTable.LastCount;
+            var unit = ((n * 1103515245 + 12345) & 0x7fffffff) % 1000 / 1000f;
+            float span;
+            float cap;
+            if (mTable.Phase == DdzTable.PhaseBid)
+            {
+                span = 2.6f + unit * 5.2f;
+                cap = BidLimit - 0.4f;
+            }
+            else
+            {
+                var cards = mTable.HandCount(seat);
+                if (cards <= 2)
+                {
+                    span = 2f + unit * 1.6f;
+                }
+                else if (mTable.LastCount == 0)
+                {
+                    span = 2.2f + unit * 3.6f;
+                }
+                else
+                {
+                    span = 2.8f + unit * 5.4f;
+                }
+
+                cap = PlayLimit - 0.4f;
+            }
+
+            if (span < 2f)
+            {
+                span = 2f;
+            }
+
+            if (span > cap)
+            {
+                span = cap;
+            }
+
+            return span;
         }
 
         private bool IsAi(int seat)
@@ -999,7 +1051,7 @@ namespace DouDiZhu.Client
             canvas.sortingOrder = 10;
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080f, 1920f);
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             mRoot = (RectTransform)go.transform;
             DdzUi.Stretch(mRoot);

@@ -25,32 +25,31 @@ namespace DouDiZhu.Client
             DdzUi.Stretch(bg.rectTransform);
             var font = entry.Font;
             var sprite = entry.Sprite;
-            var title = DdzUi.Label(root, font, entry.IsHost ? "房间" : "等待开局", 72);
-            DdzUi.Place(title.rectTransform, 0f, 720f, 800f, 90f);
+            var title = DdzUi.Label(root, font, entry.IsHost ? "房间" : "等待开局", 64);
+            DdzUi.Place(title.rectTransform, 0f, 400f, 800f, 80f);
             var ip = DdzUi.Label(root, font, DdzEntry.LocalIp() + ":" + DouDiZhu.Common.DdzWire.Port, 32);
-            DdzUi.Place(ip.rectTransform, 0f, 600f, 960f, 48f);
+            DdzUi.Place(ip.rectTransform, 0f, 300f, 1000f, 44f);
             if (!entry.IsHost)
             {
                 ip.text = "已经坐下";
             }
 
-            var top = 400f;
             for (var seat = 0; seat < 3; seat++)
             {
-                var label = DdzUi.Label(root, font, entry.SeatLine(seat), 36);
-                DdzUi.Place(label.rectTransform, 0f, top - seat * 120f, 800f, 80f);
+                var label = DdzUi.Label(root, font, entry.SeatLine(seat), 34);
+                DdzUi.Place(label.rectTransform, -480f + seat * 480f, 120f, 400f, 88f);
             }
 
             if (entry.IsHost)
             {
-                var start = DdzUi.Button(root, sprite, font, "开始", 40, new Color(0.14f, 0.36f, 0.28f, 1f), entry.BeginMatch);
-                DdzUi.Place(start.image.rectTransform, 0f, -200f, 640f, 110f);
-                var wait = DdzUi.Label(root, font, "没来的座位由电脑打", 28);
-                DdzUi.Place(wait.rectTransform, 0f, -320f, 800f, 44f);
+                var start = DdzUi.Button(root, sprite, font, "开始", 36, new Color(0.14f, 0.36f, 0.28f, 1f), entry.BeginMatch);
+                DdzUi.Place(start.image.rectTransform, 0f, -80f, 480f, 84f);
+                var wait = DdzUi.Label(root, font, "没来的座位由电脑打", 26);
+                DdzUi.Place(wait.rectTransform, 0f, -180f, 800f, 40f);
             }
 
-            var back = DdzUi.Button(root, sprite, font, "返回", 36, new Color(0.16f, 0.22f, 0.2f, 1f), entry.Leave);
-            DdzUi.Place(back.image.rectTransform, 0f, -820f, 320f, 90f);
+            var back = DdzUi.Button(root, sprite, font, "返回", 34, new Color(0.16f, 0.22f, 0.2f, 1f), entry.Leave);
+            DdzUi.Place(back.image.rectTransform, 0f, -400f, 280f, 76f);
         }
     }
 }

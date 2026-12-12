@@ -15,6 +15,9 @@ namespace MaJiang.Common
     public static class MjWin
     {
 
+        /// <summary>判胡时复用的张数。只在主线程上用，每次先清零。</summary>
+        private static readonly int[] Scratch = new int[MjTile.KindCount];
+
         private static readonly byte[] Orphans =
         {
             MjTile.Wan, 8, MjTile.Tiao, 17, MjTile.Tong, 26,
@@ -34,13 +37,13 @@ namespace MaJiang.Common
         /// </summary>
         public static bool IsStandard(byte[] hand, int count, int melds)
         {
-            var counts = new int[MjTile.KindCount];
-            if (!Fill(hand, count, counts))
+            Clear(Scratch);
+            if (!Fill(hand, count, Scratch))
             {
                 return false;
             }
 
-            return IsStandard(counts, count, melds);
+            return IsStandard(Scratch, count, melds);
         }
 
         /// <summary>用已经数好的张数判四面子一对将。会改这份数组。</summary>
@@ -107,28 +110,28 @@ namespace MaJiang.Common
                 return 0;
             }
 
-            var counts = new int[MjTile.KindCount];
-            if (!Fill(hand, count, counts))
+            Clear(Scratch);
+            if (!Fill(hand, count, Scratch))
             {
                 return 0;
             }
 
             var pairs = 0;
             var quads = 0;
-            for (var i = 0; i < counts.Length; i++)
+            for (var i = 0; i < Scratch.Length; i++)
             {
-                if (counts[i] == 0)
+                if (Scratch[i] == 0)
                 {
                     continue;
                 }
 
-                if ((counts[i] & 1) != 0)
+                if ((Scratch[i] & 1) != 0)
                 {
                     return 0;
                 }
 
-                pairs += counts[i] / 2;
-                if (counts[i] == 4)
+                pairs += Scratch[i] / 2;
+                if (Scratch[i] == 4)
                 {
                     quads++;
                 }
@@ -150,8 +153,8 @@ namespace MaJiang.Common
                 return false;
             }
 
-            var counts = new int[MjTile.KindCount];
-            if (!Fill(hand, count, counts))
+            Clear(Scratch);
+            if (!Fill(hand, count, Scratch))
             {
                 return false;
             }
@@ -159,7 +162,7 @@ namespace MaJiang.Common
             var pair = 0;
             for (var i = 0; i < Orphans.Length; i++)
             {
-                var n = counts[Orphans[i]];
+                var n = Scratch[Orphans[i]];
                 if (n < 1 || n > 2)
                 {
                     return false;
@@ -170,7 +173,7 @@ namespace MaJiang.Common
                     pair++;
                 }
 
-                counts[Orphans[i]] = 0;
+                Scratch[Orphans[i]] = 0;
             }
 
             if (pair != 1)
@@ -178,15 +181,23 @@ namespace MaJiang.Common
                 return false;
             }
 
-            for (var i = 0; i < counts.Length; i++)
+            for (var i = 0; i < Scratch.Length; i++)
             {
-                if (counts[i] != 0)
+                if (Scratch[i] != 0)
                 {
                     return false;
                 }
             }
 
             return true;
+        }
+
+        private static void Clear(int[] counts)
+        {
+            for (var i = 0; i < counts.Length; i++)
+            {
+                counts[i] = 0;
+            }
         }
 
         private static bool Fill(byte[] hand, int count, int[] counts)

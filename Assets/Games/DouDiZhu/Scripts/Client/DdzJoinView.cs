@@ -28,20 +28,20 @@ namespace DouDiZhu.Client
             DdzUi.Stretch(bg.rectTransform);
             var font = entry.Font;
             var sprite = entry.Sprite;
-            var title = DdzUi.Label(root, font, "加入房间", 72);
-            DdzUi.Place(title.rectTransform, 0f, 620f, 800f, 90f);
+            var title = DdzUi.Label(root, font, "加入房间", 64);
+            DdzUi.Place(title.rectTransform, 0f, 340f, 800f, 80f);
             var hint = DdzUi.Label(root, font, "房主屏幕上的地址", 30);
-            DdzUi.Place(hint.rectTransform, 0f, 480f, 800f, 44f);
+            DdzUi.Place(hint.rectTransform, 0f, 230f, 800f, 40f);
             var field = DdzUi.Field(root, sprite, font, "", "192.168.1.8", 36);
-            DdzUi.Place(field.GetComponent<RectTransform>(), 0f, 360f, 760f, 100f);
-            var go = DdzUi.Button(root, sprite, font, "连接", 40, new Color(0.14f, 0.36f, 0.28f, 1f),
+            DdzUi.Place(field.GetComponent<RectTransform>(), 0f, 110f, 680f, 84f);
+            var go = DdzUi.Button(root, sprite, font, "连接", 36, new Color(0.14f, 0.36f, 0.28f, 1f),
                 () => entry.JoinRoom(field.text));
-            DdzUi.Place(go.image.rectTransform, 0f, 200f, 640f, 110f);
-            mStatus = DdzUi.Label(root, font, entry.Note ?? "", 30);
+            DdzUi.Place(go.image.rectTransform, 0f, -10f, 480f, 84f);
+            mStatus = DdzUi.Label(root, font, entry.Note ?? "", 28);
             mStatus.color = new Color(1f, 0.86f, 0.62f, 1f);
-            DdzUi.Place(mStatus.rectTransform, 0f, 60f, 900f, 80f);
-            var back = DdzUi.Button(root, sprite, font, "返回", 36, new Color(0.16f, 0.22f, 0.2f, 1f), entry.Leave);
-            DdzUi.Place(back.image.rectTransform, 0f, -820f, 320f, 90f);
+            DdzUi.Place(mStatus.rectTransform, 0f, -130f, 1000f, 48f);
+            var back = DdzUi.Button(root, sprite, font, "返回", 34, new Color(0.16f, 0.22f, 0.2f, 1f), entry.Leave);
+            DdzUi.Place(back.image.rectTransform, 0f, -380f, 280f, 76f);
         }
 
         /// <summary>改下面那句，例如正在连接。</summary>

@@ -96,6 +96,12 @@ namespace MaJiang.Common
 
         private readonly byte[] mProbe = new byte[MjTile.DealerCount + 1];
 
+        private readonly int[] mPickSeat = new int[3];
+
+        private readonly byte[] mPickAct = new byte[3];
+
+        private readonly byte[] mPickArg = new byte[3];
+
         private int mEventN;
 
         private byte mTile;
@@ -446,9 +452,9 @@ namespace MaJiang.Common
 
         private void CloseCall()
         {
-            var seats = new int[3];
-            var acts = new byte[3];
-            var args = new byte[3];
+            var seats = mPickSeat;
+            var acts = mPickAct;
+            var args = mPickArg;
             var n = 0;
             for (var seat = 0; seat < MjTile.SeatCount; seat++)
             {

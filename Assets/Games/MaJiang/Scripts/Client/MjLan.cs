@@ -50,6 +50,12 @@ namespace MaJiang.Client
 
         private readonly byte[] mBody = new byte[MjWire.MaxBody];
 
+        private readonly byte[] mSnapHead = new byte[MjWire.MaxBody];
+
+        private readonly byte[] mSnapRiver = new byte[MjWire.MaxBody];
+
+        private readonly MjLook mSendLook = new MjLook();
+
         private System.Random mRandom;
 
         private int mKey = -1;
@@ -394,6 +400,30 @@ namespace MaJiang.Client
             mWait += dt;
             for (var seat = 0; seat < MjTile.SeatCount; seat++)
             {
+                if (!mTable.Needs(seat))
+                {
+                    continue;
+                }
+
+                mSendLook.Copy(mTable, seat, null);
+                if (!mSendLook.OnlyPass())
+                {
+                    continue;
+                }
+
+                var before = mTable.EventCount;
+                if (!mTable.Apply(seat, MjTable.ActPass, 0))
+                {
+                    continue;
+                }
+
+                mWait = 0f;
+                Publish(before);
+                return;
+            }
+
+            for (var seat = 0; seat < MjTile.SeatCount; seat++)
+            {
                 if (!mTable.Needs(seat) || mKind[seat] != MjWire.SeatAi || mWait < MjWire.AiDelay)
                 {
                     continue;
@@ -604,7 +634,15 @@ namespace MaJiang.Client
             {
                 if (MjWire.ReadTurn(packet.Body, packet.Body == null ? 0 : packet.Body.Length, Look))
                 {
-                    Busy = false;
+                    if (Look.OnlyPass())
+                    {
+                        Act(MjTable.ActPass, 0);
+                    }
+                    else
+                    {
+                        Busy = false;
+                    }
+
                     mChanged?.Invoke();
                 }
 
@@ -680,29 +718,25 @@ namespace MaJiang.Client
                 return;
             }
 
-            var look = new MjLook();
-            look.Copy(mTable, seat, null);
-            var n = MjWire.WriteTurn(look, mBody);
+            mSendLook.Copy(mTable, seat, null);
+            var n = MjWire.WriteTurn(mSendLook, mBody);
             G.App.Net.SendTo(mPeer[seat], MjWire.Turn, mBody, n);
         }
 
         private void SendSnap(int seat)
         {
-            var look = new MjLook();
-            look.Copy(mTable, seat, null);
-            var head = new byte[MjWire.MaxBody];
-            var river = new byte[MjWire.MaxBody];
+            mSendLook.Copy(mTable, seat, null);
             int headN;
             int riverN;
-            if (!MjWire.WriteSnap(look, head, out headN, river, out riverN))
+            if (!MjWire.WriteSnap(mSendLook, mSnapHead, out headN, mSnapRiver, out riverN))
             {
                 return;
             }
 
-            G.App.Net.SendTo(mPeer[seat], MjWire.Snap, head, headN);
+            G.App.Net.SendTo(mPeer[seat], MjWire.Snap, mSnapHead, headN);
             if (riverN > 0)
             {
-                G.App.Net.SendTo(mPeer[seat], MjWire.Snap, river, riverN);
+                G.App.Net.SendTo(mPeer[seat], MjWire.Snap, mSnapRiver, riverN);
             }
         }
 
@@ -722,9 +756,7 @@ namespace MaJiang.Client
                 return;
             }
 
-            var copy = new byte[length];
-            Buffer.BlockCopy(mBody, 0, copy, 0, length);
-            G.App.Net.SendTo(mPeer[seat], type, copy, length);
+            G.App.Net.SendTo(mPeer[seat], type, mBody, length);
         }
 
         private void SendRoster()
@@ -737,9 +769,7 @@ namespace MaJiang.Client
                 }
 
                 var n = MjWire.WriteRoster(seat, mKind, mReady, mName, mBody);
-                var copy = new byte[n];
-                Buffer.BlockCopy(mBody, 0, copy, 0, n);
-                G.App.Net.SendTo(mPeer[seat], MjWire.Roster, copy, n);
+                G.App.Net.SendTo(mPeer[seat], MjWire.Roster, mBody, n);
             }
         }
 

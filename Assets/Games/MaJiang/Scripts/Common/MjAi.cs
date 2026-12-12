@@ -18,6 +18,17 @@ namespace MaJiang.Common
     public static class MjAi
     {
 
+        /// <summary>出牌和听牌判断复用。只在主线程上用。</summary>
+        private static readonly byte[] Hand = new byte[MjTile.DealerCount];
+
+        private static readonly byte[] Kinds = new byte[4];
+
+        private static readonly byte[] MeldTiles = new byte[4];
+
+        private static readonly int[] Counts = new int[MjTile.KindCount];
+
+        private static readonly byte[] Built = new byte[MjTile.DealerCount];
+
         /// <summary>
         /// 该它动时给出动作。吃的 tile 是顺子最小的一张，弃牌和杠是那张牌。
         /// 现在不该它动就是 false。
@@ -31,17 +42,19 @@ namespace MaJiang.Common
                 return false;
             }
 
-            var hand = new byte[MjTile.DealerCount];
-            var count = CopyHand(table, seat, hand);
-            var kinds = new byte[4];
-            var meldTiles = new byte[4];
-            var melds = CopyMelds(table, seat, kinds, meldTiles);
+            var count = CopyHand(table, seat, Hand);
+            var melds = CopyMelds(table, seat, Kinds, MeldTiles);
             if (table.Phase == MjTable.PhasePlay)
             {
-                return ChoosePlay(hand, count, kinds, meldTiles, melds, out act, out tile);
+                return ChoosePlay(Hand, count, Kinds, MeldTiles, melds, out act, out tile);
             }
 
-            return ChooseCall(table, seat, hand, count, kinds, meldTiles, melds, out act, out tile);
+            if (table.Phase == MjTable.PhaseCall || table.Phase == MjTable.PhaseRob)
+            {
+                return ChooseCall(table, seat, Hand, count, Kinds, MeldTiles, melds, out act, out tile);
+            }
+
+            return false;
         }
 
         /// <summary>四家都按电脑打到结束。某步不合法就停。</summary>
@@ -143,18 +156,17 @@ namespace MaJiang.Common
                 return true;
             }
 
-            var counts = new int[MjTile.KindCount];
-            Fill(hand, count, counts);
-            var listening = KeepsTenpai(counts, kinds, meldTiles, melds);
+            Fill(hand, count, Counts);
+            var listening = KeepsTenpai(Counts, kinds, meldTiles, melds);
             byte kong;
-            if (FindAnKong(counts, kinds, meldTiles, melds, listening, out kong))
+            if (FindAnKong(Counts, kinds, meldTiles, melds, listening, out kong))
             {
                 act = MjTable.ActAnKong;
                 tile = kong;
                 return true;
             }
 
-            if (FindBuKong(counts, kinds, meldTiles, melds, listening, out kong))
+            if (FindBuKong(Counts, kinds, meldTiles, melds, listening, out kong))
             {
                 act = MjTable.ActBuKong;
                 tile = kong;
@@ -182,9 +194,8 @@ namespace MaJiang.Common
                 return true;
             }
 
-            var counts = new int[MjTile.KindCount];
-            Fill(hand, count, counts);
-            var tenpai = IsTenpai(counts, kinds, meldTiles, melds);
+            Fill(hand, count, Counts);
+            var tenpai = IsTenpai(Counts, kinds, meldTiles, melds);
             if (!tenpai && MjClaim.CanMingKong(table.Turn, seat, pending, hand, count))
             {
                 act = MjClaim.ActMingKong;
@@ -199,7 +210,7 @@ namespace MaJiang.Common
                 return true;
             }
 
-            if (!tenpai && TryChow(table.Turn, seat, pending, counts, kinds, meldTiles, melds, out tile))
+            if (!tenpai && TryChow(table.Turn, seat, pending, Counts, kinds, meldTiles, melds, out tile))
             {
                 act = MjClaim.ActChow;
                 return true;
@@ -210,29 +221,28 @@ namespace MaJiang.Common
 
         private static byte ChooseDiscard(byte[] hand, int count, byte[] kinds, byte[] meldTiles, int melds)
         {
-            var counts = new int[MjTile.KindCount];
-            Fill(hand, count, counts);
+            Fill(hand, count, Counts);
             var readyTile = -1;
             var readyScore = -1;
             var anyTile = -1;
             var anyScore = -1;
-            for (var tile = 0; tile < counts.Length; tile++)
+            for (var tile = 0; tile < Counts.Length; tile++)
             {
-                if (counts[tile] < 1)
+                if (Counts[tile] < 1)
                 {
                     continue;
                 }
 
-                var score = ThrowScore(counts, (byte)tile);
+                var score = ThrowScore(Counts, (byte)tile);
                 if (score > anyScore || (score == anyScore && tile > anyTile))
                 {
                     anyScore = score;
                     anyTile = tile;
                 }
 
-                counts[tile]--;
-                var ready = IsTenpai(counts, kinds, meldTiles, melds);
-                counts[tile]++;
+                Counts[tile]--;
+                var ready = IsTenpai(Counts, kinds, meldTiles, melds);
+                Counts[tile]++;
                 if (!ready)
                 {
                     continue;
@@ -511,23 +521,22 @@ namespace MaJiang.Common
 
         private static bool Wins(int[] counts, int melds)
         {
-            var hand = new byte[MjTile.DealerCount];
             var n = 0;
             for (var tile = 0; tile < counts.Length; tile++)
             {
                 for (var i = 0; i < counts[tile]; i++)
                 {
-                    if (n >= hand.Length)
+                    if (n >= Built.Length)
                     {
                         return false;
                     }
 
-                    hand[n] = (byte)tile;
+                    Built[n] = (byte)tile;
                     n++;
                 }
             }
 
-            return MjWin.IsWin(hand, n, melds);
+            return MjWin.IsWin(Built, n, melds);
         }
 
         private static int MeldCopies(byte[] kinds, byte[] meldTiles, int melds, byte tile)

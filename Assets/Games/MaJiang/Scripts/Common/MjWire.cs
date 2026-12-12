@@ -87,7 +87,23 @@ namespace MaJiang.Common
 
         public readonly byte[] Chow = new byte[3];
 
+        /// <summary>现在有吃、碰、杠或胡可以选。</summary>
+        public bool HasChoice()
+        {
+            return CanHu || CanPong || CanMing || AnN > 0 || BuN > 0 || ChowN > 0;
+        }
+
+        /// <summary>别人打出的牌跟自己无关，应答直接跳过。</summary>
+        public bool OnlyPass()
+        {
+            return CanPass && !HasChoice();
+        }
+
         public readonly string[] Names = new string[MjTile.SeatCount];
+
+        private readonly byte[] mActHand = new byte[MjTile.DealerCount + 1];
+
+        private readonly bool[] mSeen = new bool[MjTile.KindCount];
 
         private readonly byte[] mSnapHead = new byte[160];
 
@@ -169,8 +185,13 @@ namespace MaJiang.Common
                 return;
             }
 
-            var hand = new byte[MjTile.DealerCount + 1];
+            var hand = mActHand;
             var n = table.HandCount(Self);
+            if (n > hand.Length)
+            {
+                n = hand.Length;
+            }
+
             for (var i = 0; i < n; i++)
             {
                 hand[i] = table.HandAt(Self, i);
@@ -800,16 +821,20 @@ namespace MaJiang.Common
 
         private void FillKongs(MjTable table, byte[] hand, int n)
         {
-            var seen = new bool[MjTile.KindCount];
+            for (var i = 0; i < mSeen.Length; i++)
+            {
+                mSeen[i] = false;
+            }
+
             for (var i = 0; i < n; i++)
             {
                 var tile = hand[i];
-                if (seen[tile])
+                if (mSeen[tile])
                 {
                     continue;
                 }
 
-                seen[tile] = true;
+                mSeen[tile] = true;
                 var count = 0;
                 for (var j = 0; j < n; j++)
                 {
@@ -1093,6 +1118,21 @@ namespace MaJiang.Common
         /// <summary>电脑补一步之前的停顿。</summary>
         public const float AiDelay = 0.35f;
 
+        /// <summary>读包时复用。只在主线程上用。</summary>
+        private static readonly int[] SeatN = new int[MjTile.SeatCount];
+
+        private static readonly int[] SeatScore = new int[MjTile.SeatCount];
+
+        private static readonly byte[] MineBuf = new byte[MjTile.DealerCount];
+
+        private static readonly byte[] AnBuf = new byte[4];
+
+        private static readonly byte[] BuBuf = new byte[4];
+
+        private static readonly byte[] ChowBuf = new byte[3];
+
+        private static readonly byte[] OpenBuf = new byte[MjTile.SeatCount * MjTile.DealerCount];
+
         /// <summary>断线托管。应牌一律过，摸进的牌打出最后一张。</summary>
         public static bool Timeout(MjTable table, int seat, out byte act, out byte tile)
         {
@@ -1333,31 +1373,28 @@ namespace MaJiang.Common
             var wall = body[i++];
             i++;
             i++;
-            var counts = new int[MjTile.SeatCount];
-            for (var s = 0; s < counts.Length; s++)
+            for (var s = 0; s < SeatN.Length; s++)
             {
-                counts[s] = body[i++];
+                SeatN[s] = body[i++];
             }
 
             var n = body[i++];
-            if (i + n + 8 > len || n > MjTile.DealerCount)
+            if (i + n + 8 > len || n > MineBuf.Length)
             {
                 return false;
             }
 
-            var mine = new byte[n];
             for (var t = 0; t < n; t++)
             {
-                mine[t] = body[i++];
+                MineBuf[t] = body[i++];
             }
 
-            var scores = new int[MjTile.SeatCount];
-            for (var s = 0; s < scores.Length; s++)
+            for (var s = 0; s < SeatScore.Length; s++)
             {
-                scores[s] = ReadI16(body, ref i);
+                SeatScore[s] = ReadI16(body, ref i);
             }
 
-            look.ApplyDeal(dealer, wall, counts, mine, n, scores);
+            look.ApplyDeal(dealer, wall, SeatN, MineBuf, n, SeatScore);
             return true;
         }
 
@@ -1427,23 +1464,21 @@ namespace MaJiang.Common
                 return false;
             }
 
-            var counts = new int[MjTile.SeatCount];
-            var scores = new int[MjTile.SeatCount];
             var i = 5;
             var wall = body[i++];
-            for (var s = 0; s < counts.Length; s++)
+            for (var s = 0; s < SeatN.Length; s++)
             {
-                counts[s] = body[i++];
+                SeatN[s] = body[i++];
             }
 
-            for (var s = 0; s < scores.Length; s++)
+            for (var s = 0; s < SeatScore.Length; s++)
             {
-                scores[s] = ReadI16(body, ref i);
+                SeatScore[s] = ReadI16(body, ref i);
             }
 
             var fan = body[i] | (body[i + 1] << 8) | (body[i + 2] << 16) | (body[i + 3] << 24);
             i += 4;
-            look.ApplyEvent(body[0], body[1], body[2], body[3], body[4], wall, counts, scores, fan, body[i]);
+            look.ApplyEvent(body[0], body[1], body[2], body[3], body[4], wall, SeatN, SeatScore, fan, body[i]);
             return true;
         }
 
@@ -1514,15 +1549,14 @@ namespace MaJiang.Common
             var pending = body[i++];
             var flags = body[i++];
             var anN = body[i++];
-            if (i + anN > len)
+            if (anN > AnBuf.Length || i + anN > len)
             {
                 return false;
             }
 
-            var an = new byte[anN];
             for (var a = 0; a < anN; a++)
             {
-                an[a] = body[i++];
+                AnBuf[a] = body[i++];
             }
 
             if (i >= len)
@@ -1531,15 +1565,14 @@ namespace MaJiang.Common
             }
 
             var buN = body[i++];
-            if (i + buN > len)
+            if (buN > BuBuf.Length || i + buN > len)
             {
                 return false;
             }
 
-            var bu = new byte[buN];
             for (var a = 0; a < buN; a++)
             {
-                bu[a] = body[i++];
+                BuBuf[a] = body[i++];
             }
 
             if (i >= len)
@@ -1548,19 +1581,18 @@ namespace MaJiang.Common
             }
 
             var chowN = body[i++];
-            if (i + chowN > len)
+            if (chowN > ChowBuf.Length || i + chowN > len)
             {
                 return false;
             }
 
-            var chow = new byte[chowN];
             for (var a = 0; a < chowN; a++)
             {
-                chow[a] = body[i++];
+                ChowBuf[a] = body[i++];
             }
 
             look.ApplyTurn(phase, turn, pending, (flags & 4) != 0, (flags & 8) != 0, (flags & 16) != 0,
-                (flags & 32) != 0, an, anN, bu, buN, chow, chowN);
+                (flags & 32) != 0, AnBuf, anN, BuBuf, buN, ChowBuf, chowN);
             return true;
         }
 
@@ -1621,14 +1653,11 @@ namespace MaJiang.Common
             var fan = body[i] | (body[i + 1] << 8) | (body[i + 2] << 16) | (body[i + 3] << 24);
             i += 4;
             var total = body[i++];
-            var scores = new int[MjTile.SeatCount];
-            for (var s = 0; s < scores.Length; s++)
+            for (var s = 0; s < SeatScore.Length; s++)
             {
-                scores[s] = ReadI16(body, ref i);
+                SeatScore[s] = ReadI16(body, ref i);
             }
 
-            var open = new byte[MjTile.SeatCount * MjTile.DealerCount];
-            var openN = new int[MjTile.SeatCount];
             for (var s = 0; s < MjTile.SeatCount; s++)
             {
                 if (i >= len)
@@ -1642,14 +1671,14 @@ namespace MaJiang.Common
                     return false;
                 }
 
-                openN[s] = n;
+                SeatN[s] = n;
                 for (var t = 0; t < n; t++)
                 {
-                    open[s * MjTile.DealerCount + t] = body[i++];
+                    OpenBuf[s * MjTile.DealerCount + t] = body[i++];
                 }
             }
 
-            look.ApplySettle(winner, draw, fan, total, scores, open, openN);
+            look.ApplySettle(winner, draw, fan, total, SeatScore, OpenBuf, SeatN);
             return true;
         }
 

@@ -16,15 +16,15 @@ namespace MaJiang.Client
 {
 
     /// <summary>
-    /// 挂在入口场景的 Entry 上。打开时锁竖屏，画布按 1080×1920。
+    /// 挂在入口场景的 Entry 上。打开时锁横屏，画布按 1920×1080。
     /// 主页分单机和局域网。半局退出不写存档。
     /// </summary>
     public sealed class MjEntry : MonoBehaviour
     {
 
-        private const float kWidth = 1080f;
+        private const float kWidth = 1920f;
 
-        private const float kHeight = 1920f;
+        private const float kHeight = 1080f;
 
         private Texture2D mPixel;
 
@@ -56,6 +56,8 @@ namespace MaJiang.Client
 
         private int mScreen;
 
+        private bool mPaint;
+
         private Text mStatus;
 
         private InputField mNameField;
@@ -72,7 +74,7 @@ namespace MaJiang.Client
 
         private void Awake()
         {
-            HubEntry.UsePortrait();
+            HubEntry.UseLandscape();
             G.Init();
             MjSave.Load();
             mRandom = new System.Random();
@@ -156,6 +158,17 @@ namespace MaJiang.Client
             {
                 mLan.Tick(Time.unscaledDeltaTime);
             }
+
+            if (!mPaint)
+            {
+                return;
+            }
+
+            mPaint = false;
+            if (mPlay != null && mLan != null && mLan.Playing)
+            {
+                Refresh();
+            }
         }
 
         private void ShowHome()
@@ -168,6 +181,7 @@ namespace MaJiang.Client
 
             mBusy = false;
             mScreen = 0;
+            mPaint = false;
             mStatus = null;
             if (mPlay != null)
             {
@@ -184,24 +198,24 @@ namespace MaJiang.Client
             mHome.transform.SetParent(mCanvas, false);
             MjUi.Stretch((RectTransform)mHome.transform);
             var data = MjSave.Data;
-            var title = MjUi.Label(mHome.transform, mFont, "大众麻将", 84);
-            MjUi.Place(title.rectTransform, 0f, 520f, 800f, 120f);
+            var title = MjUi.Label(mHome.transform, mFont, "大众麻将", 72);
+            MjUi.Place(title.rectTransform, 0f, 380f, 800f, 96f);
             var record = "胜 " + data.wins + "    负 " + data.losses + "    流局 " + data.draws;
-            var line = MjUi.Label(mHome.transform, mFont, record, 40);
-            MjUi.Place(line.rectTransform, 0f, 340f, 860f, 64f);
-            var score = MjUi.Label(mHome.transform, mFont, "累计 " + data.score0, 48);
-            MjUi.Place(score.rectTransform, 0f, 240f, 860f, 72f);
-            var solo = MjUi.Button(mHome.transform, mSprite, mFont, "单机", 44, new Color(0.16f, 0.42f, 0.28f),
+            var line = MjUi.Label(mHome.transform, mFont, record, 36);
+            MjUi.Place(line.rectTransform, 0f, 270f, 900f, 52f);
+            var score = MjUi.Label(mHome.transform, mFont, "累计 " + data.score0, 44);
+            MjUi.Place(score.rectTransform, 0f, 180f, 900f, 60f);
+            var solo = MjUi.Button(mHome.transform, mSprite, mFont, "单机", 40, new Color(0.16f, 0.42f, 0.28f),
                 StartSolo);
-            MjUi.Place(solo.GetComponent<RectTransform>(), 0f, 60f, 520f, 120f);
-            var lan = MjUi.Button(mHome.transform, mSprite, mFont, "局域网", 44, new Color(0.18f, 0.32f, 0.42f),
+            MjUi.Place(solo.GetComponent<RectTransform>(), 0f, 40f, 520f, 96f);
+            var lan = MjUi.Button(mHome.transform, mSprite, mFont, "局域网", 40, new Color(0.18f, 0.32f, 0.42f),
                 ShowNet);
-            MjUi.Place(lan.GetComponent<RectTransform>(), 0f, -100f, 520f, 120f);
-            var note = MjUi.Label(mHome.transform, mFont, mHomeNote, 32);
-            MjUi.Place(note.rectTransform, 0f, -240f, 860f, 64f);
-            var back = MjUi.Button(mHome.transform, mSprite, mFont, "返回", 40, new Color(0.22f, 0.32f, 0.26f),
+            MjUi.Place(lan.GetComponent<RectTransform>(), 0f, -90f, 520f, 96f);
+            var note = MjUi.Label(mHome.transform, mFont, mHomeNote, 30);
+            MjUi.Place(note.rectTransform, 0f, -210f, 900f, 48f);
+            var back = MjUi.Button(mHome.transform, mSprite, mFont, "返回", 36, new Color(0.22f, 0.32f, 0.26f),
                 HubEntry.OpenHub);
-            MjUi.Place(back.GetComponent<RectTransform>(), 0f, -400f, 420f, 110f);
+            MjUi.Place(back.GetComponent<RectTransform>(), 0f, -360f, 360f, 84f);
         }
 
         private void ShowNet()
@@ -214,17 +228,17 @@ namespace MaJiang.Client
 
             OpenPage();
             mScreen = 1;
-            var title = MjUi.Label(mHome.transform, mFont, "局域网", 72);
-            MjUi.Place(title.rectTransform, 0f, 560f, 800f, 100f);
+            var title = MjUi.Label(mHome.transform, mFont, "局域网", 64);
+            MjUi.Place(title.rectTransform, 0f, 360f, 800f, 88f);
             mNameField = MjUi.Field(mHome.transform, mSprite, mFont, MjSave.Name, "你的名字", 36);
-            MjUi.Place(mNameField.GetComponent<RectTransform>(), 0f, 360f, 640f, 100f);
+            MjUi.Place(mNameField.GetComponent<RectTransform>(), 0f, 200f, 640f, 88f);
             var host = MjUi.Button(mHome.transform, mSprite, mFont, "创建房间", 40, new Color(0.16f, 0.42f, 0.28f),
                 CreateRoom);
-            MjUi.Place(host.GetComponent<RectTransform>(), 0f, 160f, 520f, 110f);
+            MjUi.Place(host.GetComponent<RectTransform>(), 0f, 50f, 520f, 92f);
             var join = MjUi.Button(mHome.transform, mSprite, mFont, "加入", 40, new Color(0.18f, 0.32f, 0.42f), ShowJoin);
-            MjUi.Place(join.GetComponent<RectTransform>(), 0f, 20f, 520f, 110f);
+            MjUi.Place(join.GetComponent<RectTransform>(), 0f, -80f, 520f, 92f);
             var back = MjUi.Button(mHome.transform, mSprite, mFont, "返回", 36, new Color(0.22f, 0.32f, 0.26f), Leave);
-            MjUi.Place(back.GetComponent<RectTransform>(), 0f, -200f, 420f, 100f);
+            MjUi.Place(back.GetComponent<RectTransform>(), 0f, -280f, 360f, 84f);
         }
 
         private void ShowJoin()
@@ -232,56 +246,56 @@ namespace MaJiang.Client
             RememberName();
             OpenPage();
             mScreen = 2;
-            var title = MjUi.Label(mHome.transform, mFont, "加入房间", 72);
-            MjUi.Place(title.rectTransform, 0f, 560f, 800f, 100f);
+            var title = MjUi.Label(mHome.transform, mFont, "加入房间", 64);
+            MjUi.Place(title.rectTransform, 0f, 360f, 800f, 88f);
             var hint = MjUi.Label(mHome.transform, mFont, "房主屏幕上的地址", 32);
-            MjUi.Place(hint.rectTransform, 0f, 420f, 800f, 48f);
+            MjUi.Place(hint.rectTransform, 0f, 250f, 800f, 44f);
             var field = MjUi.Field(mHome.transform, mSprite, mFont, "", "192.168.1.8", 36);
-            MjUi.Place(field.GetComponent<RectTransform>(), 0f, 280f, 720f, 100f);
+            MjUi.Place(field.GetComponent<RectTransform>(), 0f, 140f, 680f, 88f);
             var go = MjUi.Button(mHome.transform, mSprite, mFont, "连接", 40, new Color(0.16f, 0.42f, 0.28f),
                 () => Connect(field.text));
-            MjUi.Place(go.GetComponent<RectTransform>(), 0f, 120f, 520f, 110f);
+            MjUi.Place(go.GetComponent<RectTransform>(), 0f, 10f, 520f, 92f);
             mStatus = MjUi.Label(mHome.transform, mFont, "", 32);
             mStatus.color = new Color(1f, 0.86f, 0.62f);
-            MjUi.Place(mStatus.rectTransform, 0f, -20f, 860f, 64f);
+            MjUi.Place(mStatus.rectTransform, 0f, -110f, 900f, 52f);
             var back = MjUi.Button(mHome.transform, mSprite, mFont, "返回", 36, new Color(0.22f, 0.32f, 0.26f), Leave);
-            MjUi.Place(back.GetComponent<RectTransform>(), 0f, -200f, 420f, 100f);
+            MjUi.Place(back.GetComponent<RectTransform>(), 0f, -280f, 360f, 84f);
         }
 
         private void ShowRoom()
         {
             OpenPage();
             mScreen = 3;
-            var title = MjUi.Label(mHome.transform, mFont, mLan.IsHost ? "房间" : "等待开局", 72);
-            MjUi.Place(title.rectTransform, 0f, 640f, 800f, 100f);
+            var title = MjUi.Label(mHome.transform, mFont, mLan.IsHost ? "房间" : "等待开局", 64);
+            MjUi.Place(title.rectTransform, 0f, 400f, 800f, 80f);
             var ip = mLan.IsHost ? mLan.Address : "已经坐下";
             var line = MjUi.Label(mHome.transform, mFont, ip, 32);
-            MjUi.Place(line.rectTransform, 0f, 500f, 900f, 48f);
+            MjUi.Place(line.rectTransform, 0f, 300f, 1000f, 44f);
             for (var seat = 0; seat < MjTile.SeatCount; seat++)
             {
-                var who = MjUi.Label(mHome.transform, mFont, mLan.SeatLine(seat), 36);
-                MjUi.Place(who.rectTransform, 0f, 320f - seat * 100f, 800f, 72f);
+                var who = MjUi.Label(mHome.transform, mFont, mLan.SeatLine(seat), 32);
+                MjUi.Place(who.rectTransform, -540f + seat * 360f, 150f, 320f, 80f);
             }
 
             if (mLan.IsHost)
             {
                 var start = MjUi.Button(mHome.transform, mSprite, mFont, "开始", 40, new Color(0.16f, 0.42f, 0.28f),
                     mLan.StartMatch);
-                MjUi.Place(start.GetComponent<RectTransform>(), 0f, -200f, 520f, 110f);
+                MjUi.Place(start.GetComponent<RectTransform>(), 0f, -40f, 480f, 88f);
                 var wait = MjUi.Label(mHome.transform, mFont, "没来的座位由电脑打", 28);
-                MjUi.Place(wait.rectTransform, 0f, -300f, 800f, 44f);
+                MjUi.Place(wait.rectTransform, 0f, -140f, 800f, 40f);
             }
             else
             {
                 var ready = MjUi.Button(mHome.transform, mSprite, mFont, mLan.ReadyLabel, 40,
                     new Color(0.18f, 0.32f, 0.42f), mLan.ToggleReady);
-                MjUi.Place(ready.GetComponent<RectTransform>(), 0f, -200f, 520f, 110f);
+                MjUi.Place(ready.GetComponent<RectTransform>(), 0f, -40f, 480f, 88f);
             }
 
-            mStatus = MjUi.Label(mHome.transform, mFont, mLan.Note ?? "", 32);
-            MjUi.Place(mStatus.rectTransform, 0f, -400f, 860f, 48f);
+            mStatus = MjUi.Label(mHome.transform, mFont, mLan.Note ?? "", 30);
+            MjUi.Place(mStatus.rectTransform, 0f, -230f, 900f, 44f);
             var back = MjUi.Button(mHome.transform, mSprite, mFont, "返回", 36, new Color(0.22f, 0.32f, 0.26f), Leave);
-            MjUi.Place(back.GetComponent<RectTransform>(), 0f, -520f, 420f, 100f);
+            MjUi.Place(back.GetComponent<RectTransform>(), 0f, -370f, 360f, 84f);
         }
 
         private void CreateRoom()
@@ -403,7 +417,7 @@ namespace MaJiang.Client
                 MjUi.Stretch((RectTransform)mPlay.transform);
             }
 
-            Refresh();
+            mPaint = true;
         }
 
         private void OnPacket(NetPacket packet)
@@ -577,7 +591,19 @@ namespace MaJiang.Client
             {
                 if (mTable.Needs(0))
                 {
-                    break;
+                    mLook.Copy(mTable, 0, mShown);
+                    if (!mLook.OnlyPass())
+                    {
+                        break;
+                    }
+
+                    if (!mTable.Apply(0, MjTable.ActPass, 0))
+                    {
+                        mNote = "这一步没走通";
+                        break;
+                    }
+
+                    continue;
                 }
 
                 yield return new WaitForSeconds(0.22f);

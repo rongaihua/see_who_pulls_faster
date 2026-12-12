@@ -2,7 +2,7 @@
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
 // Date: 2026-12-12
-// Desc: 竖屏牌桌。自己在下，对家在上，左右侧放，河牌在中间
+// Desc: 横屏牌桌。自己在下，对家在上，左右两家并成两列，河牌在中间
 //---
 
 using MaJiang.Common;
@@ -25,6 +25,18 @@ namespace MaJiang.Client
         private UnityAction<byte> mDiscard;
 
         private UnityAction<byte, byte> mAct;
+
+        private readonly byte[] mTiles = new byte[MjTile.DealerCount];
+
+        private readonly string[] mActTitle = new string[16];
+
+        private readonly Color[] mActColor = new Color[16];
+
+        private readonly byte[] mActId = new byte[16];
+
+        private readonly byte[] mActTile = new byte[16];
+
+        private int mActN;
 
         /// <summary>离开、再来、弃牌、吃碰杠胡过。弃牌参数是牌，动作参数是动作和牌。</summary>
         public void Bind(UnityAction leave, UnityAction again, UnityAction<byte> discard, UnityAction<byte, byte> act)
@@ -50,82 +62,101 @@ namespace MaJiang.Client
             var felt = MjUi.Block(mBoard, sprite, MjUi.Felt);
             MjUi.Stretch(felt.rectTransform);
 
-            var info = MjUi.Label(mBoard, font, Head(look, note), 32);
-            MjUi.Place(info.rectTransform, -40f, 880f, 860f, 64f);
-            var leave = MjUi.Button(mBoard, sprite, font, "返回", 32, new Color(0.2f, 0.32f, 0.24f), mLeave);
-            MjUi.Place(leave.GetComponent<RectTransform>(), 400f, 880f, 180f, 72f);
+            var info = MjUi.Label(mBoard, font, Head(look, note), 30);
+            MjUi.Place(info.rectTransform, -80f, 500f, 1280f, 52f);
+            var leave = MjUi.Button(mBoard, sprite, font, "返回", 28, new Color(0.2f, 0.32f, 0.24f), mLeave);
+            MjUi.Place(leave.GetComponent<RectTransform>(), 820f, 500f, 170f, 56f);
 
-            DrawSeat(sprite, font, look, Seat(look, 2), 0f, 700f, true);
-            DrawSide(sprite, font, look, Seat(look, 3), -490f, 460f);
-            DrawSide(sprite, font, look, Seat(look, 1), 490f, 460f);
+            DrawSeat(sprite, font, look, Seat(look, 2), 0f, 355f, true);
+            DrawSide(sprite, font, look, Seat(look, 3), -920f, 50f);
+            DrawSide(sprite, font, look, Seat(look, 1), 920f, 50f);
             DrawRivers(sprite, font, look);
-            DrawMelds(sprite, font, look, look.Self, 0f, -620f, true);
+            DrawMelds(sprite, font, look, look.Self, -800f, -300f, true);
             DrawHand(sprite, font, look, busy);
             DrawActions(sprite, font, look, busy, allowAgain);
         }
 
         private void DrawSeat(Sprite sprite, Font font, MjLook look, int seat, float x, float y, bool horizontal)
         {
-            var name = MjUi.Label(mBoard, font, Who(look, seat), 28);
-            MjUi.Place(name.rectTransform, x, y + 90f, 420f, 40f);
-            DrawMelds(sprite, font, look, seat, x, y + 36f, horizontal);
+            var name = MjUi.Label(mBoard, font, Who(look, seat), 30);
+            MjUi.Place(name.rectTransform, x, y + 82f, 480f, 44f);
+            DrawMelds(sprite, font, look, seat, x - 420f, y - 90f, horizontal);
             if (look.ShowOpen)
             {
-                DrawOpen(sprite, font, look, seat, x, y - 20f, true);
+                DrawOpen(sprite, font, look, seat, x, y, true);
                 return;
             }
 
             var n = look.HandCount[seat];
-            var width = 36f;
+            var width = 66f;
             var start = x - (n - 1) * width * 0.5f;
             for (var i = 0; i < n; i++)
             {
-                var back = MjUi.Hidden(mBoard, sprite, 34f, 48f);
-                MjUi.Place(back.rectTransform, start + i * width, y - 20f, 34f, 48f);
+                var back = MjUi.Hidden(mBoard, sprite, 62f, 84f);
+                MjUi.Place(back.rectTransform, start + i * width, y, 62f, 84f);
             }
         }
 
         private void DrawSide(Sprite sprite, Font font, MjLook look, int seat, float x, float y)
         {
+            const int cols = 2;
+            var n = look.ShowOpen ? look.OpenN[seat] : look.HandCount[seat];
+            var rows = n <= 0 ? 1 : (n + cols - 1) / cols;
+            var rowH = 44f;
+            var colW = 60f;
+            var top = y + (rows - 1) * rowH * 0.5f;
             var name = MjUi.Label(mBoard, font, Who(look, seat), 26);
-            MjUi.Place(name.rectTransform, x, y + 40f, 160f, 36f);
-            if (look.ShowOpen)
+            MjUi.Place(name.rectTransform, x, top + 40f, 200f, 36f);
+            var turn = x > 0f ? 90f : -90f;
+            for (var i = 0; i < n; i++)
             {
-                DrawOpen(sprite, font, look, seat, x, y, false);
-            }
-            else
-            {
-                var n = look.HandCount[seat];
-                for (var i = 0; i < n; i++)
+                var col = i % cols;
+                var row = i / cols;
+                var px = x + (col - (cols - 1) * 0.5f) * colW;
+                var py = top - row * rowH;
+                if (look.ShowOpen)
                 {
-                    var back = MjUi.Hidden(mBoard, sprite, 46f, 30f);
-                    MjUi.Place(back.rectTransform, x, y - i * 32f, 46f, 30f);
+                    var tile = look.Open[seat * MjTile.DealerCount + i];
+                    var face = MjUi.Face(mBoard, sprite, font, tile, 56f, 40f, 18, null, turn);
+                    MjUi.Place(face.GetComponent<RectTransform>(), px, py, 56f, 40f);
+                }
+                else
+                {
+                    var back = MjUi.Hidden(mBoard, sprite, 56f, 40f, turn);
+                    MjUi.Place(back.rectTransform, px, py, 56f, 40f);
                 }
             }
 
-            DrawMelds(sprite, font, look, seat, x > 0f ? x - 70f : x + 70f, y - 40f, false);
+            DrawMelds(sprite, font, look, seat, x > 0f ? x - 150f : x + 150f, top, false);
         }
 
         private void DrawOpen(Sprite sprite, Font font, MjLook look, int seat, float x, float y, bool horizontal)
         {
             var n = look.OpenN[seat];
-            var gap = horizontal ? 36f : 32f;
+            var gap = horizontal ? 66f : 44f;
+            var wide = horizontal ? 62f : 56f;
+            var tall = horizontal ? 84f : 40f;
             var start = horizontal ? x - (n - 1) * gap * 0.5f : y;
             for (var i = 0; i < n; i++)
             {
                 var tile = look.Open[seat * MjTile.DealerCount + i];
-                var face = MjUi.Face(mBoard, sprite, font, tile, horizontal ? 34f : 46f, horizontal ? 48f : 30f, 12, null);
+                var face = MjUi.Face(mBoard, sprite, font, tile, wide, tall, horizontal ? 24 : 18, null);
                 var px = horizontal ? start + i * gap : x;
                 var py = horizontal ? y : start - i * gap;
-                MjUi.Place(face.GetComponent<RectTransform>(), px, py, horizontal ? 34f : 46f, horizontal ? 48f : 30f);
+                MjUi.Place(face.GetComponent<RectTransform>(), px, py, wide, tall);
             }
         }
 
         private void DrawHand(Sprite sprite, Font font, MjLook look, bool busy)
         {
             var n = look.MineCount;
-            var tiles = new byte[MjTile.DealerCount];
-            for (var i = 0; i < n && i < tiles.Length; i++)
+            var tiles = mTiles;
+            if (n > tiles.Length)
+            {
+                n = tiles.Length;
+            }
+
+            for (var i = 0; i < n; i++)
             {
                 tiles[i] = look.Mine[i];
             }
@@ -144,14 +175,14 @@ namespace MaJiang.Client
             }
 
             var shown = apart ? n - 1 : n;
-            var gap = 66f;
+            var gap = 102f;
             var start = shown > 0 ? -(shown - 1) * gap * 0.5f : 0f;
             var yours = !busy && look.Phase == MjTable.PhasePlay && look.Turn == look.Self;
             for (var i = 0; i < shown; i++)
             {
                 var tile = tiles[i];
-                var button = MjUi.Face(mBoard, sprite, font, tile, 62f, 88f, 22, yours ? (UnityAction)(() => mDiscard(tile)) : null);
-                MjUi.Place(button.GetComponent<RectTransform>(), start + i * gap, -800f, 62f, 88f);
+                var button = MjUi.Face(mBoard, sprite, font, tile, 98f, 134f, 40, yours ? (UnityAction)(() => mDiscard(tile)) : null);
+                MjUi.Place(button.GetComponent<RectTransform>(), start + i * gap, -442f, 98f, 134f);
             }
 
             if (!apart)
@@ -159,8 +190,8 @@ namespace MaJiang.Client
                 return;
             }
 
-            var extra = MjUi.Face(mBoard, sprite, font, drawn, 62f, 88f, 22, yours ? (UnityAction)(() => mDiscard(drawn)) : null);
-            MjUi.Place(extra.GetComponent<RectTransform>(), start + (shown - 1) * gap + 86f, -800f, 62f, 88f);
+            var extra = MjUi.Face(mBoard, sprite, font, drawn, 98f, 134f, 40, yours ? (UnityAction)(() => mDiscard(drawn)) : null);
+            MjUi.Place(extra.GetComponent<RectTransform>(), start + (shown - 1) * gap + 118f, -442f, 98f, 134f);
         }
 
         private void DrawActions(Sprite sprite, Font font, MjLook look, bool busy, bool allowAgain)
@@ -172,8 +203,8 @@ namespace MaJiang.Client
                     return;
                 }
 
-                var again = MjUi.Button(mBoard, sprite, font, "再来一局", 32, new Color(0.55f, 0.28f, 0.12f), mAgain);
-                MjUi.Place(again.GetComponent<RectTransform>(), 0f, -500f, 320f, 88f);
+                var again = MjUi.Button(mBoard, sprite, font, "再来一局", 30, new Color(0.55f, 0.28f, 0.12f), mAgain);
+                MjUi.Place(again.GetComponent<RectTransform>(), 0f, -198f, 280f, 68f);
                 return;
             }
 
@@ -182,58 +213,93 @@ namespace MaJiang.Client
                 return;
             }
 
-            var x = -420f;
+            mActN = 0;
             if (look.CanHu)
             {
-                x = AddAct(sprite, font, "胡", new Color(0.62f, 0.18f, 0.14f), MjClaim.ActHu, 0, x);
+                PushAct("胡", new Color(0.62f, 0.18f, 0.14f), MjClaim.ActHu, 0);
             }
 
             if (look.CanPong)
             {
-                x = AddAct(sprite, font, "碰", new Color(0.18f, 0.38f, 0.62f), MjClaim.ActPong, look.Pending, x);
+                PushAct("碰", new Color(0.18f, 0.38f, 0.62f), MjClaim.ActPong, look.Pending);
             }
 
             if (look.CanMing)
             {
-                x = AddAct(sprite, font, "杠", new Color(0.42f, 0.28f, 0.12f), MjClaim.ActMingKong, look.Pending, x);
+                PushAct("杠", new Color(0.42f, 0.28f, 0.12f), MjClaim.ActMingKong, look.Pending);
             }
 
             for (var i = 0; i < look.AnN; i++)
             {
                 var tile = look.An[i];
-                x = AddAct(sprite, font, "暗" + MjUi.Glyph(tile), new Color(0.42f, 0.28f, 0.12f), MjTable.ActAnKong, tile, x);
+                PushAct("暗" + MjUi.Glyph(tile), new Color(0.42f, 0.28f, 0.12f), MjTable.ActAnKong, tile);
             }
 
             for (var i = 0; i < look.BuN; i++)
             {
                 var tile = look.Bu[i];
-                x = AddAct(sprite, font, "补" + MjUi.Glyph(tile), new Color(0.42f, 0.28f, 0.12f), MjTable.ActBuKong, tile, x);
+                PushAct("补" + MjUi.Glyph(tile), new Color(0.42f, 0.28f, 0.12f), MjTable.ActBuKong, tile);
             }
 
             for (var i = 0; i < look.ChowN; i++)
             {
                 var low = look.Chow[i];
-                x = AddAct(sprite, font, "吃" + MjUi.Glyph(low), new Color(0.16f, 0.4f, 0.3f), MjClaim.ActChow, low, x);
+                PushAct("吃" + MjUi.Glyph(low), new Color(0.16f, 0.4f, 0.3f), MjClaim.ActChow, low);
             }
 
-            if (look.CanPass)
+            if (look.CanPass && look.HasChoice())
             {
-                AddAct(sprite, font, "过", new Color(0.25f, 0.28f, 0.26f), MjTable.ActPass, 0, x);
+                PushAct("过", new Color(0.25f, 0.28f, 0.26f), MjTable.ActPass, 0);
+            }
+
+            if (mActN == 0)
+            {
+                return;
+            }
+
+            var total = 0f;
+            var widths = new float[mActN];
+            for (var i = 0; i < mActN; i++)
+            {
+                widths[i] = mActTitle[i].Length > 2 ? 168f : 108f;
+                total += widths[i];
+            }
+
+            total += (mActN - 1) * 12f;
+            var x = -total * 0.5f;
+            for (var i = 0; i < mActN; i++)
+            {
+                var act = mActId[i];
+                var tile = mActTile[i];
+                var title = mActTitle[i];
+                var button = MjUi.Button(mBoard, sprite, font, title, title.Length > 4 ? 22 : 28, mActColor[i],
+                    () => mAct(act, tile));
+                MjUi.Place(button.GetComponent<RectTransform>(), x + widths[i] * 0.5f, -198f, widths[i], 68f);
+                x += widths[i] + 12f;
             }
         }
 
-        private float AddAct(Sprite sprite, Font font, string title, Color color, byte act, byte tile, float x)
+        private void PushAct(string title, Color color, byte act, byte tile)
         {
-            var width = title.Length > 2 ? 210f : 120f;
-            var button = MjUi.Button(mBoard, sprite, font, title, title.Length > 4 ? 22 : 30, color,
-                () => mAct(act, tile));
-            MjUi.Place(button.GetComponent<RectTransform>(), x + width * 0.5f, -500f, width, 78f);
-            return x + width + 12f;
+            if (mActN >= mActTitle.Length)
+            {
+                return;
+            }
+
+            mActTitle[mActN] = title;
+            mActColor[mActN] = color;
+            mActId[mActN] = act;
+            mActTile[mActN] = tile;
+            mActN++;
         }
 
         private void DrawMelds(Sprite sprite, Font font, MjLook look, int seat, float x, float y, bool horizontal)
         {
             var cursor = horizontal ? x : y;
+            var wide = horizontal ? 50f : 44f;
+            var tall = horizontal ? 68f : 58f;
+            var step = horizontal ? 54f : -40f;
+            var pad = horizontal ? 16f : -12f;
             var n = look.MeldN[seat];
             for (var i = 0; i < n; i++)
             {
@@ -243,37 +309,38 @@ namespace MaJiang.Client
                 for (var k = 0; k < count; k++)
                 {
                     var faceTile = kind == MjClaim.MeldChow ? (byte)(tile + k) : tile;
-                    var button = MjUi.Face(mBoard, sprite, font, faceTile, 30f, 42f, 12, null);
+                    var button = MjUi.Face(mBoard, sprite, font, faceTile, wide, tall, horizontal ? 22 : 18, null);
                     var px = horizontal ? cursor : x;
                     var py = horizontal ? y : cursor;
-                    MjUi.Place(button.GetComponent<RectTransform>(), px, py, 30f, 42f);
-                    cursor += horizontal ? 32f : -28f;
+                    MjUi.Place(button.GetComponent<RectTransform>(), px, py, wide, tall);
+                    cursor += step;
                 }
 
-                cursor += horizontal ? 10f : -8f;
+                cursor += pad;
             }
         }
 
         private void DrawRivers(Sprite sprite, Font font, MjLook look)
         {
-            LayRiver(sprite, font, look, Seat(look, 0), 0f, -160f, 8, 52f, 36f);
-            LayRiver(sprite, font, look, Seat(look, 2), 0f, 300f, 8, 52f, 36f);
-            LayRiver(sprite, font, look, Seat(look, 1), 270f, 180f, 2, 48f, 36f);
-            LayRiver(sprite, font, look, Seat(look, 3), -270f, 180f, 2, 48f, 36f);
+            LayRiver(sprite, font, look, Seat(look, 0), 0f, -16f, 10, 68f, 52f, 64f, 46f, 22, 0f);
+            LayRiver(sprite, font, look, Seat(look, 2), 0f, 158f, 10, 68f, 52f, 64f, 46f, 22, 0f);
+            LayRiver(sprite, font, look, Seat(look, 1), 545f, 36f, 6, 60f, 48f, 56f, 42f, 18, 90f);
+            LayRiver(sprite, font, look, Seat(look, 3), -545f, 36f, 6, 60f, 48f, 56f, 42f, 18, -90f);
         }
 
         private void LayRiver(Sprite sprite, Font font, MjLook look, int seat, float x, float y, int columns,
-            float across, float down)
+            float across, float down, float wide, float tall, int size, float turn)
         {
             var count = look.RiverN[seat];
             for (var i = 0; i < count; i++)
             {
-                var button = MjUi.Face(mBoard, sprite, font, look.River[seat * MjLook.RiverMax + i], 44f, 32f, 12, null);
+                var button = MjUi.Face(mBoard, sprite, font, look.River[seat * MjLook.RiverMax + i], wide, tall, size,
+                    null, turn);
                 var col = i % columns;
                 var row = i / columns;
                 var px = x + (col - (columns - 1) * 0.5f) * across;
                 var py = y - row * down;
-                MjUi.Place(button.GetComponent<RectTransform>(), px, py, 44f, 32f);
+                MjUi.Place(button.GetComponent<RectTransform>(), px, py, wide, tall);
             }
         }
 

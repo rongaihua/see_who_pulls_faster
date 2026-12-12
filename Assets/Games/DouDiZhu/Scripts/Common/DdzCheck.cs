@@ -25,6 +25,12 @@ namespace DouDiZhu.Common
                 return rules;
             }
 
+            var slide = Slide();
+            if (slide != null)
+            {
+                return slide;
+            }
+
             var flow = Flow();
             if (flow != null)
             {
@@ -44,6 +50,101 @@ namespace DouDiZhu.Common
             }
 
             return Net();
+        }
+
+        private static string Slide()
+        {
+            var dest = new int[20];
+            var withGap = new[]
+            {
+                DdzCard.Make(0, 0), DdzCard.Make(1, 0), DdzCard.Make(2, 0), DdzCard.Make(3, 0), DdzCard.Make(4, 0),
+                DdzCard.Make(6, 0),
+            };
+            var straight = DdzSlide.Pick(withGap, 6, default, dest);
+            if (straight != 5 || RankAt(dest, 5, 6))
+            {
+                return "滑牌顺子带上了隔张";
+            }
+
+            var pairs = new int[12];
+            var at = 0;
+            for (var rank = 0; rank <= 5; rank++)
+            {
+                pairs[at++] = DdzCard.Make(rank, 0);
+                pairs[at++] = DdzCard.Make(rank, 1);
+            }
+
+            if (DdzSlide.Pick(pairs, 12, default, dest) != 12)
+            {
+                return "同长度时连对没有压过顺子";
+            }
+
+            var mixed = new[]
+            {
+                DdzCard.Make(0, 0), DdzCard.Make(0, 1), DdzCard.Make(1, 0), DdzCard.Make(1, 1),
+                DdzCard.Make(2, 0), DdzCard.Make(2, 1), DdzCard.Make(3, 0), DdzCard.Make(4, 0),
+            };
+            if (DdzSlide.Pick(mixed, 8, default, dest) != 5)
+            {
+                return "短连对不该压过顺子";
+            }
+
+            var plane = new[]
+            {
+                DdzCard.Make(0, 0),
+                DdzCard.Make(5, 0), DdzCard.Make(5, 1), DdzCard.Make(5, 2),
+                DdzCard.Make(6, 0), DdzCard.Make(6, 1), DdzCard.Make(6, 2),
+                DdzCard.Make(8, 0), DdzCard.Make(8, 1),
+                DdzCard.Make(9, 0), DdzCard.Make(9, 1),
+            };
+            if (DdzSlide.Pick(plane, 11, default, dest) != 10 || RankAt(dest, 10, 0))
+            {
+                return "滑牌没有挑出飞机带对";
+            }
+
+            var only = new[] { DdzCard.Make(4, 0), DdzCard.Make(4, 1) };
+            if (DdzSlide.Pick(only, 2, default, dest) != 2)
+            {
+                return "滑一对应该两张都留下";
+            }
+
+            if (!DdzPattern.TryParse(new[] { DdzCard.Make(0, 0), DdzCard.Make(0, 1) }, 2, out var pair))
+            {
+                return "对子没有认出来";
+            }
+
+            var follow = new[] { DdzCard.Make(1, 0), DdzCard.Make(1, 1), DdzCard.Make(3, 0) };
+            var beaten = DdzSlide.Pick(follow, 3, pair, dest);
+            if (beaten != 2 || DdzCard.Rank(dest[0]) != 1 || DdzCard.Rank(dest[1]) != 1)
+            {
+                return "跟牌没有挑最小的一对";
+            }
+
+            if (!DdzPattern.TryParse(new[] { DdzCard.Make(12, 0) }, 1, out var two))
+            {
+                return "单张 2 没有认出来";
+            }
+
+            var kept = DdzSlide.Pick(withGap, 6, two, dest);
+            if (kept != 5)
+            {
+                return "压不住的顺子不该被拆成单张";
+            }
+
+            return null;
+        }
+
+        private static bool RankAt(int[] cards, int count, int rank)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                if (DdzCard.Rank(cards[i]) == rank)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static string Rules()
