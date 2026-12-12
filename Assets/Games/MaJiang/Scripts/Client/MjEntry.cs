@@ -48,6 +48,18 @@ namespace MaJiang.Client
 
         private System.Random mRandom;
 
+        private MjLan mLan;
+
+        private readonly MjLook mLook = new MjLook();
+
+        private readonly int[] mShown = new int[MjTile.SeatCount];
+
+        private int mScreen;
+
+        private Text mStatus;
+
+        private InputField mNameField;
+
         private Coroutine mLoop;
 
         private bool mBusy;
@@ -64,6 +76,15 @@ namespace MaJiang.Client
             G.Init();
             MjSave.Load();
             mRandom = new System.Random();
+            mLan = new MjLan();
+            mLan.Bind(mRandom, OnLan, OnLanDead);
+            if (G.IsReady)
+            {
+                G.Events.On<NetPacket>(OnPacket);
+                G.Events.On<NetConnected>(OnConnected);
+                G.Events.On<NetFailed>(OnFailed);
+                G.Events.On<NetPeerClosed>(OnClosed);
+            }
             mFont = Resources.Load<Font>("SeeWho/Fonts/AlimamaFangYuanTiVF_Thin");
             if (mFont == null)
             {
@@ -91,6 +112,19 @@ namespace MaJiang.Client
 
         private void OnDestroy()
         {
+            if (G.IsReady)
+            {
+                G.Events.Off<NetPacket>(OnPacket);
+                G.Events.Off<NetConnected>(OnConnected);
+                G.Events.Off<NetFailed>(OnFailed);
+                G.Events.Off<NetPeerClosed>(OnClosed);
+            }
+
+            if (mLan != null)
+            {
+                mLan.Stop();
+            }
+
             if (mSprite != null)
             {
                 Destroy(mSprite);
@@ -104,6 +138,26 @@ namespace MaJiang.Client
             G.Destroy();
         }
 
+        private void Update()
+        {
+            if (!G.IsReady)
+            {
+                return;
+            }
+
+            var ms = (int)(Time.unscaledDeltaTime * 1000f);
+            if (ms < 1)
+            {
+                ms = 1;
+            }
+
+            G.App.Update(ms);
+            if (mLan != null && mLan.IsHost)
+            {
+                mLan.Tick(Time.unscaledDeltaTime);
+            }
+        }
+
         private void ShowHome()
         {
             if (mLoop != null)
@@ -113,6 +167,8 @@ namespace MaJiang.Client
             }
 
             mBusy = false;
+            mScreen = 0;
+            mStatus = null;
             if (mPlay != null)
             {
                 Destroy(mPlay);
@@ -139,7 +195,7 @@ namespace MaJiang.Client
                 StartSolo);
             MjUi.Place(solo.GetComponent<RectTransform>(), 0f, 60f, 520f, 120f);
             var lan = MjUi.Button(mHome.transform, mSprite, mFont, "局域网", 44, new Color(0.18f, 0.32f, 0.42f),
-                ShowLan);
+                ShowNet);
             MjUi.Place(lan.GetComponent<RectTransform>(), 0f, -100f, 520f, 120f);
             var note = MjUi.Label(mHome.transform, mFont, mHomeNote, 32);
             MjUi.Place(note.rectTransform, 0f, -240f, 860f, 64f);
@@ -148,14 +204,247 @@ namespace MaJiang.Client
             MjUi.Place(back.GetComponent<RectTransform>(), 0f, -400f, 420f, 110f);
         }
 
-        private void ShowLan()
+        private void ShowNet()
         {
-            mHomeNote = "局域网还没开放";
+            mHomeNote = "";
+            if (mLan != null)
+            {
+                mLan.Stop();
+            }
+
+            OpenPage();
+            mScreen = 1;
+            var title = MjUi.Label(mHome.transform, mFont, "局域网", 72);
+            MjUi.Place(title.rectTransform, 0f, 560f, 800f, 100f);
+            mNameField = MjUi.Field(mHome.transform, mSprite, mFont, MjSave.Name, "你的名字", 36);
+            MjUi.Place(mNameField.GetComponent<RectTransform>(), 0f, 360f, 640f, 100f);
+            var host = MjUi.Button(mHome.transform, mSprite, mFont, "创建房间", 40, new Color(0.16f, 0.42f, 0.28f),
+                CreateRoom);
+            MjUi.Place(host.GetComponent<RectTransform>(), 0f, 160f, 520f, 110f);
+            var join = MjUi.Button(mHome.transform, mSprite, mFont, "加入", 40, new Color(0.18f, 0.32f, 0.42f), ShowJoin);
+            MjUi.Place(join.GetComponent<RectTransform>(), 0f, 20f, 520f, 110f);
+            var back = MjUi.Button(mHome.transform, mSprite, mFont, "返回", 36, new Color(0.22f, 0.32f, 0.26f), Leave);
+            MjUi.Place(back.GetComponent<RectTransform>(), 0f, -200f, 420f, 100f);
+        }
+
+        private void ShowJoin()
+        {
+            RememberName();
+            OpenPage();
+            mScreen = 2;
+            var title = MjUi.Label(mHome.transform, mFont, "加入房间", 72);
+            MjUi.Place(title.rectTransform, 0f, 560f, 800f, 100f);
+            var hint = MjUi.Label(mHome.transform, mFont, "房主屏幕上的地址", 32);
+            MjUi.Place(hint.rectTransform, 0f, 420f, 800f, 48f);
+            var field = MjUi.Field(mHome.transform, mSprite, mFont, "", "192.168.1.8", 36);
+            MjUi.Place(field.GetComponent<RectTransform>(), 0f, 280f, 720f, 100f);
+            var go = MjUi.Button(mHome.transform, mSprite, mFont, "连接", 40, new Color(0.16f, 0.42f, 0.28f),
+                () => Connect(field.text));
+            MjUi.Place(go.GetComponent<RectTransform>(), 0f, 120f, 520f, 110f);
+            mStatus = MjUi.Label(mHome.transform, mFont, "", 32);
+            mStatus.color = new Color(1f, 0.86f, 0.62f);
+            MjUi.Place(mStatus.rectTransform, 0f, -20f, 860f, 64f);
+            var back = MjUi.Button(mHome.transform, mSprite, mFont, "返回", 36, new Color(0.22f, 0.32f, 0.26f), Leave);
+            MjUi.Place(back.GetComponent<RectTransform>(), 0f, -200f, 420f, 100f);
+        }
+
+        private void ShowRoom()
+        {
+            OpenPage();
+            mScreen = 3;
+            var title = MjUi.Label(mHome.transform, mFont, mLan.IsHost ? "房间" : "等待开局", 72);
+            MjUi.Place(title.rectTransform, 0f, 640f, 800f, 100f);
+            var ip = mLan.IsHost ? mLan.Address : "已经坐下";
+            var line = MjUi.Label(mHome.transform, mFont, ip, 32);
+            MjUi.Place(line.rectTransform, 0f, 500f, 900f, 48f);
+            for (var seat = 0; seat < MjTile.SeatCount; seat++)
+            {
+                var who = MjUi.Label(mHome.transform, mFont, mLan.SeatLine(seat), 36);
+                MjUi.Place(who.rectTransform, 0f, 320f - seat * 100f, 800f, 72f);
+            }
+
+            if (mLan.IsHost)
+            {
+                var start = MjUi.Button(mHome.transform, mSprite, mFont, "开始", 40, new Color(0.16f, 0.42f, 0.28f),
+                    mLan.StartMatch);
+                MjUi.Place(start.GetComponent<RectTransform>(), 0f, -200f, 520f, 110f);
+                var wait = MjUi.Label(mHome.transform, mFont, "没来的座位由电脑打", 28);
+                MjUi.Place(wait.rectTransform, 0f, -300f, 800f, 44f);
+            }
+            else
+            {
+                var ready = MjUi.Button(mHome.transform, mSprite, mFont, mLan.ReadyLabel, 40,
+                    new Color(0.18f, 0.32f, 0.42f), mLan.ToggleReady);
+                MjUi.Place(ready.GetComponent<RectTransform>(), 0f, -200f, 520f, 110f);
+            }
+
+            mStatus = MjUi.Label(mHome.transform, mFont, mLan.Note ?? "", 32);
+            MjUi.Place(mStatus.rectTransform, 0f, -400f, 860f, 48f);
+            var back = MjUi.Button(mHome.transform, mSprite, mFont, "返回", 36, new Color(0.22f, 0.32f, 0.26f), Leave);
+            MjUi.Place(back.GetComponent<RectTransform>(), 0f, -520f, 420f, 100f);
+        }
+
+        private void CreateRoom()
+        {
+            RememberName();
+            if (mLan == null || !mLan.Host(MjSave.Name))
+            {
+                mHomeNote = mLan != null ? mLan.Note : "没能开房";
+                ShowHome();
+                return;
+            }
+
+            ShowRoom();
+        }
+
+        private void Connect(string text)
+        {
+            if (mLan == null)
+            {
+                return;
+            }
+
+            if (!mLan.Join(text, MjSave.Name))
+            {
+                if (mStatus != null)
+                {
+                    mStatus.text = mLan.Note ?? "";
+                }
+
+                return;
+            }
+
+            if (mStatus != null)
+            {
+                mStatus.text = mLan.Note ?? "";
+            }
+        }
+
+        private void RememberName()
+        {
+            if (mNameField != null)
+            {
+                MjSave.SetName(mNameField.text);
+            }
+        }
+
+        private void OpenPage()
+        {
+            if (mLoop != null)
+            {
+                StopCoroutine(mLoop);
+                mLoop = null;
+            }
+
+            if (mPlay != null)
+            {
+                Destroy(mPlay);
+                mPlay = null;
+            }
+
+            if (mHome != null)
+            {
+                Destroy(mHome);
+            }
+
+            mStatus = null;
+            mNameField = null;
+            mHome = new UnityEngine.GameObject("Page", typeof(RectTransform));
+            mHome.transform.SetParent(mCanvas, false);
+            MjUi.Stretch((RectTransform)mHome.transform);
+            var felt = MjUi.Block(mHome.transform, mSprite, MjUi.Felt);
+            MjUi.Stretch(felt.rectTransform);
+        }
+
+        private void OnLan()
+        {
+            if (mLan == null)
+            {
+                return;
+            }
+
+            if (mLan.Playing)
+            {
+                EnsureLanPlay();
+                return;
+            }
+
+            if (mLan.InRoom)
+            {
+                ShowRoom();
+                return;
+            }
+
+            if (mScreen == 2 && mStatus != null)
+            {
+                mStatus.text = mLan.Note ?? "";
+            }
+        }
+
+        private void OnLanDead(string note)
+        {
+            mHomeNote = note ?? "";
             ShowHome();
+        }
+
+        private void EnsureLanPlay()
+        {
+            mScreen = 4;
+            if (mHome != null)
+            {
+                Destroy(mHome);
+                mHome = null;
+            }
+
+            if (mPlay == null)
+            {
+                mPlay = new UnityEngine.GameObject("Play", typeof(RectTransform));
+                mPlay.transform.SetParent(mCanvas, false);
+                MjUi.Stretch((RectTransform)mPlay.transform);
+            }
+
+            Refresh();
+        }
+
+        private void OnPacket(NetPacket packet)
+        {
+            if (mLan != null)
+            {
+                mLan.OnPacket(packet);
+            }
+        }
+
+        private void OnConnected(NetConnected _)
+        {
+            if (mLan != null)
+            {
+                mLan.OnConnected();
+            }
+        }
+
+        private void OnFailed(NetFailed failed)
+        {
+            if (mLan != null)
+            {
+                mLan.OnFailed(failed.Reason);
+            }
+        }
+
+        private void OnClosed(NetPeerClosed closed)
+        {
+            if (mLan != null)
+            {
+                mLan.OnClosed(closed.PeerId);
+            }
         }
 
         private void StartSolo()
         {
+            if (mLan != null)
+            {
+                mLan.Stop();
+            }
+
             mTable = new MjTable();
             for (var i = 0; i < mMark.Length; i++)
             {
@@ -177,6 +466,12 @@ namespace MaJiang.Client
 
         private void Again()
         {
+            if (mLan != null && mLan.IsHost)
+            {
+                mLan.Again();
+                return;
+            }
+
             if (mTable == null || mBusy || mTable.Phase != MjTable.PhaseOver)
             {
                 return;
@@ -194,6 +489,11 @@ namespace MaJiang.Client
 
         private void Leave()
         {
+            if (mLan != null)
+            {
+                mLan.Stop();
+            }
+
             mHomeNote = "";
             ShowHome();
         }
@@ -228,6 +528,12 @@ namespace MaJiang.Client
 
         private void Discard(byte tile)
         {
+            if (mLan != null && mLan.Playing)
+            {
+                mLan.Act(MjTable.ActDiscard, tile);
+                return;
+            }
+
             if (mBusy || mTable == null || mTable.Phase != MjTable.PhasePlay || mTable.Turn != 0)
             {
                 return;
@@ -243,6 +549,12 @@ namespace MaJiang.Client
 
         private void Act(byte act, byte tile)
         {
+            if (mLan != null && mLan.Playing)
+            {
+                mLan.Act(act, tile);
+                return;
+            }
+
             if (mBusy || mTable == null || !mTable.Needs(0))
             {
                 return;
@@ -350,12 +662,29 @@ namespace MaJiang.Client
 
         private void Refresh()
         {
-            if (mPlay == null || mTable == null)
+            if (mPlay == null || mView == null)
             {
                 return;
             }
 
-            mView.Draw(mPlay.transform, mSprite, mFont, mTable, mBook, mMark, mBusy, mNote);
+            if (mLan != null && mLan.Playing)
+            {
+                mView.Draw(mPlay.transform, mSprite, mFont, mLan.Look, mLan.Busy, mLan.Note, mLan.AllowAgain);
+                return;
+            }
+
+            if (mTable == null)
+            {
+                return;
+            }
+
+            for (var seat = 0; seat < mShown.Length; seat++)
+            {
+                mShown[seat] = mBook[seat] + mTable.Score(seat) - mMark[seat];
+            }
+
+            mLook.Copy(mTable, 0, mShown);
+            mView.Draw(mPlay.transform, mSprite, mFont, mLook, mBusy, mNote, true);
         }
 
         private void ReadBook()

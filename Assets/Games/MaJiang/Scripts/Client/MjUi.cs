@@ -92,6 +92,33 @@ namespace MaJiang.Client
             return button;
         }
 
+        /// <summary>一行输入。字是深色，底是浅色。</summary>
+        public static InputField Field(Transform parent, Sprite sprite, Font font, string text, string hint, int size)
+        {
+            var go = new GameObject("Field", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(InputField));
+            go.transform.SetParent(parent, false);
+            var image = go.GetComponent<Image>();
+            image.sprite = sprite;
+            image.color = Paper;
+            var input = go.GetComponent<InputField>();
+            var shown = Label(go.transform, font, "", size);
+            shown.color = new Color(0.12f, 0.14f, 0.16f);
+            shown.alignment = TextAnchor.MiddleLeft;
+            Stretch(shown.rectTransform);
+            shown.rectTransform.offsetMin = new Vector2(24f, 6f);
+            shown.rectTransform.offsetMax = new Vector2(-24f, -6f);
+            var hold = Label(go.transform, font, hint, size);
+            hold.color = new Color(0.45f, 0.48f, 0.5f);
+            hold.alignment = TextAnchor.MiddleLeft;
+            Stretch(hold.rectTransform);
+            hold.rectTransform.offsetMin = new Vector2(24f, 6f);
+            hold.rectTransform.offsetMax = new Vector2(-24f, -6f);
+            input.textComponent = shown;
+            input.placeholder = hold;
+            input.text = text ?? "";
+            return input;
+        }
+
         /// <summary>一张字牌。点下去就是这张的编号。</summary>
         public static Button Face(Transform parent, Sprite sprite, Font font, byte tile, float width, float height,
             int size, UnityAction click)

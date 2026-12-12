@@ -36,6 +36,9 @@ namespace MaJiang.Client
 
         /// <summary>上家累计分。</summary>
         public int score3;
+
+        /// <summary>局域网里用的名字。</summary>
+        public string name;
     }
 
     /// <summary>进度放在 PlayerPrefs 的一段 JSON 里。入口打开时读一次。</summary>
@@ -68,6 +71,26 @@ namespace MaJiang.Client
             {
                 Data = new MjSaveData();
             }
+        }
+
+        /// <summary>局域网名字。没有就用「玩家」。</summary>
+        public static string Name => Data == null || string.IsNullOrEmpty(Data.name) ? "玩家" : Data.name;
+
+        /// <summary>记下名字。不记半局的分。</summary>
+        public static void SetName(string name)
+        {
+            if (Data == null)
+            {
+                Data = new MjSaveData();
+            }
+
+            Data.name = string.IsNullOrEmpty(name) ? "玩家" : name.Trim();
+            if (Data.name.Length > 8)
+            {
+                Data.name = Data.name.Substring(0, 8);
+            }
+
+            Save();
         }
 
         /// <summary>某一家的累计分。</summary>

@@ -12,7 +12,7 @@ using UnityEngine.Events;
 namespace MaJiang.Client
 {
 
-    /// <summary>把一桌画出来。逻辑座位不转，只转显示。</summary>
+    /// <summary>把一桌画出来。逻辑座位不转，自己永远在下面。</summary>
     public sealed class MjPlayView
     {
 
@@ -35,9 +35,8 @@ namespace MaJiang.Client
             mAct = act;
         }
 
-        /// <summary>按当前局面重画。半局的分只显示，不写存档。</summary>
-        public void Draw(Transform root, Sprite sprite, Font font, MjTable table, int[] book, int[] mark, bool busy,
-            string note)
+        /// <summary>按当前局面重画。自己在下方，对家在上，下家在右，上家在左。</summary>
+        public void Draw(Transform root, Sprite sprite, Font font, MjLook look, bool busy, string note, bool allowAgain)
         {
             if (mBoard != null)
             {
@@ -51,26 +50,32 @@ namespace MaJiang.Client
             var felt = MjUi.Block(mBoard, sprite, MjUi.Felt);
             MjUi.Stretch(felt.rectTransform);
 
-            var info = MjUi.Label(mBoard, font, Head(table, book, mark, note), 32);
+            var info = MjUi.Label(mBoard, font, Head(look, note), 32);
             MjUi.Place(info.rectTransform, -40f, 880f, 860f, 64f);
             var leave = MjUi.Button(mBoard, sprite, font, "返回", 32, new Color(0.2f, 0.32f, 0.24f), mLeave);
             MjUi.Place(leave.GetComponent<RectTransform>(), 400f, 880f, 180f, 72f);
 
-            DrawSeat(sprite, font, table, 2, 0f, 700f, true);
-            DrawSide(sprite, font, table, 3, -490f, 460f);
-            DrawSide(sprite, font, table, 1, 490f, 460f);
-            DrawRivers(sprite, font, table);
-            DrawMelds(sprite, font, table, 0, 0f, -620f, true);
-            DrawHand(sprite, font, table, busy);
-            DrawActions(sprite, font, table, busy);
+            DrawSeat(sprite, font, look, Seat(look, 2), 0f, 700f, true);
+            DrawSide(sprite, font, look, Seat(look, 3), -490f, 460f);
+            DrawSide(sprite, font, look, Seat(look, 1), 490f, 460f);
+            DrawRivers(sprite, font, look);
+            DrawMelds(sprite, font, look, look.Self, 0f, -620f, true);
+            DrawHand(sprite, font, look, busy);
+            DrawActions(sprite, font, look, busy, allowAgain);
         }
 
-        private void DrawSeat(Sprite sprite, Font font, MjTable table, int seat, float x, float y, bool horizontal)
+        private void DrawSeat(Sprite sprite, Font font, MjLook look, int seat, float x, float y, bool horizontal)
         {
-            var name = MjUi.Label(mBoard, font, Who(table, seat), 28);
+            var name = MjUi.Label(mBoard, font, Who(look, seat), 28);
             MjUi.Place(name.rectTransform, x, y + 90f, 420f, 40f);
-            DrawMelds(sprite, font, table, seat, x, y + 36f, horizontal);
-            var n = table.HandCount(seat);
+            DrawMelds(sprite, font, look, seat, x, y + 36f, horizontal);
+            if (look.ShowOpen)
+            {
+                DrawOpen(sprite, font, look, seat, x, y - 20f, true);
+                return;
+            }
+
+            var n = look.HandCount[seat];
             var width = 36f;
             var start = x - (n - 1) * width * 0.5f;
             for (var i = 0; i < n; i++)
@@ -80,32 +85,54 @@ namespace MaJiang.Client
             }
         }
 
-        private void DrawSide(Sprite sprite, Font font, MjTable table, int seat, float x, float y)
+        private void DrawSide(Sprite sprite, Font font, MjLook look, int seat, float x, float y)
         {
-            var name = MjUi.Label(mBoard, font, Who(table, seat), 26);
+            var name = MjUi.Label(mBoard, font, Who(look, seat), 26);
             MjUi.Place(name.rectTransform, x, y + 40f, 160f, 36f);
-            var n = table.HandCount(seat);
-            for (var i = 0; i < n; i++)
+            if (look.ShowOpen)
             {
-                var back = MjUi.Hidden(mBoard, sprite, 46f, 30f);
-                MjUi.Place(back.rectTransform, x, y - i * 32f, 46f, 30f);
+                DrawOpen(sprite, font, look, seat, x, y, false);
+            }
+            else
+            {
+                var n = look.HandCount[seat];
+                for (var i = 0; i < n; i++)
+                {
+                    var back = MjUi.Hidden(mBoard, sprite, 46f, 30f);
+                    MjUi.Place(back.rectTransform, x, y - i * 32f, 46f, 30f);
+                }
             }
 
-            DrawMelds(sprite, font, table, seat, x > 0f ? x - 70f : x + 70f, y - 40f, false);
+            DrawMelds(sprite, font, look, seat, x > 0f ? x - 70f : x + 70f, y - 40f, false);
         }
 
-        private void DrawHand(Sprite sprite, Font font, MjTable table, bool busy)
+        private void DrawOpen(Sprite sprite, Font font, MjLook look, int seat, float x, float y, bool horizontal)
         {
-            var n = table.HandCount(0);
-            var tiles = new byte[MjTile.DealerCount];
+            var n = look.OpenN[seat];
+            var gap = horizontal ? 36f : 32f;
+            var start = horizontal ? x - (n - 1) * gap * 0.5f : y;
             for (var i = 0; i < n; i++)
             {
-                tiles[i] = table.HandAt(0, i);
+                var tile = look.Open[seat * MjTile.DealerCount + i];
+                var face = MjUi.Face(mBoard, sprite, font, tile, horizontal ? 34f : 46f, horizontal ? 48f : 30f, 12, null);
+                var px = horizontal ? start + i * gap : x;
+                var py = horizontal ? y : start - i * gap;
+                MjUi.Place(face.GetComponent<RectTransform>(), px, py, horizontal ? 34f : 46f, horizontal ? 48f : 30f);
+            }
+        }
+
+        private void DrawHand(Sprite sprite, Font font, MjLook look, bool busy)
+        {
+            var n = look.MineCount;
+            var tiles = new byte[MjTile.DealerCount];
+            for (var i = 0; i < n && i < tiles.Length; i++)
+            {
+                tiles[i] = look.Mine[i];
             }
 
             var apart = false;
             byte drawn = 0;
-            if (n > 0 && JustDrew(table))
+            if (n > 0 && look.JustDrew)
             {
                 apart = true;
                 drawn = tiles[n - 1];
@@ -118,8 +145,8 @@ namespace MaJiang.Client
 
             var shown = apart ? n - 1 : n;
             var gap = 66f;
-            var start = -(shown - 1) * gap * 0.5f;
-            var yours = !busy && table.Phase == MjTable.PhasePlay && table.Turn == 0;
+            var start = shown > 0 ? -(shown - 1) * gap * 0.5f : 0f;
+            var yours = !busy && look.Phase == MjTable.PhasePlay && look.Turn == look.Self;
             for (var i = 0; i < shown; i++)
             {
                 var tile = tiles[i];
@@ -136,115 +163,63 @@ namespace MaJiang.Client
             MjUi.Place(extra.GetComponent<RectTransform>(), start + (shown - 1) * gap + 86f, -800f, 62f, 88f);
         }
 
-        private void DrawActions(Sprite sprite, Font font, MjTable table, bool busy)
+        private void DrawActions(Sprite sprite, Font font, MjLook look, bool busy, bool allowAgain)
         {
-            if (table.Phase == MjTable.PhaseOver)
+            if (look.Phase == MjTable.PhaseOver)
             {
+                if (!allowAgain)
+                {
+                    return;
+                }
+
                 var again = MjUi.Button(mBoard, sprite, font, "再来一局", 32, new Color(0.55f, 0.28f, 0.12f), mAgain);
                 MjUi.Place(again.GetComponent<RectTransform>(), 0f, -500f, 320f, 88f);
                 return;
             }
 
-            if (busy || !table.Needs(0))
+            if (busy)
             {
                 return;
             }
 
             var x = -420f;
-            if (CanHu(table))
+            if (look.CanHu)
             {
                 x = AddAct(sprite, font, "胡", new Color(0.62f, 0.18f, 0.14f), MjClaim.ActHu, 0, x);
             }
 
-            if (table.Phase == MjTable.PhaseCall && !table.PongBlocked(0, table.Pending) &&
-                MjClaim.CanPong(table.Turn, 0, table.Pending, Hand(table), table.HandCount(0)))
+            if (look.CanPong)
             {
-                x = AddAct(sprite, font, "碰", new Color(0.18f, 0.38f, 0.62f), MjClaim.ActPong, table.Pending, x);
+                x = AddAct(sprite, font, "碰", new Color(0.18f, 0.38f, 0.62f), MjClaim.ActPong, look.Pending, x);
             }
 
-            if (table.Phase == MjTable.PhaseCall &&
-                MjClaim.CanMingKong(table.Turn, 0, table.Pending, Hand(table), table.HandCount(0)))
+            if (look.CanMing)
             {
-                x = AddAct(sprite, font, "杠", new Color(0.42f, 0.28f, 0.12f), MjClaim.ActMingKong, table.Pending, x);
+                x = AddAct(sprite, font, "杠", new Color(0.42f, 0.28f, 0.12f), MjClaim.ActMingKong, look.Pending, x);
             }
 
-            if (table.Phase == MjTable.PhasePlay)
+            for (var i = 0; i < look.AnN; i++)
             {
-                x = AddKongs(sprite, font, table, x);
+                var tile = look.An[i];
+                x = AddAct(sprite, font, "暗" + MjUi.Glyph(tile), new Color(0.42f, 0.28f, 0.12f), MjTable.ActAnKong, tile, x);
             }
 
-            if (table.Phase == MjTable.PhaseCall)
+            for (var i = 0; i < look.BuN; i++)
             {
-                x = AddChows(sprite, font, table, x);
+                var tile = look.Bu[i];
+                x = AddAct(sprite, font, "补" + MjUi.Glyph(tile), new Color(0.42f, 0.28f, 0.12f), MjTable.ActBuKong, tile, x);
             }
 
-            if (table.Phase == MjTable.PhaseCall || table.Phase == MjTable.PhaseRob)
+            for (var i = 0; i < look.ChowN; i++)
+            {
+                var low = look.Chow[i];
+                x = AddAct(sprite, font, "吃" + MjUi.Glyph(low), new Color(0.16f, 0.4f, 0.3f), MjClaim.ActChow, low, x);
+            }
+
+            if (look.CanPass)
             {
                 AddAct(sprite, font, "过", new Color(0.25f, 0.28f, 0.26f), MjTable.ActPass, 0, x);
             }
-        }
-
-        private float AddKongs(Sprite sprite, Font font, MjTable table, float x)
-        {
-            var seen = new bool[MjTile.KindCount];
-            var n = table.HandCount(0);
-            for (var i = 0; i < n; i++)
-            {
-                var tile = table.HandAt(0, i);
-                if (seen[tile])
-                {
-                    continue;
-                }
-
-                seen[tile] = true;
-                if (Count(table, tile) >= 4)
-                {
-                    x = AddAct(sprite, font, "暗" + MjUi.Glyph(tile), new Color(0.42f, 0.28f, 0.12f),
-                        MjTable.ActAnKong, tile, x);
-                }
-            }
-
-            for (var i = 0; i < table.MeldCount(0); i++)
-            {
-                if (table.MeldKindAt(0, i) != MjClaim.MeldPong)
-                {
-                    continue;
-                }
-
-                var tile = table.MeldTileAt(0, i);
-                if (Count(table, tile) >= 1)
-                {
-                    x = AddAct(sprite, font, "补" + MjUi.Glyph(tile), new Color(0.42f, 0.28f, 0.12f),
-                        MjTable.ActBuKong, tile, x);
-                }
-            }
-
-            return x;
-        }
-
-        private float AddChows(Sprite sprite, Font font, MjTable table, float x)
-        {
-            if (!MjClaim.IsNext(table.Turn, 0) || !MjTile.IsSuit(table.Pending))
-            {
-                return x;
-            }
-
-            var rank = MjTile.Rank(table.Pending);
-            for (var start = rank - 2; start <= rank; start++)
-            {
-                if (start < 0 || start > 6)
-                {
-                    continue;
-                }
-
-                var low = (byte)(table.Pending - rank + start);
-                if (HasChow(table, low))
-                {
-                    x = AddAct(sprite, font, "吃" + MjUi.Glyph(low), new Color(0.16f, 0.4f, 0.3f), MjClaim.ActChow, low, x);
-                }
-            }
-
-            return x;
         }
 
         private float AddAct(Sprite sprite, Font font, string title, Color color, byte act, byte tile, float x)
@@ -256,19 +231,19 @@ namespace MaJiang.Client
             return x + width + 12f;
         }
 
-        private void DrawMelds(Sprite sprite, Font font, MjTable table, int seat, float x, float y, bool horizontal)
+        private void DrawMelds(Sprite sprite, Font font, MjLook look, int seat, float x, float y, bool horizontal)
         {
-            var cursor = x;
-            var n = table.MeldCount(seat);
+            var cursor = horizontal ? x : y;
+            var n = look.MeldN[seat];
             for (var i = 0; i < n; i++)
             {
-                var kind = table.MeldKindAt(seat, i);
-                var tile = table.MeldTileAt(seat, i);
+                var kind = look.MeldKind[seat * 4 + i];
+                var tile = look.MeldTile[seat * 4 + i];
                 var count = kind == MjClaim.MeldChow || kind == MjClaim.MeldPong ? 3 : 4;
                 for (var k = 0; k < count; k++)
                 {
-                    var face = kind == MjClaim.MeldChow ? (byte)(tile + k) : tile;
-                    var button = MjUi.Face(mBoard, sprite, font, face, 30f, 42f, 12, null);
+                    var faceTile = kind == MjClaim.MeldChow ? (byte)(tile + k) : tile;
+                    var button = MjUi.Face(mBoard, sprite, font, faceTile, 30f, 42f, 12, null);
                     var px = horizontal ? cursor : x;
                     var py = horizontal ? y : cursor;
                     MjUi.Place(button.GetComponent<RectTransform>(), px, py, 30f, 42f);
@@ -279,42 +254,21 @@ namespace MaJiang.Client
             }
         }
 
-        private void DrawRivers(Sprite sprite, Font font, MjTable table)
+        private void DrawRivers(Sprite sprite, Font font, MjLook look)
         {
-            var tiles = new byte[MjTile.SeatCount][];
-            var counts = new int[MjTile.SeatCount];
-            for (var seat = 0; seat < tiles.Length; seat++)
-            {
-                tiles[seat] = new byte[48];
-            }
-
-            for (var i = 0; i < table.EventCount; i++)
-            {
-                var ev = table.EventAt(i);
-                if (ev.Kind == MjTable.EvDiscard && counts[ev.Seat] < tiles[ev.Seat].Length)
-                {
-                    tiles[ev.Seat][counts[ev.Seat]] = ev.Tile;
-                    counts[ev.Seat]++;
-                }
-                else if ((ev.Kind == MjTable.EvChow || ev.Kind == MjTable.EvPong || ev.Kind == MjTable.EvMing) &&
-                         counts[ev.From] > 0 && tiles[ev.From][counts[ev.From] - 1] == ev.Tile)
-                {
-                    counts[ev.From]--;
-                }
-            }
-
-            LayRiver(sprite, font, tiles[0], counts[0], 0f, -160f, 8, 52f, 36f);
-            LayRiver(sprite, font, tiles[2], counts[2], 0f, 300f, 8, 52f, 36f);
-            LayRiver(sprite, font, tiles[1], counts[1], 270f, 180f, 2, 48f, 36f);
-            LayRiver(sprite, font, tiles[3], counts[3], -270f, 180f, 2, 48f, 36f);
+            LayRiver(sprite, font, look, Seat(look, 0), 0f, -160f, 8, 52f, 36f);
+            LayRiver(sprite, font, look, Seat(look, 2), 0f, 300f, 8, 52f, 36f);
+            LayRiver(sprite, font, look, Seat(look, 1), 270f, 180f, 2, 48f, 36f);
+            LayRiver(sprite, font, look, Seat(look, 3), -270f, 180f, 2, 48f, 36f);
         }
 
-        private void LayRiver(Sprite sprite, Font font, byte[] tiles, int count, float x, float y, int columns,
+        private void LayRiver(Sprite sprite, Font font, MjLook look, int seat, float x, float y, int columns,
             float across, float down)
         {
+            var count = look.RiverN[seat];
             for (var i = 0; i < count; i++)
             {
-                var button = MjUi.Face(mBoard, sprite, font, tiles[i], 44f, 32f, 12, null);
+                var button = MjUi.Face(mBoard, sprite, font, look.River[seat * MjLook.RiverMax + i], 44f, 32f, 12, null);
                 var col = i % columns;
                 var row = i / columns;
                 var px = x + (col - (columns - 1) * 0.5f) * across;
@@ -323,31 +277,47 @@ namespace MaJiang.Client
             }
         }
 
-        private static string Head(MjTable table, int[] book, int[] mark, string note)
+        private static int Seat(MjLook look, int screen)
+        {
+            return (look.Self + screen) % MjTile.SeatCount;
+        }
+
+        private static string Head(MjLook look, string note)
         {
             if (!string.IsNullOrEmpty(note))
             {
                 return note;
             }
 
-            var you = Money(table, book, mark, 0);
-            if (table.Phase == MjTable.PhasePlay && table.Turn == 0)
+            var you = Money(look.Score[look.Self]);
+            if (look.Phase == MjTable.PhasePlay && look.Turn == look.Self)
             {
-                return "轮到你  剩" + table.WallLeft + "  你" + you;
+                return "轮到你  剩" + look.WallLeft + "  你" + you;
             }
 
-            if (table.Phase == MjTable.PhaseCall || table.Phase == MjTable.PhaseRob)
+            if (look.Phase == MjTable.PhaseCall || look.Phase == MjTable.PhaseRob)
             {
-                return "等应牌  剩" + table.WallLeft + "  你" + you;
+                return "等应牌  剩" + look.WallLeft + "  你" + you;
             }
 
-            return Who(table, table.Turn) + "  剩" + table.WallLeft + "  你" + you;
+            if (look.Phase == MjTable.PhaseOver)
+            {
+                return look.ResultText();
+            }
+
+            return Who(look, look.Turn) + "  剩" + look.WallLeft + "  你" + you;
         }
 
-        private static string Who(MjTable table, int seat)
+        private static string Who(MjLook look, int seat)
         {
-            var name = seat == 0 ? "你" : seat == 1 ? "下家" : seat == 2 ? "对家" : "上家";
-            if (table.Dealer == seat)
+            var screen = (seat - look.Self + MjTile.SeatCount) % MjTile.SeatCount;
+            var name = screen == 0 ? "你" : screen == 1 ? "下家" : screen == 2 ? "对家" : "上家";
+            if (screen != 0 && !string.IsNullOrEmpty(look.Names[seat]))
+            {
+                name = look.Names[seat];
+            }
+
+            if (look.Dealer == seat)
             {
                 name += "庄";
             }
@@ -355,82 +325,9 @@ namespace MaJiang.Client
             return name;
         }
 
-        private static string Money(MjTable table, int[] book, int[] mark, int seat)
+        private static string Money(int n)
         {
-            var saved = book != null && seat < book.Length ? book[seat] : 0;
-            var folded = mark != null && seat < mark.Length ? mark[seat] : 0;
-            var n = saved + table.Score(seat) - folded;
             return n > 0 ? "+" + n : n.ToString();
-        }
-
-        private static bool JustDrew(MjTable table)
-        {
-            if (table.EventCount < 1 || table.Phase != MjTable.PhasePlay || table.Turn != 0)
-            {
-                return false;
-            }
-
-            var ev = table.EventAt(table.EventCount - 1);
-            return ev.Seat == 0 && (ev.Kind == MjTable.EvDraw || ev.Kind == MjTable.EvReplace);
-        }
-
-        private static bool CanHu(MjTable table)
-        {
-            var hand = Hand(table);
-            var n = table.HandCount(0);
-            if (table.Phase == MjTable.PhasePlay)
-            {
-                return MjWin.IsWin(hand, n, table.MeldCount(0));
-            }
-
-            if (!table.Needs(0) || table.HuBlocked(0, table.Pending) || n >= hand.Length)
-            {
-                return false;
-            }
-
-            hand[n] = table.Pending;
-            return MjWin.IsWin(hand, n + 1, table.MeldCount(0));
-        }
-
-        private static bool HasChow(MjTable table, byte low)
-        {
-            for (var step = 0; step < 3; step++)
-            {
-                var tile = (byte)(low + step);
-                if (tile != table.Pending && Count(table, tile) < 1)
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        private static int Count(MjTable table, byte tile)
-        {
-            var n = 0;
-            var count = table.HandCount(0);
-            for (var i = 0; i < count; i++)
-            {
-                if (table.HandAt(0, i) == tile)
-                {
-                    n++;
-                }
-            }
-
-            return n;
-        }
-
-        private static byte[] Hand(MjTable table)
-        {
-            var hand = new byte[MjTile.DealerCount + 1];
-            var n = table.HandCount(0);
-            for (var i = 0; i < n; i++)
-            {
-                hand[i] = table.HandAt(0, i);
-            }
-
-            return hand;
         }
 
         private static void Sort(byte[] tiles, int count)
