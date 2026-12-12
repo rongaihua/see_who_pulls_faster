@@ -14,6 +14,6 @@
 
 局域网包从 10 到 19，正文不超过 255 字节。摸到的牌只出现在发给摸牌者的那一包。编辑器菜单 `MaJiang/验证联网` 用和局内同一套规则打完一局，客人跟下来的局面和房主一致，快照再读回来也一致，断线托管只过牌或打出刚摸的那张。
 
-横屏 `1920×1080`。自己在下，对家在上，下家在右，上家在左，河牌在中间。牌面是 FluffyStuff `riichi-mahjong-tiles` 的 Regular 图，花色垫在牌底上。左右两家的手牌和河牌侧放。某张图读不到就退回分色的字。不从连连看借。许可在 `ThirdParty/NOTICE.txt`。
+横屏 `1920×1080`。自己在下，对家在上，下家在右，上家在左，河牌在中间。牌面是 FluffyStuff `riichi-mahjong-tiles` 的 Regular 图，花色垫在牌底上。左右两家的手牌侧放，他们打出的牌也侧放，两列竖着排。河牌和文字按钮比手牌那一圈大一倍半。发牌、出牌、吃碰杠、胡牌和按钮用 Kenney 的 CC0 短音效。某张图或一段声音读不到就跳过。不从连连看借。许可在 `ThirdParty/NOTICE.txt`。
 
 程序集 `majiang_common`、`majiang_client`、`majiang_editor`。局面和电脑在 `Scripts/Common`，不引用 Unity。

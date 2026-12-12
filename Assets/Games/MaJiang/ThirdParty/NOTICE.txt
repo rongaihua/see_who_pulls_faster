@@ -10,3 +10,10 @@ https://github.com/FluffyStuff/riichi-mahjong-tiles
 This work is in the public domain. For more information, visit https://creativecommons.org/publicdomain/zero/1.0/.
 
 作者在 2016 年最初以 CC BY 4.0 发布。仓库现有许可证是 CC0 1.0。这里按当前的公有领域声明使用。
+
+音效来自 Kenney（www.kenney.nl），CC0。
+
+https://opengameart.org/content/50-rpg-sound-effects
+https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks
+
+发牌用 bookFlip1，出牌和杠用 bookPlace1，吃和碰用 bookPlace2，胡牌用 handleCoins2，按钮用 click1。署名不是必须的。

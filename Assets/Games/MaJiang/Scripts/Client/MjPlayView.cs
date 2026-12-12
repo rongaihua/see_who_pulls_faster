@@ -64,8 +64,8 @@ namespace MaJiang.Client
 
             var info = MjUi.Label(mBoard, font, Head(look, note), 30);
             MjUi.Place(info.rectTransform, -80f, 500f, 1280f, 52f);
-            var leave = MjUi.Button(mBoard, sprite, font, "返回", 28, new Color(0.2f, 0.32f, 0.24f), mLeave);
-            MjUi.Place(leave.GetComponent<RectTransform>(), 820f, 500f, 170f, 56f);
+            var leave = MjUi.Button(mBoard, sprite, font, "返回", 42, new Color(0.2f, 0.32f, 0.24f), mLeave);
+            MjUi.Place(leave.GetComponent<RectTransform>(), 780f, 490f, 255f, 84f);
 
             DrawSeat(sprite, font, look, Seat(look, 2), 0f, 355f, true);
             DrawSide(sprite, font, look, Seat(look, 3), -920f, 50f);
@@ -203,8 +203,8 @@ namespace MaJiang.Client
                     return;
                 }
 
-                var again = MjUi.Button(mBoard, sprite, font, "再来一局", 30, new Color(0.55f, 0.28f, 0.12f), mAgain);
-                MjUi.Place(again.GetComponent<RectTransform>(), 0f, -198f, 280f, 68f);
+                var again = MjUi.Button(mBoard, sprite, font, "再来一局", 45, new Color(0.55f, 0.28f, 0.12f), mAgain);
+                MjUi.Place(again.GetComponent<RectTransform>(), 0f, -220f, 420f, 102f);
                 return;
             }
 
@@ -261,21 +261,21 @@ namespace MaJiang.Client
             var widths = new float[mActN];
             for (var i = 0; i < mActN; i++)
             {
-                widths[i] = mActTitle[i].Length > 2 ? 168f : 108f;
+                widths[i] = mActTitle[i].Length > 2 ? 252f : 162f;
                 total += widths[i];
             }
 
-            total += (mActN - 1) * 12f;
+            total += (mActN - 1) * 18f;
             var x = -total * 0.5f;
             for (var i = 0; i < mActN; i++)
             {
                 var act = mActId[i];
                 var tile = mActTile[i];
                 var title = mActTitle[i];
-                var button = MjUi.Button(mBoard, sprite, font, title, title.Length > 4 ? 22 : 28, mActColor[i],
+                var button = MjUi.Button(mBoard, sprite, font, title, title.Length > 4 ? 33 : 42, mActColor[i],
                     () => mAct(act, tile));
-                MjUi.Place(button.GetComponent<RectTransform>(), x + widths[i] * 0.5f, -198f, widths[i], 68f);
-                x += widths[i] + 12f;
+                MjUi.Place(button.GetComponent<RectTransform>(), x + widths[i] * 0.5f, -220f, widths[i], 102f);
+                x += widths[i] + 18f;
             }
         }
 
@@ -322,10 +322,22 @@ namespace MaJiang.Client
 
         private void DrawRivers(Sprite sprite, Font font, MjLook look)
         {
-            LayRiver(sprite, font, look, Seat(look, 0), 0f, -16f, 10, 68f, 52f, 64f, 46f, 22, 0f);
-            LayRiver(sprite, font, look, Seat(look, 2), 0f, 158f, 10, 68f, 52f, 64f, 46f, 22, 0f);
-            LayRiver(sprite, font, look, Seat(look, 1), 545f, 36f, 6, 60f, 48f, 56f, 42f, 18, 90f);
-            LayRiver(sprite, font, look, Seat(look, 3), -545f, 36f, 6, 60f, 48f, 56f, 42f, 18, -90f);
+            LayRiver(sprite, font, look, Seat(look, 0), 0f, -24f, 10, 102f, 78f, 96f, 69f, 33, 0f);
+            LayRiver(sprite, font, look, Seat(look, 2), 0f, 200f, 10, 102f, 78f, 96f, 69f, 33, 0f);
+            LaySide(sprite, font, look, Seat(look, 1), 630f);
+            LaySide(sprite, font, look, Seat(look, 3), -630f);
+        }
+
+        /// <summary>左右两家的河牌和手牌一样：侧放，两列，从中间向上下长。尺寸是手牌的一倍半。</summary>
+        private void LaySide(Sprite sprite, Font font, MjLook look, int seat, float x)
+        {
+            const int columns = 2;
+            const float down = 66f;
+            var n = look.RiverN[seat];
+            var rows = n <= 0 ? 1 : (n + columns - 1) / columns;
+            var top = 20f + (rows - 1) * down * 0.5f;
+            var turn = x > 0f ? 90f : -90f;
+            LayRiver(sprite, font, look, seat, x, top, columns, 90f, down, 84f, 60f, 27, turn);
         }
 
         private void LayRiver(Sprite sprite, Font font, MjLook look, int seat, float x, float y, int columns,

@@ -86,6 +86,7 @@ namespace MaJiang.Client
             button.targetGraphic = image;
             if (click != null)
             {
+                button.onClick.AddListener(MjAudio.Click);
                 button.onClick.AddListener(click);
             }
 
@@ -143,6 +144,7 @@ namespace MaJiang.Client
             button.targetGraphic = hit;
             if (click != null)
             {
+                button.onClick.AddListener(MjAudio.Click);
                 button.onClick.AddListener(click);
             }
 
