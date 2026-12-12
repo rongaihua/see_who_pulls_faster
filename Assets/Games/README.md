@@ -72,3 +72,4 @@ Assets/
 | 经营（Town） | `Assets/Games/Town` | `Assets/Games/Town/Scenes/entry_Town.unity` | 见 `Town/README.md` |
 | 遭遇（ZaoYu） | `Assets/Games/ZaoYu` | `Assets/Games/ZaoYu/Scenes/entry_ZaoYu.unity` | 见 `ZaoYu/README.md` |
 | 弹幕（DanMu） | `Assets/Games/DanMu` | `Assets/Games/DanMu/Scenes/entry_DanMu.unity` | 见 `DanMu/README.md` |
+| 斗地主（DouDiZhu） | `Assets/Games/DouDiZhu` | `Assets/Games/DouDiZhu/Scenes/entry_DouDiZhu.unity` | 见 `DouDiZhu/README.md` |

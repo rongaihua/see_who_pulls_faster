@@ -1,0 +1,14 @@
+{
+    "name": "doudizhu_common",
+    "rootNamespace": "DouDiZhu.Common",
+    "references": ["MyGame.Shared"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}
