@@ -1,0 +1,457 @@
+//---
+// Copyright (c) WithMe8 2023-2030
+// Author: rongaihua
+// Date: 2026-12-12
+// Desc: 大众麻将入口。单机是你和三家电脑，累计分在一局结束时才写入
+//---
+
+using System.Collections;
+using MaJiang.Common;
+using MyGame;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace MaJiang.Client
+{
+
+    /// <summary>
+    /// 挂在入口场景的 Entry 上。打开时锁竖屏，画布按 1080×1920。
+    /// 主页分单机和局域网。半局退出不写存档。
+    /// </summary>
+    public sealed class MjEntry : MonoBehaviour
+    {
+
+        private const float kWidth = 1080f;
+
+        private const float kHeight = 1920f;
+
+        private Texture2D mPixel;
+
+        private Sprite mSprite;
+
+        private Font mFont;
+
+        private RectTransform mCanvas;
+
+        private UnityEngine.GameObject mHome;
+
+        private UnityEngine.GameObject mPlay;
+
+        private MjTable mTable;
+
+        private MjPlayView mView;
+
+        private readonly int[] mBook = new int[MjTile.SeatCount];
+
+        private readonly int[] mMark = new int[MjTile.SeatCount];
+
+        private System.Random mRandom;
+
+        private Coroutine mLoop;
+
+        private bool mBusy;
+
+        private bool mSettled;
+
+        private string mNote = "";
+
+        private string mHomeNote = "";
+
+        private void Awake()
+        {
+            HubEntry.UsePortrait();
+            G.Init();
+            MjSave.Load();
+            mRandom = new System.Random();
+            mFont = Resources.Load<Font>("SeeWho/Fonts/AlimamaFangYuanTiVF_Thin");
+            if (mFont == null)
+            {
+                mFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            }
+
+            mPixel = new Texture2D(4, 4, TextureFormat.RGBA32, false);
+            var fill = new Color32(255, 255, 255, 255);
+            var pixels = new Color32[16];
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                pixels[i] = fill;
+            }
+
+            mPixel.SetPixels32(pixels);
+            mPixel.Apply(false, true);
+            mSprite = Sprite.Create(mPixel, new Rect(0f, 0f, 4f, 4f), new Vector2(0.5f, 0.5f), 4f);
+            SetupCamera();
+            mCanvas = SetupCanvas();
+            mView = new MjPlayView();
+            mView.Bind(Leave, Again, Discard, Act);
+            ReadBook();
+            ShowHome();
+        }
+
+        private void OnDestroy()
+        {
+            if (mSprite != null)
+            {
+                Destroy(mSprite);
+            }
+
+            if (mPixel != null)
+            {
+                Destroy(mPixel);
+            }
+
+            G.Destroy();
+        }
+
+        private void ShowHome()
+        {
+            if (mLoop != null)
+            {
+                StopCoroutine(mLoop);
+                mLoop = null;
+            }
+
+            mBusy = false;
+            if (mPlay != null)
+            {
+                Destroy(mPlay);
+                mPlay = null;
+            }
+
+            if (mHome != null)
+            {
+                Destroy(mHome);
+            }
+
+            mHome = new UnityEngine.GameObject("Home", typeof(RectTransform));
+            mHome.transform.SetParent(mCanvas, false);
+            MjUi.Stretch((RectTransform)mHome.transform);
+            var data = MjSave.Data;
+            var title = MjUi.Label(mHome.transform, mFont, "大众麻将", 84);
+            MjUi.Place(title.rectTransform, 0f, 520f, 800f, 120f);
+            var record = "胜 " + data.wins + "    负 " + data.losses + "    流局 " + data.draws;
+            var line = MjUi.Label(mHome.transform, mFont, record, 40);
+            MjUi.Place(line.rectTransform, 0f, 340f, 860f, 64f);
+            var score = MjUi.Label(mHome.transform, mFont, "累计 " + data.score0, 48);
+            MjUi.Place(score.rectTransform, 0f, 240f, 860f, 72f);
+            var solo = MjUi.Button(mHome.transform, mSprite, mFont, "单机", 44, new Color(0.16f, 0.42f, 0.28f),
+                StartSolo);
+            MjUi.Place(solo.GetComponent<RectTransform>(), 0f, 60f, 520f, 120f);
+            var lan = MjUi.Button(mHome.transform, mSprite, mFont, "局域网", 44, new Color(0.18f, 0.32f, 0.42f),
+                ShowLan);
+            MjUi.Place(lan.GetComponent<RectTransform>(), 0f, -100f, 520f, 120f);
+            var note = MjUi.Label(mHome.transform, mFont, mHomeNote, 32);
+            MjUi.Place(note.rectTransform, 0f, -240f, 860f, 64f);
+            var back = MjUi.Button(mHome.transform, mSprite, mFont, "返回", 40, new Color(0.22f, 0.32f, 0.26f),
+                HubEntry.OpenHub);
+            MjUi.Place(back.GetComponent<RectTransform>(), 0f, -400f, 420f, 110f);
+        }
+
+        private void ShowLan()
+        {
+            mHomeNote = "局域网还没开放";
+            ShowHome();
+        }
+
+        private void StartSolo()
+        {
+            mTable = new MjTable();
+            for (var i = 0; i < mMark.Length; i++)
+            {
+                mMark[i] = 0;
+            }
+
+            ReadBook();
+            mSettled = false;
+            mNote = "";
+            if (!mTable.Begin(new RandomIndexRng(mRandom)))
+            {
+                mHomeNote = "这一局没能开起来";
+                ShowHome();
+                return;
+            }
+
+            OpenPlay();
+        }
+
+        private void Again()
+        {
+            if (mTable == null || mBusy || mTable.Phase != MjTable.PhaseOver)
+            {
+                return;
+            }
+
+            mSettled = false;
+            mNote = "";
+            if (!mTable.Next(new RandomIndexRng(mRandom)))
+            {
+                return;
+            }
+
+            OpenPlay();
+        }
+
+        private void Leave()
+        {
+            mHomeNote = "";
+            ShowHome();
+        }
+
+        private void OpenPlay()
+        {
+            if (mHome != null)
+            {
+                Destroy(mHome);
+                mHome = null;
+            }
+
+            if (mPlay == null)
+            {
+                mPlay = new UnityEngine.GameObject("Play", typeof(RectTransform));
+                mPlay.transform.SetParent(mCanvas, false);
+                MjUi.Stretch((RectTransform)mPlay.transform);
+            }
+
+            BeginLoop();
+        }
+
+        private void BeginLoop()
+        {
+            if (mLoop != null)
+            {
+                StopCoroutine(mLoop);
+            }
+
+            mLoop = StartCoroutine(Run());
+        }
+
+        private void Discard(byte tile)
+        {
+            if (mBusy || mTable == null || mTable.Phase != MjTable.PhasePlay || mTable.Turn != 0)
+            {
+                return;
+            }
+
+            if (!mTable.Apply(0, MjTable.ActDiscard, tile))
+            {
+                return;
+            }
+
+            BeginLoop();
+        }
+
+        private void Act(byte act, byte tile)
+        {
+            if (mBusy || mTable == null || !mTable.Needs(0))
+            {
+                return;
+            }
+
+            if (!mTable.Apply(0, act, tile))
+            {
+                return;
+            }
+
+            BeginLoop();
+        }
+
+        private IEnumerator Run()
+        {
+            mBusy = true;
+            yield return null;
+            Refresh();
+            while (mTable != null && mTable.Phase != MjTable.PhaseOver)
+            {
+                if (mTable.Needs(0))
+                {
+                    break;
+                }
+
+                yield return new WaitForSeconds(0.22f);
+                if (!StepAi())
+                {
+                    mNote = "这一步没走通";
+                    break;
+                }
+
+                Refresh();
+            }
+
+            if (mTable != null && mTable.Phase == MjTable.PhaseOver)
+            {
+                Fold();
+                mNote = ResultText();
+            }
+
+            mBusy = false;
+            Refresh();
+        }
+
+        private bool StepAi()
+        {
+            var seat = -1;
+            if (mTable.Phase == MjTable.PhasePlay)
+            {
+                seat = mTable.Turn;
+            }
+            else
+            {
+                for (var i = 1; i < MjTile.SeatCount; i++)
+                {
+                    if (mTable.Needs(i))
+                    {
+                        seat = i;
+                        break;
+                    }
+                }
+            }
+
+            if (seat <= 0)
+            {
+                return false;
+            }
+
+            byte act;
+            byte tile;
+            return MjAi.Choose(mTable, seat, out act, out tile) && mTable.Apply(seat, act, tile);
+        }
+
+        private void Fold()
+        {
+            if (mSettled || mTable == null || MjSave.Data == null)
+            {
+                return;
+            }
+
+            mSettled = true;
+            for (var seat = 0; seat < mBook.Length; seat++)
+            {
+                mBook[seat] += mTable.Score(seat) - mMark[seat];
+                mMark[seat] = mTable.Score(seat);
+            }
+
+            var data = MjSave.Data;
+            if (mTable.DrawGame)
+            {
+                data.draws++;
+            }
+            else if (mTable.Winner == 0)
+            {
+                data.wins++;
+            }
+            else
+            {
+                data.losses++;
+            }
+
+            MjSave.Store(mBook[0], mBook[1], mBook[2], mBook[3], data.wins, data.losses, data.draws);
+        }
+
+        private void Refresh()
+        {
+            if (mPlay == null || mTable == null)
+            {
+                return;
+            }
+
+            mView.Draw(mPlay.transform, mSprite, mFont, mTable, mBook, mMark, mBusy, mNote);
+        }
+
+        private void ReadBook()
+        {
+            for (var seat = 0; seat < mBook.Length; seat++)
+            {
+                mBook[seat] = MjSave.Score(seat);
+            }
+        }
+
+        private string ResultText()
+        {
+            if (mTable.DrawGame)
+            {
+                return "流局，庄家继续";
+            }
+
+            var who = mTable.Winner == 0 ? "你" : mTable.Winner == 1 ? "下家" : mTable.Winner == 2 ? "对家" : "上家";
+            var how = (mTable.LastFan & MjFan.Self) != 0 ? "自摸" :
+                (mTable.LastFan & MjFan.Rob) != 0 ? "抢杠" : "点炮";
+            var skip = how == "自摸" ? MjFan.Self : how == "抢杠" ? MjFan.Rob : 0;
+            return who + how + "  " + FanText(mTable.LastFan, skip) + mTable.LastTotal + "番";
+        }
+
+        private static string FanText(int mask, int skip)
+        {
+            mask &= ~skip;
+            var text = "";
+            text = AddFan(text, mask, MjFan.Thirteen, "十三幺");
+            text = AddFan(text, mask, MjFan.Big4, "大四喜");
+            text = AddFan(text, mask, MjFan.Seven3, "三豪华");
+            text = AddFan(text, mask, MjFan.Big3, "大三元");
+            text = AddFan(text, mask, MjFan.Seven2, "双豪华");
+            text = AddFan(text, mask, MjFan.Small4, "小四喜");
+            text = AddFan(text, mask, MjFan.Honor, "字一色");
+            text = AddFan(text, mask, MjFan.Seven1, "豪华七对");
+            text = AddFan(text, mask, MjFan.Dragon, "一条龙");
+            text = AddFan(text, mask, MjFan.Small3, "小三元");
+            text = AddFan(text, mask, MjFan.Pure, "清一色");
+            text = AddFan(text, mask, MjFan.Seven, "七对");
+            text = AddFan(text, mask, MjFan.AllOut, "全求人");
+            text = AddFan(text, mask, MjFan.Mixed, "混一色");
+            text = AddFan(text, mask, MjFan.Pung, "碰碰胡");
+            text = AddFan(text, mask, MjFan.Bottom, "海底");
+            text = AddFan(text, mask, MjFan.Rob, "抢杠");
+            text = AddFan(text, mask, MjFan.Blossom, "杠上开花");
+            text = AddFan(text, mask, MjFan.Self, "自摸");
+            text = AddFan(text, mask, MjFan.Closed, "门清");
+            text = AddFan(text, mask, MjFan.Duan, "断幺");
+            text = AddFan(text, mask, MjFan.Ping, "平胡");
+            return text;
+        }
+
+        private static string AddFan(string text, int mask, int bit, string name)
+        {
+            if ((mask & bit) == 0)
+            {
+                return text;
+            }
+
+            return text + name + " ";
+        }
+
+        private static void SetupCamera()
+        {
+            var camera = Camera.main;
+            if (camera == null)
+            {
+                return;
+            }
+
+            camera.orthographic = true;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = MjUi.Felt;
+        }
+
+        private RectTransform SetupCanvas()
+        {
+            var go = new UnityEngine.GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            go.transform.SetParent(transform, false);
+            var canvas = go.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 10;
+            var scaler = go.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(kWidth, kHeight);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            var root = (RectTransform)go.transform;
+            MjUi.Stretch(root);
+            if (FindObjectOfType<EventSystem>() == null)
+            {
+                var events = new UnityEngine.GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+                events.transform.SetParent(transform, false);
+            }
+
+            return root;
+        }
+    }
+}

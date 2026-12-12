@@ -1,0 +1,16 @@
+{
+    "name": "majiang_common",
+    "rootNamespace": "MaJiang.Common",
+    "references": [
+        "MyGame.Shared"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

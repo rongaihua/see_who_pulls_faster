@@ -1,0 +1,21 @@
+{
+    "name": "majiang_editor",
+    "rootNamespace": "MaJiang.Editor",
+    "references": [
+        "majiang_client",
+        "majiang_common",
+        "MyGame.Shared",
+        "MyGame.Client"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
