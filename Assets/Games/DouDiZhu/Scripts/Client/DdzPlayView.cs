@@ -1,8 +1,8 @@
 //---
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
-// Date: 2026-12-12
-// Desc: 横屏牌桌。左右两家在两侧，底牌和上一手在中间，自己的牌沿底边
+// Date: 2026-12-15
+// Desc: 横屏牌桌。左右两家按张数露牌背，底牌和上一手在中间，自己的牌沿底边
 //---
 
 using System.Text;
@@ -274,17 +274,7 @@ namespace DouDiZhu.Client
 
             if (snap.Phase == DdzTable.PhaseOver)
             {
-                if (mEntry.CanAgain)
-                {
-                    var again = DdzUi.Button(root, mEntry.Sprite, font, "再来一局", 32,
-                        new Color(0.42f, 0.32f, 0.14f, 1f), mEntry.Again);
-                    DdzUi.Place(again.image.rectTransform, 0f, -460f, 360f, 76f);
-                }
-                else
-                {
-                    var wait = DdzUi.Label(root, font, "等待房主再开", 28);
-                    DdzUi.Place(wait.rectTransform, 0f, -460f, 500f, 44f);
-                }
+                Result(root, font, snap, me);
             }
             else if (snap.Turn == me && snap.Phase == DdzTable.PhaseBid)
             {
@@ -313,6 +303,26 @@ namespace DouDiZhu.Client
             var text = NameOf(snap, seat) + "\n" + Role(snap, seat) + "  " + snap.HandCount[seat] + "张";
             var label = DdzUi.Label(box.transform, font, text, 30);
             DdzUi.Stretch(label.rectTransform);
+            BackColumn(root, font, snap.HandCount[seat], x, y - 60f);
+        }
+
+        /// <summary>这一家剩下的牌，从名字底下往下排，只露背面。top 是名字牌的底边。</summary>
+        private void BackColumn(Transform root, Font font, int count, float x, float top)
+        {
+            if (count <= 0)
+            {
+                return;
+            }
+
+            var width = 56f;
+            var height = 78f;
+            var step = 15f;
+            var n = count > 20 ? 20 : count;
+            var y = top - 8f - height * 0.5f;
+            for (var i = 0; i < n; i++)
+            {
+                Face(root, font, -1, x, y - i * step, width, height, false, false);
+            }
         }
 
         /// <summary>倒计时贴在当前这一家旁边。顶上的提示不再带秒数。</summary>
@@ -650,15 +660,77 @@ namespace DouDiZhu.Client
             mEntry.SubmitPlay(buf, n);
         }
 
+        /// <summary>结束时盖在牌桌中间。三家的胜负和分数用快照里已经算好的。</summary>
+        private void Result(Transform root, Font font, DdzSnapshot snap, int me)
+        {
+            var plate = DdzUi.Block(root, mEntry.Sprite, new Color(0.05f, 0.12f, 0.09f, 0.94f));
+            DdzUi.Place(plate.rectTransform, 0f, 20f, 780f, 540f);
+            var mine = me >= 0 && me < snap.Delta.Length ? snap.Delta[me] : 0;
+            var titleText = mine > 0 ? "你赢了" : mine < 0 ? "你输了" : "平局";
+            var title = DdzUi.Label(root, font, titleText, 72);
+            title.color = mine > 0 ? new Color(1f, 0.86f, 0.35f) : mine < 0 ? new Color(1f, 0.48f, 0.4f) : Color.white;
+            DdzUi.Place(title.rectTransform, 0f, 220f, 700f, 90f);
+            var sub = DdzUi.Label(root, font, ResultLine(snap), 28);
+            DdzUi.Place(sub.rectTransform, 0f, 150f, 700f, 40f);
+            var y = 78f;
+            for (var step = 0; step < 3; step++)
+            {
+                var seat = (me + step) % 3;
+                var delta = seat >= 0 && seat < snap.Delta.Length ? snap.Delta[seat] : 0;
+                var mark = delta > 0 ? "胜" : delta < 0 ? "负" : "平";
+                var sign = delta > 0 ? "+" : "";
+                var name = NameOf(snap, seat);
+                if (seat == me)
+                {
+                    name += "（你）";
+                }
+
+                var line = DdzUi.Label(root, font,
+                    name + "    " + Role(snap, seat) + "    " + mark + "    " + sign + delta, 36);
+                line.color = delta > 0 ? new Color(1f, 0.86f, 0.35f) : delta < 0 ? new Color(1f, 0.55f, 0.42f) : Color.white;
+                DdzUi.Place(line.rectTransform, 0f, y, 700f, 48f);
+                y -= 64f;
+            }
+
+            if (mEntry.CanAgain)
+            {
+                var again = DdzUi.Button(root, mEntry.Sprite, font, "再来一局", 32,
+                    new Color(0.42f, 0.32f, 0.14f, 1f), mEntry.Again);
+                DdzUi.Place(again.image.rectTransform, 0f, -175f, 320f, 72f);
+            }
+            else
+            {
+                var wait = DdzUi.Label(root, font, "等待房主再开", 28);
+                DdzUi.Place(wait.rectTransform, 0f, -175f, 500f, 44f);
+            }
+        }
+
+        private static string ResultLine(DdzSnapshot snap)
+        {
+            var text = snap.Winner == 1 ? "地主胜" : "农民胜";
+            if (snap.Spring == 1)
+            {
+                text += "    春天";
+            }
+            else if (snap.Spring == 2)
+            {
+                text += "    反春天";
+            }
+
+            text += "    " + snap.Bid + "分";
+            if (snap.Bombs > 0)
+            {
+                text += "    " + snap.Bombs + "个炸弹";
+            }
+
+            return text;
+        }
+
         private static string Status(DdzSnapshot snap, int me)
         {
             if (snap.Phase == DdzTable.PhaseOver)
             {
-                var who = snap.Winner == 1 ? "地主胜" : "农民胜";
-                var extra = snap.Spring == 1 ? "  春天" : snap.Spring == 2 ? "  反春天" : "";
-                var mine = me >= 0 && me < 3 ? snap.Delta[me] : 0;
-                var sign = mine > 0 ? "+" : "";
-                return who + extra + "    你 " + sign + mine;
+                return "";
             }
 
             if (!string.IsNullOrEmpty(snap.Note))

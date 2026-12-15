@@ -199,7 +199,7 @@ namespace MaJiang.Common
 
             if (table.Phase == MjTable.PhasePlay)
             {
-                CanHu = MjWin.IsWin(hand, n, table.MeldCount(Self));
+                CanHu = table.CanSelfHu(Self);
                 FillKongs(table, hand, n);
                 return;
             }

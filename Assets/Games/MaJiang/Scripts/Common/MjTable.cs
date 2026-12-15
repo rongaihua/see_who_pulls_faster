@@ -253,6 +253,12 @@ namespace MaJiang.Common
             return mPass[seat].BlocksHu(tile);
         }
 
+        /// <summary>这一手是摸进来的，或是庄家起手的十四张，才能自摸。吃碰之后只能出牌或杠。</summary>
+        public bool CanSelfHu(int seat)
+        {
+            return Phase == PhasePlay && seat == Turn && mDrawKind != 0 && Wins(seat, false, 0);
+        }
+
         public bool PongBlocked(int seat, byte tile)
         {
             return mPass[seat].BlocksPong(tile);
@@ -304,6 +310,7 @@ namespace MaJiang.Common
                 return false;
             }
 
+            mDrawKind = 1;
             Turn = Dealer;
             Phase = PhasePlay;
             return true;
@@ -569,7 +576,7 @@ namespace MaJiang.Common
 
         private bool DoSelfHu(int seat)
         {
-            if (!Wins(seat, false, 0))
+            if (!CanSelfHu(seat))
             {
                 return false;
             }

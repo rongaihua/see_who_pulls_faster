@@ -52,6 +52,9 @@ namespace MaJiang.Client
 
         private readonly MjLook mLook = new MjLook();
 
+        /// <summary>问某一家是不是只能过。不拿去画，避免盖掉自己那一份画面。</summary>
+        private readonly MjLook mProbe = new MjLook();
+
         private readonly int[] mShown = new int[MjTile.SeatCount];
 
         private int mScreen;
@@ -617,39 +620,45 @@ namespace MaJiang.Client
         private IEnumerator Run()
         {
             mBusy = true;
+            var opening = mTable != null && IsOpening(PlayingLook());
+            if (!opening)
+            {
+                if (!PassIdle())
+                {
+                    mNote = "这一步没走通";
+                    mBusy = false;
+                    Refresh();
+                    yield break;
+                }
+
+                Refresh();
+            }
+
             yield return null;
-            var look = PlayingLook();
-            if (look != null && IsOpening(look))
+            if (opening)
             {
                 yield return DealAnim();
                 mDealt = true;
+                if (!PassIdle())
+                {
+                    mNote = "这一步没走通";
+                    mBusy = false;
+                    Refresh();
+                    yield break;
+                }
             }
 
             Refresh();
             while (mTable != null && mTable.Phase != MjTable.PhaseOver)
             {
-                if (mTable.Needs(0))
-                {
-                    mLook.Copy(mTable, 0, mShown);
-                    if (!mLook.OnlyPass())
-                    {
-                        break;
-                    }
-
-                    if (!mTable.Apply(0, MjTable.ActPass, 0))
-                    {
-                        mNote = "这一步没走通";
-                        break;
-                    }
-
-                    Refresh();
-                    continue;
-                }
-
-                var seat = AiSeat();
+                var seat = NextDecider();
                 if (seat <= 0)
                 {
-                    mNote = "这一步没走通";
+                    if (seat < 0)
+                    {
+                        mNote = "这一步没走通";
+                    }
+
                     break;
                 }
 
@@ -663,7 +672,12 @@ namespace MaJiang.Client
                     break;
                 }
 
-                if (!StepAi())
+                if (!mTable.Needs(seat))
+                {
+                    continue;
+                }
+
+                if (!StepAi(seat) || !PassIdle())
                 {
                     mNote = "这一步没走通";
                     break;
@@ -682,7 +696,11 @@ namespace MaJiang.Client
             Refresh();
         }
 
-        private int AiSeat()
+        /// <summary>
+        /// 这一拍真正要拿主意的那一家。出牌就是当前这一家。
+        /// 吃碰杠胡从出牌者起逆时针，跳过只能过的人。没有要等人的就是 -1。
+        /// </summary>
+        private int NextDecider()
         {
             if (mTable == null)
             {
@@ -691,23 +709,84 @@ namespace MaJiang.Client
 
             if (mTable.Phase == MjTable.PhasePlay)
             {
-                return mTable.Turn > 0 ? mTable.Turn : -1;
+                return mTable.Turn;
             }
 
-            for (var i = 1; i < MjTile.SeatCount; i++)
+            if (mTable.Phase != MjTable.PhaseCall && mTable.Phase != MjTable.PhaseRob)
             {
-                if (mTable.Needs(i))
+                return -1;
+            }
+
+            for (var step = 1; step < MjTile.SeatCount; step++)
+            {
+                var seat = (mTable.Turn + step) % MjTile.SeatCount;
+                if (mTable.Needs(seat) && !IdlePass(seat))
                 {
-                    return i;
+                    return seat;
                 }
             }
 
             return -1;
         }
 
-        private bool StepAi()
+        /// <summary>只能过的应答当场收掉。收完才轮到下一家出牌，倒计时不在中间各家来回跳。</summary>
+        private bool PassIdle()
         {
-            var seat = AiSeat();
+            if (mTable == null)
+            {
+                return false;
+            }
+
+            var guard = 0;
+            while (guard++ < MjTile.SeatCount)
+            {
+                var seat = IdleSeat();
+                if (seat < 0)
+                {
+                    return true;
+                }
+
+                if (!mTable.Apply(seat, MjTable.ActPass, 0))
+                {
+                    return false;
+                }
+            }
+
+            return IdleSeat() < 0;
+        }
+
+        private int IdleSeat()
+        {
+            if (mTable == null || (mTable.Phase != MjTable.PhaseCall && mTable.Phase != MjTable.PhaseRob))
+            {
+                return -1;
+            }
+
+            for (var step = 1; step < MjTile.SeatCount; step++)
+            {
+                var seat = (mTable.Turn + step) % MjTile.SeatCount;
+                if (IdlePass(seat))
+                {
+                    return seat;
+                }
+            }
+
+            return -1;
+        }
+
+        private bool IdlePass(int seat)
+        {
+            if (mTable == null || !mTable.Needs(seat))
+            {
+                return false;
+            }
+
+            mProbe.Copy(mTable, seat, null);
+            return mProbe.OnlyPass();
+        }
+
+        private bool StepAi(int seat)
+        {
             if (seat <= 0)
             {
                 return false;
@@ -807,7 +886,7 @@ namespace MaJiang.Client
             return mBusy && !mDealt && IsOpening(look);
         }
 
-        /// <summary>这一拍该谁动。出牌是当前这一家，吃碰杠胡是还没应的那一家。</summary>
+        /// <summary>倒计时贴在要出牌、或真有吃碰杠胡的那一家。只能过的人不占这一拍。</summary>
         private int ActingSeat(MjLook look)
         {
             if (look == null || look.Phase == MjTable.PhaseOver || look.Phase == 0 || Dealing(look))
@@ -815,27 +894,17 @@ namespace MaJiang.Client
                 return -1;
             }
 
-            if (look.Phase == MjTable.PhasePlay)
-            {
-                return look.Turn;
-            }
-
-            if (look.Phase != MjTable.PhaseCall && look.Phase != MjTable.PhaseRob)
-            {
-                return -1;
-            }
-
             if (mLan != null && mLan.Playing)
             {
-                return look.HasChoice() || look.CanPass ? look.Self : -1;
+                if (look.Phase == MjTable.PhasePlay)
+                {
+                    return look.Turn;
+                }
+
+                return look.HasChoice() ? look.Self : -1;
             }
 
-            if (mTable != null && mTable.Needs(0) && !look.OnlyPass())
-            {
-                return 0;
-            }
-
-            return AiSeat();
+            return NextDecider();
         }
 
         /// <summary>

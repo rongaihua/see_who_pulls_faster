@@ -28,7 +28,8 @@ namespace MaJiang.Common
             string reason;
             if ((reason = Shapes()) != null || (reason = Exclusion()) != null || (reason = PassBits()) != null ||
                 (reason = ChowOnlyNext()) != null || (reason = MingPay()) != null || (reason = SelfDraw()) != null ||
-                (reason = Blossom()) != null || (reason = RonAndDraw()) != null || (reason = Rob()) != null)
+                (reason = Blossom()) != null || (reason = RonAndDraw()) != null || (reason = Rob()) != null ||
+                (reason = ClaimNoSelfHu()) != null)
             {
                 return reason;
             }
@@ -487,6 +488,44 @@ namespace MaJiang.Common
             if (table.MeldKindAt(1, 0) != MjClaim.MeldPong)
             {
                 return "抢杠之后杠还留着";
+            }
+
+            return null;
+        }
+
+        private static string ClaimNoSelfHu()
+        {
+            var left = new int[MjTile.KindCount];
+            var wall = Blank(left);
+            var held = new byte[] { 0, 0, 3, 3, 3, 9, 10, 11, 18, 19, 20, 25, 25 };
+            Put(wall, Seat0[0], 0, left);
+            PutSeat(wall, Seat1, held, left);
+            var reason = Fill(wall, left);
+            if (reason != null)
+            {
+                return "吃碰后自摸的牌墙：" + reason;
+            }
+
+            var table = new MjTable();
+            if (!table.BeginLaid(wall) || !table.Apply(0, MjTable.ActDiscard, 0))
+            {
+                return "吃碰后自摸那张牌没打出";
+            }
+
+            if (!table.Apply(1, MjClaim.ActPong, 0) || !table.Apply(2, MjTable.ActPass, 0) ||
+                !table.Apply(3, MjTable.ActPass, 0))
+            {
+                return "能胡的牌没有先碰上";
+            }
+
+            if (table.CanSelfHu(1) || table.Apply(1, MjClaim.ActHu, 0))
+            {
+                return "碰完被当成自摸";
+            }
+
+            if (!table.Apply(1, MjTable.ActDiscard, 3))
+            {
+                return "碰完没能出牌";
             }
 
             return null;

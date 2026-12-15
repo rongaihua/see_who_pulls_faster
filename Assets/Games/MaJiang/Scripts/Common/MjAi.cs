@@ -46,6 +46,12 @@ namespace MaJiang.Common
             var melds = CopyMelds(table, seat, Kinds, MeldTiles);
             if (table.Phase == MjTable.PhasePlay)
             {
+                if (table.CanSelfHu(seat))
+                {
+                    act = MjClaim.ActHu;
+                    return true;
+                }
+
                 return ChoosePlay(Hand, count, Kinds, MeldTiles, melds, out act, out tile);
             }
 
@@ -148,12 +154,6 @@ namespace MaJiang.Common
             if (count < 1)
             {
                 return false;
-            }
-
-            if (MjWin.IsWin(hand, count, melds))
-            {
-                act = MjClaim.ActHu;
-                return true;
             }
 
             Fill(hand, count, Counts);

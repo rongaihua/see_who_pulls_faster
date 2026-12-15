@@ -73,6 +73,7 @@ namespace MaJiang.Client
                 ? MjUi.Block(mBoard, cloth, Color.white)
                 : MjUi.Block(mBoard, sprite, MjUi.Felt);
             MjUi.Stretch(felt.rectTransform);
+            DrawWall(sprite, look, deal);
 
             var info = MjUi.Label(mBoard, font, Head(look, note), 30);
             MjUi.Place(info.rectTransform, -80f, 500f, 1280f, 52f);
@@ -235,7 +236,7 @@ namespace MaJiang.Client
                 }
             }
 
-            DrawMelds(sprite, font, look, seat, x > 0f ? x - 150f : x + 150f, top, false);
+            DrawMelds(sprite, font, look, seat, x > 0f ? x - 150f : x + 150f, top, false, turn);
         }
 
         private void DrawOpen(Sprite sprite, Font font, MjLook look, int seat, float x, float y, bool horizontal)
@@ -418,13 +419,15 @@ namespace MaJiang.Client
             mActN++;
         }
 
-        private void DrawMelds(Sprite sprite, Font font, MjLook look, int seat, float x, float y, bool horizontal)
+        /// <summary>副露。自己和对家横排、单张竖放。左右两家顺着往下排，单张转成和手牌一样横放。</summary>
+        private void DrawMelds(Sprite sprite, Font font, MjLook look, int seat, float x, float y, bool horizontal,
+            float turn = 0f)
         {
             var cursor = horizontal ? x : y;
-            var wide = horizontal ? 50f : 44f;
-            var tall = horizontal ? 68f : 58f;
-            var step = horizontal ? 54f : -40f;
-            var pad = horizontal ? 16f : -12f;
+            var wide = horizontal ? 50f : 56f;
+            var tall = horizontal ? 68f : 40f;
+            var step = horizontal ? 54f : -44f;
+            var pad = horizontal ? 16f : -16f;
             var n = look.MeldN[seat];
             for (var i = 0; i < n; i++)
             {
@@ -434,7 +437,8 @@ namespace MaJiang.Client
                 for (var k = 0; k < count; k++)
                 {
                     var faceTile = kind == MjClaim.MeldChow ? (byte)(tile + k) : tile;
-                    var button = MjUi.Face(mBoard, sprite, font, faceTile, wide, tall, horizontal ? 22 : 18, null);
+                    var button = MjUi.Face(mBoard, sprite, font, faceTile, wide, tall, horizontal ? 22 : 18, null,
+                        turn);
                     var px = horizontal ? cursor : x;
                     var py = horizontal ? y : cursor;
                     MjUi.Place(button.GetComponent<RectTransform>(), px, py, wide, tall);
@@ -443,6 +447,88 @@ namespace MaJiang.Client
 
                 cursor += pad;
             }
+        }
+
+        /// <summary>四面牌墙，每边十七墩、上下两张。先画底张再画上面那张。还在发牌时按已经发出的张数缩短。</summary>
+        private void DrawWall(Sprite sprite, MjLook look, int deal)
+        {
+            var left = deal >= 0 ? MjTile.WallCount - deal : look.WallLeft;
+            if (left < 0)
+            {
+                left = 0;
+            }
+
+            if (left > MjTile.WallCount)
+            {
+                left = MjTile.WallCount;
+            }
+
+            const int stacks = 17;
+            const int perSide = stacks * 2;
+            var skip = MjTile.WallCount - left;
+            for (var pass = 0; pass < 2; pass++)
+            {
+                for (var slot = skip; slot < MjTile.WallCount; slot++)
+                {
+                    var side = slot / perSide;
+                    var rem = slot % perSide;
+                    var along = rem / 2;
+                    var layer = (rem & 1) == 0 ? 1 : 0;
+                    if (layer != pass)
+                    {
+                        continue;
+                    }
+
+                    float x;
+                    float y;
+                    float wide;
+                    float tall;
+                    float turn;
+                    WallPlace(side, along, layer, out x, out y, out wide, out tall, out turn);
+                    var back = MjUi.Hidden(mBoard, sprite, wide, tall, turn);
+                    MjUi.Place(back.rectTransform, x, y, wide, tall);
+                }
+            }
+        }
+
+        /// <summary>一墩的位置。上面那张靠桌心，左右两家侧放。</summary>
+        private static void WallPlace(int side, int along, int layer, out float x, out float y, out float wide,
+            out float tall, out float turn)
+        {
+            var offset = (along - 8) * 18f;
+            var lift = layer * 8f;
+            wide = 16f;
+            tall = 24f;
+            turn = 0f;
+            if (side == 1)
+            {
+                x = 518f - lift;
+                y = offset;
+                wide = 24f;
+                tall = 16f;
+                turn = -90f;
+                return;
+            }
+
+            if (side == 2)
+            {
+                x = -offset;
+                y = 286f - lift;
+                return;
+            }
+
+            if (side == 3)
+            {
+                x = -518f + lift;
+                y = -offset;
+                wide = 24f;
+                tall = 16f;
+                turn = 90f;
+                return;
+            }
+
+            x = offset;
+            y = -358f + lift;
         }
 
         private void DrawRivers(Sprite sprite, Font font, MjLook look)
