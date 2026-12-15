@@ -31,6 +31,12 @@ namespace DouDiZhu.Common
                 return slide;
             }
 
+            var hint = HintOrder();
+            if (hint != null)
+            {
+                return hint;
+            }
+
             var flow = Flow();
             if (flow != null)
             {
@@ -129,6 +135,46 @@ namespace DouDiZhu.Common
             if (kept != 5)
             {
                 return "压不住的顺子不该被拆成单张";
+            }
+
+            return null;
+        }
+
+        /// <summary>跟牌提示从最小的普通牌开始，再往上，炸弹排在对子后面。</summary>
+        private static string HintOrder()
+        {
+            if (!DdzPattern.TryParse(new[] { DdzCard.Make(1, 0), DdzCard.Make(1, 1) }, 2, out var pair))
+            {
+                return "对4没有认出来";
+            }
+
+            var hand = new[]
+            {
+                DdzCard.Make(5, 0), DdzCard.Make(5, 1),
+                DdzCard.Make(7, 0), DdzCard.Make(7, 1),
+                DdzCard.Make(0, 0), DdzCard.Make(0, 1), DdzCard.Make(0, 2), DdzCard.Make(0, 3),
+            };
+            var moves = new DdzMoves();
+            DdzMoves.Collect(hand, hand.Length, pair, moves);
+            var buf = new int[20];
+            var first = moves.NextFollow(-1);
+            var n = moves.Copy(first, buf);
+            if (n != 2 || DdzCard.Rank(buf[0]) != 5 || DdzCard.Rank(buf[1]) != 5)
+            {
+                return "跟对4时第一次提示不是对8";
+            }
+
+            var second = moves.NextFollow(first);
+            n = moves.Copy(second, buf);
+            if (n != 2 || DdzCard.Rank(buf[0]) != 7 || DdzCard.Rank(buf[1]) != 7)
+            {
+                return "跟对4时第二次提示不是对10";
+            }
+
+            var third = moves.NextFollow(second);
+            if (third < 0 || moves.Pattern(third).Kind != DdzPattern.Bomb)
+            {
+                return "对子提示完应该才到炸弹";
             }
 
             return null;

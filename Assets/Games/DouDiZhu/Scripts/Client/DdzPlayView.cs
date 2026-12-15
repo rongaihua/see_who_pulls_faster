@@ -30,6 +30,10 @@ namespace DouDiZhu.Client
 
         private static readonly Color BackColor = new Color(0.12f, 0.22f, 0.4f, 1f);
 
+        private static readonly Color ClockColor = new Color(0.62f, 0.42f, 0.1f, 0.94f);
+
+        private static readonly Color ClockHot = new Color(0.62f, 0.16f, 0.12f, 0.94f);
+
         private static readonly string Suits = "黑红梅方";
 
         private DdzEntry mEntry;
@@ -64,7 +68,9 @@ namespace DouDiZhu.Client
 
         private int mBeepSec = -1;
 
-        private Text mStatus;
+        private Text mClockText;
+
+        private Image mClockPlate;
 
         /// <summary>按当前快照把牌桌铺出来。</summary>
         public void Init(DdzEntry entry)
@@ -87,16 +93,7 @@ namespace DouDiZhu.Client
             }
 
             var snap = mEntry.Snap;
-            var me = snap.MySeat >= 0 && snap.MySeat < 3 ? snap.MySeat : 0;
-            var key = snap.Epoch * 8 + snap.Phase * 3 + snap.Turn;
-            if (key != mClockKey)
-            {
-                mClockKey = key;
-                mClock = 0f;
-                mShownSec = -1;
-                mBeepSec = -1;
-            }
-
+            AlignTurn(snap);
             var live = snap.Phase == DdzTable.PhaseBid || snap.Phase == DdzTable.PhasePlay;
             if (!live)
             {
@@ -105,24 +102,14 @@ namespace DouDiZhu.Client
 
             mClock += Time.unscaledDeltaTime;
             var limit = snap.Phase == DdzTable.PhaseBid ? DdzEntry.BidLimit : DdzEntry.PlayLimit;
-            var left = limit - mClock;
-            if (left < 0f)
-            {
-                left = 0f;
-            }
-
-            var sec = Mathf.CeilToInt(left);
+            var sec = LeftSec(snap);
             if (sec == mShownSec)
             {
                 return;
             }
 
             mShownSec = sec;
-            if (mStatus != null)
-            {
-                mStatus.text = Status(snap, me) + "    " + sec + "秒";
-            }
-
+            PaintClock(sec);
             if (sec <= 0 || sec == mBeepSec || sec >= Mathf.CeilToInt(limit))
             {
                 mBeepSec = sec;
@@ -130,10 +117,52 @@ namespace DouDiZhu.Client
             }
 
             mBeepSec = sec;
-            var mine = snap.Turn == me;
-            if (!mine || sec <= 5)
+            var me = snap.MySeat >= 0 && snap.MySeat < 3 ? snap.MySeat : 0;
+            if (snap.Turn != me || sec <= 5)
             {
                 DdzAudio.Hurry();
+            }
+        }
+
+        /// <summary>换了发牌、阶段或座位。钟重新数，提示也从最小的一手重新轮。</summary>
+        private void AlignTurn(DdzSnapshot snap)
+        {
+            var key = snap.Epoch * 8 + snap.Phase * 3 + snap.Turn;
+            if (key == mClockKey)
+            {
+                return;
+            }
+
+            mClockKey = key;
+            mClock = 0f;
+            mShownSec = -1;
+            mBeepSec = -1;
+            mHint = -1;
+        }
+
+        private int LeftSec(DdzSnapshot snap)
+        {
+            var limit = snap.Phase == DdzTable.PhaseBid ? DdzEntry.BidLimit : DdzEntry.PlayLimit;
+            var left = limit - mClock;
+            if (left < 0f)
+            {
+                left = 0f;
+            }
+
+            return Mathf.CeilToInt(left);
+        }
+
+        private void PaintClock(int sec)
+        {
+            if (mClockText == null)
+            {
+                return;
+            }
+
+            mClockText.text = sec + "秒";
+            if (mClockPlate != null)
+            {
+                mClockPlate.color = sec <= 5 ? ClockHot : ClockColor;
             }
         }
 
@@ -149,7 +178,6 @@ namespace DouDiZhu.Client
             if (snap.Epoch != mEpoch)
             {
                 mEpoch = snap.Epoch;
-                mHint = -1;
                 for (var i = 0; i < mOn.Length; i++)
                 {
                     mOn[i] = false;
@@ -176,7 +204,7 @@ namespace DouDiZhu.Client
 
             DdzAudio.Hear(snap);
             mSliding = false;
-            mShownSec = -1;
+            AlignTurn(snap);
             for (var i = transform.childCount - 1; i >= 0; i--)
             {
                 Destroy(transform.GetChild(i).gameObject);
@@ -200,8 +228,8 @@ namespace DouDiZhu.Client
             SeatBox(root, font, snap, left, -810f, 220f);
             SeatBox(root, font, snap, right, 810f, 220f);
 
-            mStatus = DdzUi.Label(root, font, Status(snap, me), 30);
-            DdzUi.Place(mStatus.rectTransform, -40f, 470f, 1200f, 48f);
+            var status = DdzUi.Label(root, font, Status(snap, me), 30);
+            DdzUi.Place(status.rectTransform, -40f, 470f, 1200f, 48f);
             var seen = DdzUi.Label(root, font, SeenLine(snap, 0, 14), 22);
             DdzUi.Place(seen.rectTransform, 0f, 410f, 1600f, 30f);
 
@@ -227,8 +255,21 @@ namespace DouDiZhu.Client
                 Row(root, font, snap.Last, snap.LastCount, -50f, 68f, 94f, false);
             }
 
-            var mine = DdzUi.Label(root, font, NameOf(snap, me) + "  " + Role(snap, me), 26);
-            DdzUi.Place(mine.rectTransform, 0f, -145f, 700f, 32f);
+            var mineTitle = NameOf(snap, me) + "  " + Role(snap, me);
+            var mine = DdzUi.Label(root, font, mineTitle, 26);
+            var mineW = mineTitle.Length * 28f;
+            if (mineW < 120f)
+            {
+                mineW = 120f;
+            }
+
+            if (mineW > 640f)
+            {
+                mineW = 640f;
+            }
+
+            DdzUi.Place(mine.rectTransform, 0f, -145f, mineW, 32f);
+            PlaceClock(root, font, snap, me, left, right, mineW);
             Hand(root, font, snap);
 
             if (snap.Phase == DdzTable.PhaseOver)
@@ -272,6 +313,47 @@ namespace DouDiZhu.Client
             var text = NameOf(snap, seat) + "\n" + Role(snap, seat) + "  " + snap.HandCount[seat] + "张";
             var label = DdzUi.Label(box.transform, font, text, 30);
             DdzUi.Stretch(label.rectTransform);
+        }
+
+        /// <summary>倒计时贴在当前这一家旁边。顶上的提示不再带秒数。</summary>
+        private void PlaceClock(Transform root, Font font, DdzSnapshot snap, int me, int left, int right, float mineW)
+        {
+            mClockText = null;
+            mClockPlate = null;
+            if (snap.Phase != DdzTable.PhaseBid && snap.Phase != DdzTable.PhasePlay)
+            {
+                return;
+            }
+
+            float x;
+            float y;
+            if (snap.Turn == left)
+            {
+                x = -810f + 135f + 14f + 44f;
+                y = 220f;
+            }
+            else if (snap.Turn == right)
+            {
+                x = 810f - 135f - 14f - 44f;
+                y = 220f;
+            }
+            else if (snap.Turn == me)
+            {
+                x = mineW * 0.5f + 14f + 44f;
+                y = -145f;
+            }
+            else
+            {
+                return;
+            }
+
+            var sec = LeftSec(snap);
+            var plate = DdzUi.Block(root, mEntry.Sprite, sec <= 5 ? ClockHot : ClockColor);
+            DdzUi.Place(plate.rectTransform, x, y, 88f, 72f);
+            mClockPlate = plate;
+            mClockText = DdzUi.Label(plate.transform, font, sec + "秒", 30);
+            mClockText.color = new Color(1f, 0.96f, 0.86f, 1f);
+            DdzUi.Stretch(mClockText.rectTransform);
         }
 
         private void BidButtons(Transform root, Font font, DdzSnapshot snap)
@@ -531,7 +613,7 @@ namespace DouDiZhu.Client
                 return;
             }
 
-            mHint = (mHint + 1) % moves.Count;
+            mHint = target.Kind == 0 ? (mHint + 1) % moves.Count : moves.NextFollow(mHint);
             for (var i = 0; i < mOn.Length; i++)
             {
                 mOn[i] = false;

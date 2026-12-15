@@ -75,7 +75,7 @@ namespace MaJiang.Client
 
         /// <summary>点一下就触发的按钮。</summary>
         public static Button Button(Transform parent, Sprite sprite, Font font, string title, int size, Color color,
-            UnityAction click)
+            UnityAction click, bool tick = true)
         {
             var go = new GameObject(title, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
             go.transform.SetParent(parent, false);
@@ -86,7 +86,11 @@ namespace MaJiang.Client
             button.targetGraphic = image;
             if (click != null)
             {
-                button.onClick.AddListener(MjAudio.Click);
+                if (tick)
+                {
+                    button.onClick.AddListener(MjAudio.Click);
+                }
+
                 button.onClick.AddListener(click);
             }
 
@@ -144,7 +148,6 @@ namespace MaJiang.Client
             button.targetGraphic = hit;
             if (click != null)
             {
-                button.onClick.AddListener(MjAudio.Click);
                 button.onClick.AddListener(click);
             }
 
@@ -188,7 +191,7 @@ namespace MaJiang.Client
         private static Button GlyphFace(Transform parent, Sprite sprite, Font font, byte tile, float width, float height,
             int size, UnityAction click)
         {
-            var button = Button(parent, sprite, font, Glyph(tile), size, Paper, click);
+            var button = Button(parent, sprite, font, Glyph(tile), size, Paper, click, false);
             var label = button.GetComponentInChildren<Text>();
             label.color = Ink(tile);
             Place(button.GetComponent<RectTransform>(), 0f, 0f, width, height);

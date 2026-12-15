@@ -2,7 +2,7 @@
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
 // Date: 2026-12-12
-// Desc: 发牌、出牌、吃碰杠和胡牌的声音。打开牌桌时读一次
+// Desc: 发牌、出牌、报牌、吃碰杠和胡牌的声音。打开牌桌时读一次
 //---
 
 using MaJiang.Common;
@@ -38,6 +38,8 @@ namespace MaJiang.Client
         private static AudioClip sWin;
 
         private static AudioClip sClick;
+
+        private static readonly AudioClip[] sCall = new AudioClip[MjTile.KindCount];
 
         /// <summary>挂在入口上。牌桌拆掉重建时声音还在。</summary>
         public static void Bind(GameObject host)
@@ -91,11 +93,17 @@ namespace MaJiang.Client
             var discard = false;
             var claim = false;
             var kong = false;
+            var spoken = byte.MaxValue;
             for (var seat = 0; seat < MjTile.SeatCount; seat++)
             {
-                if (look.RiverN[seat] > sRiver[seat])
+                var river = look.RiverN[seat];
+                if (river > sRiver[seat])
                 {
                     discard = true;
+                    if (river > 0)
+                    {
+                        spoken = look.River[seat * MjLook.RiverMax + river - 1];
+                    }
                 }
 
                 var n = look.MeldN[seat];
@@ -135,6 +143,7 @@ namespace MaJiang.Client
             else if (discard)
             {
                 Shot(sDiscard);
+                Shot(Call(spoken));
             }
 
             Save(look);
@@ -187,6 +196,20 @@ namespace MaJiang.Client
             sClaim = Resources.Load<AudioClip>("MaJiang/Audio/claim");
             sWin = Resources.Load<AudioClip>("MaJiang/Audio/win");
             sClick = Resources.Load<AudioClip>("MaJiang/Audio/click");
+            for (var i = 0; i < sCall.Length; i++)
+            {
+                sCall[i] = Resources.Load<AudioClip>("MaJiang/Audio/call" + i);
+            }
+        }
+
+        private static AudioClip Call(byte tile)
+        {
+            if (tile >= sCall.Length)
+            {
+                return null;
+            }
+
+            return sCall[tile];
         }
 
         private static void Shot(AudioClip clip)

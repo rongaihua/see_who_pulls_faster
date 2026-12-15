@@ -8,6 +8,7 @@
 using MaJiang.Common;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.UI;
 
 namespace MaJiang.Client
 {
@@ -38,6 +39,10 @@ namespace MaJiang.Client
 
         private int mActN;
 
+        private Text mClock;
+
+        private int mClockShown = -2;
+
         /// <summary>离开、再来、弃牌、吃碰杠胡过。弃牌参数是牌，动作参数是动作和牌。</summary>
         public void Bind(UnityAction leave, UnityAction again, UnityAction<byte> discard, UnityAction<byte, byte> act)
         {
@@ -47,19 +52,26 @@ namespace MaJiang.Client
             mAct = act;
         }
 
-        /// <summary>按当前局面重画。自己在下方，对家在上，下家在右，上家在左。</summary>
-        public void Draw(Transform root, Sprite sprite, Font font, MjLook look, bool busy, string note, bool allowAgain)
+        /// <summary>按当前局面重画。自己在下方，对家在上，下家在右，上家在左。deal 小于 0 是整手，否则只摆发到这一张为止。</summary>
+        public void Draw(Transform root, Sprite sprite, Font font, MjLook look, bool busy, string note, bool allowAgain,
+            int deal = -1, int[] hand = null, int clockSeat = -1)
         {
             if (mBoard != null)
             {
                 Object.Destroy(mBoard.gameObject);
             }
 
+            mClock = null;
+            mClockShown = -2;
+
             var boardGo = new GameObject("Board", typeof(RectTransform));
             boardGo.transform.SetParent(root, false);
             mBoard = boardGo.transform;
             MjUi.Stretch((RectTransform)mBoard);
-            var felt = MjUi.Block(mBoard, sprite, MjUi.Felt);
+            var cloth = MjArt.Table();
+            var felt = cloth != null
+                ? MjUi.Block(mBoard, cloth, Color.white)
+                : MjUi.Block(mBoard, sprite, MjUi.Felt);
             MjUi.Stretch(felt.rectTransform);
 
             var info = MjUi.Label(mBoard, font, Head(look, note), 30);
@@ -67,16 +79,108 @@ namespace MaJiang.Client
             var leave = MjUi.Button(mBoard, sprite, font, "返回", 42, new Color(0.2f, 0.32f, 0.24f), mLeave);
             MjUi.Place(leave.GetComponent<RectTransform>(), 780f, 490f, 255f, 84f);
 
-            DrawSeat(sprite, font, look, Seat(look, 2), 0f, 355f, true);
-            DrawSide(sprite, font, look, Seat(look, 3), -920f, 50f);
-            DrawSide(sprite, font, look, Seat(look, 1), 920f, 50f);
+            DrawSeat(sprite, font, look, Seat(look, 2), 0f, 355f, true, deal);
+            DrawSide(sprite, font, look, Seat(look, 3), -920f, 50f, deal);
+            DrawSide(sprite, font, look, Seat(look, 1), 920f, 50f, deal);
             DrawRivers(sprite, font, look);
             DrawMelds(sprite, font, look, look.Self, -800f, -300f, true);
-            DrawHand(sprite, font, look, busy);
+            DrawHand(sprite, font, look, busy, deal);
+            DrawClock(sprite, font, look, deal, clockSeat);
+            DrawResult(sprite, font, look, hand);
             DrawActions(sprite, font, look, busy, allowAgain);
         }
 
-        private void DrawSeat(Sprite sprite, Font font, MjLook look, int seat, float x, float y, bool horizontal)
+        /// <summary>这一拍还剩几秒。没有倒计时牌就不动。</summary>
+        public void ShowClock(int seconds)
+        {
+            if (mClock == null || seconds == mClockShown)
+            {
+                return;
+            }
+
+            mClockShown = seconds;
+            mClock.text = seconds < 0 ? "" : seconds.ToString();
+        }
+
+        private void DrawClock(Sprite sprite, Font font, MjLook look, int deal, int clockSeat)
+        {
+            var actor = deal < 0 ? clockSeat : -1;
+            if (actor < 0)
+            {
+                return;
+            }
+
+            var screen = (actor - look.Self + MjTile.SeatCount) % MjTile.SeatCount;
+            float x;
+            float y;
+            if (screen == 0)
+            {
+                x = -860f;
+                y = -400f;
+            }
+            else if (screen == 1)
+            {
+                x = 785f;
+                y = 180f;
+            }
+            else if (screen == 2)
+            {
+                x = 560f;
+                y = 400f;
+            }
+            else
+            {
+                x = -785f;
+                y = 180f;
+            }
+
+            var plate = MjUi.Block(mBoard, sprite, new Color(0.16f, 0.1f, 0.03f, 0.9f));
+            MjUi.Place(plate.rectTransform, x, y, 132f, 96f);
+            mClock = MjUi.Label(mBoard, font, "", 68);
+            mClock.color = new Color(1f, 0.84f, 0.28f);
+            MjUi.Place(mClock.rectTransform, x, y, 132f, 96f);
+        }
+
+        private void DrawResult(Sprite sprite, Font font, MjLook look, int[] hand)
+        {
+            if (look.Phase != MjTable.PhaseOver)
+            {
+                return;
+            }
+
+            var plate = MjUi.Block(mBoard, sprite, new Color(0.04f, 0.1f, 0.07f, 0.94f));
+            MjUi.Place(plate.rectTransform, 0f, 150f, 920f, 500f);
+            var won = hand != null && hand[look.Self] > 0;
+            var lost = hand != null && hand[look.Self] < 0;
+            var titleText = look.DrawGame ? "流局" : won || look.Winner == look.Self ? "你赢了" : lost ? "你输了" :
+                Who(look, look.Winner) + "赢了";
+            var title = MjUi.Label(mBoard, font, titleText, 84);
+            title.color = look.DrawGame ? Color.white : won || look.Winner == look.Self ? new Color(1f, 0.84f, 0.28f) :
+                new Color(1f, 0.45f, 0.38f);
+            MjUi.Place(title.rectTransform, 0f, 330f, 860f, 110f);
+            var sub = MjUi.Label(mBoard, font, look.ResultText(), 32);
+            MjUi.Place(sub.rectTransform, 0f, 240f, 860f, 48f);
+            if (hand == null)
+            {
+                return;
+            }
+
+            var y = 150f;
+            for (var screen = 0; screen < MjTile.SeatCount; screen++)
+            {
+                var seat = (look.Self + screen) % MjTile.SeatCount;
+                var delta = hand[seat];
+                var mark = delta > 0 ? "胜" : delta < 0 ? "负" : "平";
+                var line = MjUi.Label(mBoard, font, Who(look, seat) + "   " + mark + "   " + Money(delta), 40);
+                line.color = delta > 0 ? new Color(1f, 0.84f, 0.28f) : delta < 0 ? new Color(1f, 0.55f, 0.45f) :
+                    Color.white;
+                MjUi.Place(line.rectTransform, 0f, y, 720f, 52f);
+                y -= 58f;
+            }
+        }
+
+        private void DrawSeat(Sprite sprite, Font font, MjLook look, int seat, float x, float y, bool horizontal,
+            int deal)
         {
             var name = MjUi.Label(mBoard, font, Who(look, seat), 30);
             MjUi.Place(name.rectTransform, x, y + 82f, 480f, 44f);
@@ -87,27 +191,31 @@ namespace MaJiang.Client
                 return;
             }
 
-            var n = look.HandCount[seat];
+            var full = look.HandCount[seat];
+            var n = Shown(look, seat, deal, full);
             var width = 66f;
-            var start = x - (n - 1) * width * 0.5f;
+            var start = full > 0 ? x - (full - 1) * width * 0.5f : x;
+            var fresh = deal < 0 ? 0 : Fresh(look.Dealer, deal, seat);
             for (var i = 0; i < n; i++)
             {
                 var back = MjUi.Hidden(mBoard, sprite, 62f, 84f);
-                MjUi.Place(back.rectTransform, start + i * width, y, 62f, 84f);
+                PlaceDeal(back.rectTransform, start + i * width, y, 62f, 84f, i >= n - fresh);
             }
         }
 
-        private void DrawSide(Sprite sprite, Font font, MjLook look, int seat, float x, float y)
+        private void DrawSide(Sprite sprite, Font font, MjLook look, int seat, float x, float y, int deal)
         {
             const int cols = 2;
-            var n = look.ShowOpen ? look.OpenN[seat] : look.HandCount[seat];
-            var rows = n <= 0 ? 1 : (n + cols - 1) / cols;
+            var full = look.ShowOpen ? look.OpenN[seat] : look.HandCount[seat];
+            var n = look.ShowOpen ? full : Shown(look, seat, deal, full);
+            var rows = full <= 0 ? 1 : (full + cols - 1) / cols;
             var rowH = 44f;
             var colW = 60f;
             var top = y + (rows - 1) * rowH * 0.5f;
             var name = MjUi.Label(mBoard, font, Who(look, seat), 26);
             MjUi.Place(name.rectTransform, x, top + 40f, 200f, 36f);
             var turn = x > 0f ? 90f : -90f;
+            var fresh = deal < 0 || look.ShowOpen ? 0 : Fresh(look.Dealer, deal, seat);
             for (var i = 0; i < n; i++)
             {
                 var col = i % cols;
@@ -123,7 +231,7 @@ namespace MaJiang.Client
                 else
                 {
                     var back = MjUi.Hidden(mBoard, sprite, 56f, 40f, turn);
-                    MjUi.Place(back.rectTransform, px, py, 56f, 40f);
+                    PlaceDeal(back.rectTransform, px, py, 56f, 40f, i >= n - fresh);
                 }
             }
 
@@ -147,7 +255,7 @@ namespace MaJiang.Client
             }
         }
 
-        private void DrawHand(Sprite sprite, Font font, MjLook look, bool busy)
+        private void DrawHand(Sprite sprite, Font font, MjLook look, bool busy, int deal)
         {
             var n = look.MineCount;
             var tiles = mTiles;
@@ -159,6 +267,23 @@ namespace MaJiang.Client
             for (var i = 0; i < n; i++)
             {
                 tiles[i] = look.Mine[i];
+            }
+
+            if (deal >= 0)
+            {
+                var arrived = Shown(look, look.Self, deal, n);
+                var step = 102f;
+                var origin = n > 0 ? -(n - 1) * step * 0.5f : 0f;
+                var fresh = Fresh(look.Dealer, deal, look.Self);
+                for (var i = 0; i < arrived; i++)
+                {
+                    var tile = tiles[i];
+                    var button = MjUi.Face(mBoard, sprite, font, tile, 98f, 134f, 40, null);
+                    PlaceDeal(button.GetComponent<RectTransform>(), origin + i * step, -442f, 98f, 134f,
+                        i >= arrived - fresh);
+                }
+
+                return;
             }
 
             var apart = false;
@@ -322,38 +447,140 @@ namespace MaJiang.Client
 
         private void DrawRivers(Sprite sprite, Font font, MjLook look)
         {
-            LayRiver(sprite, font, look, Seat(look, 0), 0f, -24f, 10, 102f, 78f, 96f, 69f, 33, 0f);
-            LayRiver(sprite, font, look, Seat(look, 2), 0f, 200f, 10, 102f, 78f, 96f, 69f, 33, 0f);
-            LaySide(sprite, font, look, Seat(look, 1), 630f);
-            LaySide(sprite, font, look, Seat(look, 3), -630f);
+            const float tileW = 60f;
+            const float tileH = 80f;
+            LayRiver(sprite, font, look, Seat(look, 0), 0f, -50f, 10, tileW, tileH, tileW, tileH, 28, 0f);
+            LayRiver(sprite, font, look, Seat(look, 2), 0f, 210f, 10, tileW, tileH, tileW, tileH, 28, 0f);
+            LaySide(sprite, font, look, Seat(look, 1), 630f, tileW, tileH);
+            LaySide(sprite, font, look, Seat(look, 3), -630f, tileW, tileH);
         }
 
-        /// <summary>左右两家的河牌和手牌一样：侧放，两列，从中间向上下长。尺寸是手牌的一倍半。</summary>
-        private void LaySide(Sprite sprite, Font font, MjLook look, int seat, float x)
+        /// <summary>左右两家的河牌和手牌同一个朝向。牌按竖的画好，再整张转 90 度，两列上下挨着排。</summary>
+        private void LaySide(Sprite sprite, Font font, MjLook look, int seat, float x, float tileW, float tileH)
         {
             const int columns = 2;
-            const float down = 66f;
             var n = look.RiverN[seat];
             var rows = n <= 0 ? 1 : (n + columns - 1) / columns;
+            var down = tileW;
             var top = 20f + (rows - 1) * down * 0.5f;
             var turn = x > 0f ? 90f : -90f;
-            LayRiver(sprite, font, look, seat, x, top, columns, 90f, down, 84f, 60f, 27, turn);
+            LayRiver(sprite, font, look, seat, x, top, columns, tileH, down, tileW, tileH, 22, turn);
         }
 
         private void LayRiver(Sprite sprite, Font font, MjLook look, int seat, float x, float y, int columns,
             float across, float down, float wide, float tall, int size, float turn)
         {
             var count = look.RiverN[seat];
+            var turned = Mathf.Abs(turn) > 0.1f;
             for (var i = 0; i < count; i++)
             {
                 var button = MjUi.Face(mBoard, sprite, font, look.River[seat * MjLook.RiverMax + i], wide, tall, size,
-                    null, turn);
+                    null);
+                var rect = button.GetComponent<RectTransform>();
                 var col = i % columns;
                 var row = i / columns;
                 var px = x + (col - (columns - 1) * 0.5f) * across;
                 var py = y - row * down;
-                MjUi.Place(button.GetComponent<RectTransform>(), px, py, wide, tall);
+                MjUi.Place(rect, px, py, wide, tall);
+                if (turned)
+                {
+                    rect.localRotation = Quaternion.Euler(0f, 0f, turn);
+                }
             }
+        }
+
+        private static int Shown(MjLook look, int seat, int deal, int full)
+        {
+            if (deal < 0 || full <= 0)
+            {
+                return full;
+            }
+
+            var n = Visible(look.Dealer, deal, seat);
+            return n < full ? n : full;
+        }
+
+        /// <summary>发到第 dealt 张时，这一家手里有几张。顺序和牌墙发牌一样。</summary>
+        private static int Visible(int dealer, int dealt, int seat)
+        {
+            if ((uint)seat >= MjTile.SeatCount || dealt <= 0)
+            {
+                return 0;
+            }
+
+            var count = 0;
+            var left = dealt;
+            for (var round = 0; round < 3 && left > 0; round++)
+            {
+                for (var step = 0; step < MjTile.SeatCount && left > 0; step++)
+                {
+                    var give = left >= 4 ? 4 : left;
+                    if ((dealer + step) % MjTile.SeatCount == seat)
+                    {
+                        count += give;
+                    }
+
+                    left -= give;
+                }
+            }
+
+            for (var step = 0; step < MjTile.SeatCount && left > 0; step++)
+            {
+                if ((dealer + step) % MjTile.SeatCount == seat)
+                {
+                    count++;
+                }
+
+                left--;
+            }
+
+            if (left > 0 && seat == dealer)
+            {
+                count++;
+            }
+
+            return count;
+        }
+
+        /// <summary>这一拍新落到这家的张数。不是这家就是 0。</summary>
+        private static int Fresh(int dealer, int dealt, int seat)
+        {
+            if (dealt <= 0 || (uint)seat >= MjTile.SeatCount)
+            {
+                return 0;
+            }
+
+            int who;
+            int give;
+            if (dealt <= 48)
+            {
+                var index = dealt / 4 - 1;
+                who = (dealer + index % MjTile.SeatCount) % MjTile.SeatCount;
+                give = 4;
+            }
+            else if (dealt <= 52)
+            {
+                who = (dealer + dealt - 49) % MjTile.SeatCount;
+                give = 1;
+            }
+            else
+            {
+                who = dealer;
+                give = 1;
+            }
+
+            return who == seat ? give : 0;
+        }
+
+        private static void PlaceDeal(RectTransform rect, float x, float y, float width, float height, bool fresh)
+        {
+            if (fresh)
+            {
+                x *= 0.62f;
+                y *= 0.62f;
+            }
+
+            MjUi.Place(rect, x, y, width, height);
         }
 
         private static int Seat(MjLook look, int screen)

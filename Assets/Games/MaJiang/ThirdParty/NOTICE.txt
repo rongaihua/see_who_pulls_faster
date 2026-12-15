@@ -16,4 +16,12 @@ This work is in the public domain. For more information, visit https://creativec
 https://opengameart.org/content/50-rpg-sound-effects
 https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks
 
-发牌用 bookFlip1，出牌和杠用 bookPlace1，吃和碰用 bookPlace2，胡牌用 handleCoins2，按钮用 click1。署名不是必须的。
+发牌用 bookFlip1，吃和碰用 bookPlace2，胡牌用 handleCoins2，按钮用 click1。署名不是必须的。
+
+出牌和杠的落牌声换成 Kenney Impact Sounds 里的 impactWood_light_000，同样是 CC0。
+
+https://kenney.nl/assets/impact-sounds
+
+牌桌绿毡是即梦 Seedream 生成的空桌面，裁掉了木框上的水印，只留毡面。画布 https://jimeng.jianying.com/ai-tool/ai-canvas/94586f81-f81e-4f31-86ad-6b3d1789a125 。没有牌，没有字。读不到就退回原来的绿底。
+
+报牌不是从别的麻将游戏里拷的。三十四种牌名（一万到九万、一条到九条、一筒到九筒、东风南风西风北风、红中发财白板）用即梦 Seed TTS 3.0、音色「天津小哥」生成。画布 https://jimeng.jianying.com/ai-tool/ai-canvas/de4ddaa4-e2a8-48f6-aea0-e39ae7a11a42 。生成文件末尾有一句「AI生成」，已经剪掉，游戏里不播。

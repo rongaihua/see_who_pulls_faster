@@ -68,6 +68,22 @@ namespace MaJiang.Client
 
         private bool mSettled;
 
+        private bool mDealt;
+
+        private readonly int[] mBase = new int[MjTile.SeatCount];
+
+        private readonly int[] mDelta = new int[MjTile.SeatCount];
+
+        private bool mHaveBase;
+
+        private int mClockKey = int.MinValue;
+
+        private float mClockDue;
+
+        private bool mClockFired;
+
+        private const float ClockSeconds = 10f;
+
         private string mNote = "";
 
         private string mHomeNote = "";
@@ -155,11 +171,12 @@ namespace MaJiang.Client
             }
 
             G.App.Update(ms);
-            if (mLan != null && mLan.IsHost)
+            if (mLan != null && mLan.IsHost && !mBusy)
             {
                 mLan.Tick(Time.unscaledDeltaTime);
             }
 
+            TouchClock();
             if (!mPaint)
             {
                 return;
@@ -181,6 +198,9 @@ namespace MaJiang.Client
             }
 
             mBusy = false;
+            mDealt = false;
+            mHaveBase = false;
+            mClockKey = int.MinValue;
             mScreen = 0;
             mPaint = false;
             MjAudio.Forget();
@@ -544,13 +564,18 @@ namespace MaJiang.Client
 
         private void Discard(byte tile)
         {
+            if (mBusy)
+            {
+                return;
+            }
+
             if (mLan != null && mLan.Playing)
             {
                 mLan.Act(MjTable.ActDiscard, tile);
                 return;
             }
 
-            if (mBusy || mTable == null || mTable.Phase != MjTable.PhasePlay || mTable.Turn != 0)
+            if (mTable == null || mTable.Phase != MjTable.PhasePlay || mTable.Turn != 0)
             {
                 return;
             }
@@ -565,13 +590,18 @@ namespace MaJiang.Client
 
         private void Act(byte act, byte tile)
         {
+            if (mBusy)
+            {
+                return;
+            }
+
             if (mLan != null && mLan.Playing)
             {
                 mLan.Act(act, tile);
                 return;
             }
 
-            if (mBusy || mTable == null || !mTable.Needs(0))
+            if (mTable == null || !mTable.Needs(0))
             {
                 return;
             }
@@ -588,6 +618,13 @@ namespace MaJiang.Client
         {
             mBusy = true;
             yield return null;
+            var look = PlayingLook();
+            if (look != null && IsOpening(look))
+            {
+                yield return DealAnim();
+                mDealt = true;
+            }
+
             Refresh();
             while (mTable != null && mTable.Phase != MjTable.PhaseOver)
             {
@@ -605,10 +642,27 @@ namespace MaJiang.Client
                         break;
                     }
 
+                    Refresh();
                     continue;
                 }
 
-                yield return new WaitForSeconds(0.22f);
+                var seat = AiSeat();
+                if (seat <= 0)
+                {
+                    mNote = "这一步没走通";
+                    break;
+                }
+
+                while (Time.unscaledTime < mClockDue)
+                {
+                    yield return null;
+                }
+
+                if (mTable == null || mTable.Phase == MjTable.PhaseOver)
+                {
+                    break;
+                }
+
                 if (!StepAi())
                 {
                     mNote = "这一步没走通";
@@ -628,25 +682,32 @@ namespace MaJiang.Client
             Refresh();
         }
 
-        private bool StepAi()
+        private int AiSeat()
         {
-            var seat = -1;
+            if (mTable == null)
+            {
+                return -1;
+            }
+
             if (mTable.Phase == MjTable.PhasePlay)
             {
-                seat = mTable.Turn;
+                return mTable.Turn > 0 ? mTable.Turn : -1;
             }
-            else
+
+            for (var i = 1; i < MjTile.SeatCount; i++)
             {
-                for (var i = 1; i < MjTile.SeatCount; i++)
+                if (mTable.Needs(i))
                 {
-                    if (mTable.Needs(i))
-                    {
-                        seat = i;
-                        break;
-                    }
+                    return i;
                 }
             }
 
+            return -1;
+        }
+
+        private bool StepAi()
+        {
+            var seat = AiSeat();
             if (seat <= 0)
             {
                 return false;
@@ -695,16 +756,240 @@ namespace MaJiang.Client
                 return;
             }
 
+            var look = PlayingLook();
+            if (look == null || Dealing(look))
+            {
+                return;
+            }
+
+            if (IsOpening(look) && mDealt)
+            {
+                for (var seat = 0; seat < mBase.Length; seat++)
+                {
+                    mBase[seat] = look.Score[seat];
+                }
+
+                mHaveBase = true;
+            }
+            else if (!IsOpening(look))
+            {
+                mDealt = false;
+            }
+
+            if (!mDealt && IsOpening(look) && mLoop == null)
+            {
+                mBusy = true;
+                mLoop = StartCoroutine(LanDeal());
+                return;
+            }
+
+            var lan = mLan != null && mLan.Playing;
+            MjAudio.Hear(look);
+            int[] hand = null;
+            if (look.Phase == MjTable.PhaseOver && mHaveBase)
+            {
+                for (var seat = 0; seat < mDelta.Length; seat++)
+                {
+                    mDelta[seat] = look.Score[seat] - mBase[seat];
+                }
+
+                hand = mDelta;
+            }
+
+            mView.Draw(mPlay.transform, mSprite, mFont, look, lan ? mLan.Busy : mBusy, lan ? mLan.Note : mNote,
+                !lan || mLan.AllowAgain, -1, hand, ActingSeat(look));
+            TouchClock();
+        }
+
+        /// <summary>发牌动画还在播。这一拍不重画整手，倒计时也先藏着。</summary>
+        private bool Dealing(MjLook look)
+        {
+            return mBusy && !mDealt && IsOpening(look);
+        }
+
+        /// <summary>这一拍该谁动。出牌是当前这一家，吃碰杠胡是还没应的那一家。</summary>
+        private int ActingSeat(MjLook look)
+        {
+            if (look == null || look.Phase == MjTable.PhaseOver || look.Phase == 0 || Dealing(look))
+            {
+                return -1;
+            }
+
+            if (look.Phase == MjTable.PhasePlay)
+            {
+                return look.Turn;
+            }
+
+            if (look.Phase != MjTable.PhaseCall && look.Phase != MjTable.PhaseRob)
+            {
+                return -1;
+            }
+
             if (mLan != null && mLan.Playing)
             {
-                MjAudio.Hear(mLan.Look);
-                mView.Draw(mPlay.transform, mSprite, mFont, mLan.Look, mLan.Busy, mLan.Note, mLan.AllowAgain);
+                return look.HasChoice() || look.CanPass ? look.Self : -1;
+            }
+
+            if (mTable != null && mTable.Needs(0) && !look.OnlyPass())
+            {
+                return 0;
+            }
+
+            return AiSeat();
+        }
+
+        /// <summary>
+        /// 电脑想一会儿再动。同一拍算出来的秒数不变。
+        /// 过得快些，出牌和吃碰至少两秒，不会把你的十秒耗完。
+        /// </summary>
+        private float ThinkSpan(int seat)
+        {
+            if (mTable == null)
+            {
+                return 2f;
+            }
+
+            byte act;
+            byte tile;
+            var pass = MjAi.Choose(mTable, seat, out act, out tile) && act == MjTable.ActPass;
+            var n = mTable.Phase * 13 + seat * 11 + mTable.WallLeft * 3 + mTable.Pending + mTable.Turn * 5;
+            int mixed;
+            unchecked
+            {
+                mixed = (n * 1103515245 + 12345) & 0x7fffffff;
+            }
+
+            var unit = mixed % 1000 / 1000f;
+            var span = pass ? 1.1f + unit * 0.8f : 2f + unit * 2.2f;
+            if (span > ClockSeconds - 0.4f)
+            {
+                span = ClockSeconds - 0.4f;
+            }
+
+            return span;
+        }
+
+        /// <summary>出牌倒计时跟这一轮走。轮到你才从十秒倒数，到点单机替你打。电脑用同一只钟，想一会儿再动。局域网只显示。</summary>
+        private void TouchClock()
+        {
+            if (mView == null || mPlay == null)
+            {
                 return;
+            }
+
+            var look = LiveLook();
+            var actor = ActingSeat(look);
+            if (look == null || actor < 0)
+            {
+                mClockKey = int.MinValue;
+                mView.ShowClock(-1);
+                return;
+            }
+
+            var key = (actor << 24) | (look.Phase << 20) | (look.Turn << 16) | (look.WallLeft << 8) | look.Pending;
+            if (key != mClockKey)
+            {
+                mClockKey = key;
+                var soloAi = (mLan == null || !mLan.Playing) && actor != look.Self;
+                mClockDue = Time.unscaledTime + (soloAi ? ThinkSpan(actor) : ClockSeconds);
+                mClockFired = false;
+            }
+
+            var left = mClockDue - Time.unscaledTime;
+            if (left < 0f)
+            {
+                left = 0f;
+            }
+
+            mView.ShowClock(Mathf.CeilToInt(left));
+            if (left > 0f || mClockFired || mBusy || mLan != null && mLan.Playing || mTable == null || !mTable.Needs(0))
+            {
+                return;
+            }
+
+            mClockFired = true;
+            byte act;
+            byte tile;
+            if (MjAi.Choose(mTable, 0, out act, out tile) && mTable.Apply(0, act, tile))
+            {
+                BeginLoop();
+            }
+        }
+
+        private MjLook LiveLook()
+        {
+            if (mLan != null && mLan.Playing)
+            {
+                return mLan.Look;
+            }
+
+            if (mTable != null)
+            {
+                return mLook;
+            }
+
+            return null;
+        }
+
+        /// <summary>局域网开局不走单机循环。发完这一手再把牌桌交回去。</summary>
+        private IEnumerator LanDeal()
+        {
+            yield return DealAnim();
+            mDealt = true;
+            mBusy = false;
+            mLoop = null;
+            Refresh();
+        }
+
+        /// <summary>按发牌顺序落下。三轮每家四张，再每家一张，庄家多一张。</summary>
+        private IEnumerator DealAnim()
+        {
+            var dealt = 0;
+            for (var round = 0; round < 3; round++)
+            {
+                for (var step = 0; step < MjTile.SeatCount; step++)
+                {
+                    dealt += 4;
+                    PaintDeal(dealt);
+                    yield return new WaitForSeconds(0.09f);
+                }
+            }
+
+            for (var step = 0; step < MjTile.SeatCount; step++)
+            {
+                dealt += 1;
+                PaintDeal(dealt);
+                yield return new WaitForSeconds(0.09f);
+            }
+
+            PaintDeal(dealt + 1);
+            yield return new WaitForSeconds(0.12f);
+        }
+
+        private void PaintDeal(int dealt)
+        {
+            var look = PlayingLook();
+            if (look == null || mPlay == null || mView == null)
+            {
+                return;
+            }
+
+            var lan = mLan != null && mLan.Playing;
+            MjAudio.Hear(look);
+            mView.Draw(mPlay.transform, mSprite, mFont, look, true, lan ? mLan.Note : mNote, !lan || mLan.AllowAgain,
+                dealt);
+        }
+
+        private MjLook PlayingLook()
+        {
+            if (mLan != null && mLan.Playing)
+            {
+                return mLan.Look;
             }
 
             if (mTable == null)
             {
-                return;
+                return null;
             }
 
             for (var seat = 0; seat < mShown.Length; seat++)
@@ -713,8 +998,31 @@ namespace MaJiang.Client
             }
 
             mLook.Copy(mTable, 0, mShown);
-            MjAudio.Hear(mLook);
-            mView.Draw(mPlay.transform, mSprite, mFont, mLook, mBusy, mNote, true);
+            return mLook;
+        }
+
+        private static bool IsOpening(MjLook look)
+        {
+            if (look.Phase != MjTable.PhasePlay || look.ShowOpen)
+            {
+                return false;
+            }
+
+            for (var seat = 0; seat < MjTile.SeatCount; seat++)
+            {
+                if (look.RiverN[seat] != 0 || look.MeldN[seat] != 0)
+                {
+                    return false;
+                }
+
+                var want = seat == look.Dealer ? MjTile.DealerCount : MjTile.HandCount;
+                if (look.HandCount[seat] != want)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private void ReadBook()

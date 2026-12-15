@@ -29,6 +29,8 @@ namespace MaJiang.Client
 
         private static Sprite sBack;
 
+        private static Sprite sTable;
+
         private static bool sReady;
 
         /// <summary>这一张的花色。没有图就返回空。白板的花色是空的，要垫在牌底上。</summary>
@@ -57,6 +59,13 @@ namespace MaJiang.Client
             return sBack;
         }
 
+        /// <summary>牌桌绿毡。没有图就返回空，界面退回纯色。</summary>
+        public static Sprite Table()
+        {
+            Load();
+            return sTable;
+        }
+
         private static void Load()
         {
             if (sReady)
@@ -73,6 +82,7 @@ namespace MaJiang.Client
 
             sFront = Resources.Load<Sprite>("MaJiang/Tiles/Front");
             sBack = Resources.Load<Sprite>("MaJiang/Tiles/Back");
+            sTable = Resources.Load<Sprite>("MaJiang/Table/Felt");
         }
     }
 }

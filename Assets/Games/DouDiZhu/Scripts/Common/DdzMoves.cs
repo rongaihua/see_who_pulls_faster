@@ -381,5 +381,85 @@ namespace DouDiZhu.Common
             into.mPat[into.Count] = pat;
             into.Count++;
         }
+
+        /// <summary>
+        /// 跟牌提示的下一档。prev 小于 0 时从最小的普通牌开始，炸弹和王炸排在后面。
+        /// 到头就回到最小的那档。
+        /// </summary>
+        public int NextFollow(int prev)
+        {
+            if (Count <= 0)
+            {
+                return -1;
+            }
+
+            var first = 0;
+            for (var i = 1; i < Count; i++)
+            {
+                if (FollowBefore(i, first))
+                {
+                    first = i;
+                }
+            }
+
+            if (prev < 0 || prev >= Count)
+            {
+                return first;
+            }
+
+            var next = -1;
+            for (var i = 0; i < Count; i++)
+            {
+                if (!FollowBefore(prev, i))
+                {
+                    continue;
+                }
+
+                if (next < 0 || FollowBefore(i, next))
+                {
+                    next = i;
+                }
+            }
+
+            return next >= 0 ? next : first;
+        }
+
+        /// <summary>a 应该比 b 更早提示。普通牌按点数从小到大，炸弹其次，王炸最后。</summary>
+        private bool FollowBefore(int a, int b)
+        {
+            var bombA = BombOrder(mPat[a]);
+            var bombB = BombOrder(mPat[b]);
+            if (bombA != bombB)
+            {
+                return bombA < bombB;
+            }
+
+            if (mPat[a].Key != mPat[b].Key)
+            {
+                return mPat[a].Key < mPat[b].Key;
+            }
+
+            if (mLen[a] != mLen[b])
+            {
+                return mLen[a] < mLen[b];
+            }
+
+            return a < b;
+        }
+
+        private static int BombOrder(DdzPattern pat)
+        {
+            if (pat.Kind == DdzPattern.Rocket)
+            {
+                return 2;
+            }
+
+            if (pat.Kind == DdzPattern.Bomb)
+            {
+                return 1;
+            }
+
+            return 0;
+        }
     }
 }
