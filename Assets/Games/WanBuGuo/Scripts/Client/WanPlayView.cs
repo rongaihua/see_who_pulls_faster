@@ -587,7 +587,6 @@ namespace WanBuGuo.Client
             }
 
             var headSprite = HeadSprite(giant);
-            view.HeadUp = headSprite != null && headSprite != mEntry.Art.Arrow;
             var thick = LineThick(giant);
             for (var i = 0; i < view.Points.Count - 1; i++)
             {
@@ -685,13 +684,7 @@ namespace WanBuGuo.Client
             }
 
             WanUi.Place(view.Head.rectTransform, head.x, head.y, size, size);
-            var angle = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
-            if (view.HeadUp)
-            {
-                angle -= 90f;
-            }
-
-            view.Head.rectTransform.localEulerAngles = new Vector3(0f, 0f, angle);
+            view.Head.rectTransform.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(dy, dx) * Mathf.Rad2Deg - 90f);
         }
 
         private void PlaceSegment(RectTransform rect, Vector2 a, Vector2 b, float thick, bool last)
@@ -1274,7 +1267,6 @@ namespace WanBuGuo.Client
         {
             public int Snake;
             public bool Giant;
-            public bool HeadUp;
             public Color Color = Color.white;
             public Image Head;
             public readonly List<Image> Bodies = new List<Image>();

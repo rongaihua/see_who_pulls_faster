@@ -38,7 +38,7 @@ namespace WanBuGuo.Client
         /// <summary>巨大箭头。</summary>
         public Sprite Giant;
 
-        /// <summary>原作干净箭头头，默认朝右。</summary>
+        /// <summary>原作干净箭头头，默认朝上。</summary>
         public Sprite Arrow;
 
         /// <summary>棋盘点。</summary>
