@@ -1,0 +1,55 @@
+
+skeleton.png
+size: 141,75
+format: RGBA8888
+filter: Linear,Linear
+repeat: none
+jt_kele_eye
+  rotate: false
+  xy: 46, 35
+  size: 93, 38
+  orig: 93, 38
+  offset: 0, 0
+  index: -1
+jt_kele_m1
+  rotate: true
+  xy: 58, 2
+  size: 31, 15
+  orig: 31, 15
+  offset: 0, 0
+  index: -1
+jt_kele_m2
+  rotate: true
+  xy: 75, 2
+  size: 31, 14
+  orig: 31, 14
+  offset: 0, 0
+  index: -1
+quan1
+  rotate: false
+  xy: 2, 28
+  size: 42, 45
+  orig: 42, 45
+  offset: 0, 0
+  index: -1
+xy1
+  rotate: false
+  xy: 34, 3
+  size: 22, 23
+  orig: 22, 23
+  offset: 0, 0
+  index: -1
+xy_mml
+  rotate: false
+  xy: 2, 3
+  size: 30, 23
+  orig: 30, 23
+  offset: 0, 0
+  index: -1
+xy_mmr
+  rotate: false
+  xy: 91, 11
+  size: 37, 22
+  orig: 37, 22
+  offset: 0, 0
+  index: -1

@@ -1,0 +1,41 @@
+
+skeleton.png
+size: 385,248
+format: RGBA8888
+filter: Linear,Linear
+repeat: none
+di
+  rotate: false
+  xy: 2, 3
+  size: 154, 41
+  orig: 154, 41
+  offset: 0, 0
+  index: -1
+glow1
+  rotate: false
+  xy: 190, 84
+  size: 184, 162
+  orig: 184, 162
+  offset: 0, 0
+  index: -1
+glow2
+  rotate: true
+  xy: 2, 46
+  size: 200, 186
+  orig: 200, 186
+  offset: 0, 0
+  index: -1
+tiao
+  rotate: false
+  xy: 190, 2
+  size: 149, 80
+  orig: 149, 80
+  offset: 0, 0
+  index: -1
+图层 7 拷贝 2
+  rotate: false
+  xy: 376, 190
+  size: 7, 56
+  orig: 7, 56
+  offset: 0, 0
+  index: -1

@@ -1,0 +1,18 @@
+{
+    "name": "wanbuguo_client",
+    "rootNamespace": "WanBuGuo.Client",
+    "references": [
+        "wanbuguo_common",
+        "MyGame.Shared",
+        "MyGame.Client"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -251,6 +251,10 @@ x86/
 !/Art/icon/**
 !/Art/packages
 !/Art/packages/**
+!/Art/WanBuGuo/icon
+!/Art/WanBuGuo/icon/**
+!/Art/WanBuGuo/packages
+!/Art/WanBuGuo/packages/**
 
 # BusJam play test output
 /busjam-playtest-*.png

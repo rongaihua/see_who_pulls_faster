@@ -1,0 +1,197 @@
+//---
+// Copyright (c) WithMe8 2023-2030
+// Author: rongaihua
+// Date: 2026-12-19
+// Desc: 玩不过你啊入口。竖屏，主页和局内轮流换
+//---
+
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using WanBuGuo.Common;
+
+namespace WanBuGuo.Client
+{
+
+    /// <summary>挂在入口场景。关卡文本打开时读一次，局面留在这一份盘面上。</summary>
+    public sealed class WanEntry : MonoBehaviour
+    {
+
+        private readonly WanArt mArt = new WanArt();
+        private readonly WanAudio mAudio = new WanAudio();
+        private WanBoard mBoard;
+        private int mIndex;
+        private int mEpoch;
+        private RectTransform mRoot;
+        private GameObject mView;
+        private Texture2D mPixel;
+
+        /// <summary>字体。</summary>
+        public Font Font { get; private set; }
+
+        /// <summary>白块。缺图时用。</summary>
+        public Sprite Pixel { get; private set; }
+
+        /// <summary>图。</summary>
+        public WanArt Art => mArt;
+
+        /// <summary>声音。</summary>
+        public WanAudio Audio => mAudio;
+
+        /// <summary>当前盘面。</summary>
+        public WanBoard Board => mBoard;
+
+        /// <summary>当前关下标。</summary>
+        public int Index => mIndex;
+
+        /// <summary>换界面加一。</summary>
+        public int Epoch => mEpoch;
+
+        private void Awake()
+        {
+            MyGame.HubEntry.UsePortrait();
+            MyGame.G.Init();
+            Font = Resources.Load<Font>("SeeWho/Fonts/AlimamaFangYuanTiVF_Thin");
+            if (Font == null)
+            {
+                Font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            }
+
+            mPixel = new Texture2D(4, 4, TextureFormat.RGBA32, false);
+            var fill = new Color32(255, 255, 255, 255);
+            var pixels = new Color32[16];
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                pixels[i] = fill;
+            }
+
+            mPixel.SetPixels32(pixels);
+            mPixel.Apply(false, true);
+            Pixel = Sprite.Create(mPixel, new Rect(0f, 0f, 4f, 4f), new Vector2(0.5f, 0.5f), 4f);
+            mArt.Load();
+            var text = Resources.Load<TextAsset>("WanBuGuo/levels");
+            WanLevels.Load(text == null ? string.Empty : text.text);
+            mBoard = new WanBoard(280, 80 * 80);
+            SetupCamera();
+            SetupCanvas();
+            mAudio.Bind(gameObject);
+            WanSave.Load(WanLevels.Count);
+            mAudio.ApplyMusic();
+            ShowHome();
+        }
+
+        private void OnDestroy()
+        {
+            if (Pixel != null)
+            {
+                Destroy(Pixel);
+            }
+
+            if (mPixel != null)
+            {
+                Destroy(mPixel);
+            }
+
+            MyGame.G.Destroy();
+        }
+
+        /// <summary>回主页。</summary>
+        public void ShowHome()
+        {
+            OpenView("Home");
+            mView.AddComponent<WanHomeView>().Init(this);
+        }
+
+        /// <summary>开一关。</summary>
+        public void StartLevel(int index)
+        {
+            if (!WanSave.IsUnlocked(index) || index < 0 || index >= WanLevels.Count)
+            {
+                return;
+            }
+
+            mIndex = index;
+            if (!mBoard.Load(WanLevels.Get(index)))
+            {
+                Debug.LogError("[WanBuGuo] 关卡展不开：" + WanLevels.Get(index).Stage);
+                return;
+            }
+
+            OpenView("Play");
+            mView.AddComponent<WanPlayView>().Init(this);
+        }
+
+        /// <summary>重开这一关。</summary>
+        public void Restart()
+        {
+            StartLevel(mIndex);
+        }
+
+        /// <summary>通过后记下进度。</summary>
+        public void MarkCleared()
+        {
+            WanSave.MarkWin(mIndex, WanLevels.Count);
+        }
+
+        /// <summary>还有下一关并且已解锁。</summary>
+        public bool HasNext()
+        {
+            return mIndex + 1 < WanLevels.Count && WanSave.IsUnlocked(mIndex + 1);
+        }
+
+        /// <summary>回总入口。</summary>
+        public void LeaveHub()
+        {
+            MyGame.HubEntry.UsePortrait();
+            SceneManager.LoadScene(MyGame.HubEntry.HubScene, LoadSceneMode.Single);
+        }
+
+        private void OpenView(string name)
+        {
+            mEpoch++;
+            if (mView != null)
+            {
+                Destroy(mView);
+                mView = null;
+            }
+
+            mView = new GameObject(name, typeof(RectTransform));
+            mView.transform.SetParent(mRoot, false);
+            WanUi.Stretch((RectTransform)mView.transform);
+        }
+
+        private void SetupCamera()
+        {
+            var camera = Camera.main;
+            if (camera == null)
+            {
+                return;
+            }
+
+            camera.orthographic = true;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.976f, 0.976f, 0.906f);
+        }
+
+        private void SetupCanvas()
+        {
+            var go = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            go.transform.SetParent(transform, false);
+            var canvas = go.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 10;
+            var scaler = go.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1080f, 1920f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            mRoot = (RectTransform)go.transform;
+            WanUi.Stretch(mRoot);
+            if (FindObjectOfType<EventSystem>() == null)
+            {
+                var events = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+                events.transform.SetParent(transform, false);
+            }
+        }
+    }
+}

@@ -74,3 +74,4 @@ Assets/
 | 弹幕（DanMu） | `Assets/Games/DanMu` | `Assets/Games/DanMu/Scenes/entry_DanMu.unity` | 见 `DanMu/README.md` |
 | 斗地主（DouDiZhu） | `Assets/Games/DouDiZhu` | `Assets/Games/DouDiZhu/Scenes/entry_DouDiZhu.unity` | 见 `DouDiZhu/README.md` |
 | 大众麻将（MaJiang） | `Assets/Games/MaJiang` | `Assets/Games/MaJiang/Scenes/entry_MaJiang.unity` | 见 `MaJiang/README.md` |
+| 玩不过你啊（WanBuGuo） | `Assets/Games/WanBuGuo` | `Assets/Games/WanBuGuo/Scenes/entry_WanBuGuo.unity` | 见 `WanBuGuo/README.md` |

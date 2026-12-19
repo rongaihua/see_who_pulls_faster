@@ -1,0 +1,153 @@
+
+skeleton.png
+size: 630,515
+format: RGBA8888
+filter: Linear,Linear
+repeat: none
+Lv_Mb
+  rotate: false
+  xy: 134, 7
+  size: 112, 116
+  orig: 112, 116
+  offset: 0, 0
+  index: -1
+Lv_Mbglow
+  rotate: true
+  xy: 2, 389
+  size: 124, 128
+  orig: 124, 128
+  offset: 0, 0
+  index: -1
+Lv_di
+  rotate: true
+  xy: 512, 14
+  size: 112, 116
+  orig: 112, 116
+  offset: 0, 0
+  index: -1
+xl/0_00000
+  rotate: false
+  xy: 132, 392
+  size: 130, 121
+  orig: 130, 121
+  offset: 0, 0
+  index: -1
+xl/0_00001
+  rotate: true
+  xy: 264, 383
+  size: 130, 121
+  orig: 130, 121
+  offset: 0, 0
+  index: -1
+xl/0_00002
+  rotate: true
+  xy: 2, 257
+  size: 130, 121
+  orig: 130, 121
+  offset: 0, 0
+  index: -1
+xl/0_00003
+  rotate: true
+  xy: 125, 257
+  size: 130, 121
+  orig: 130, 121
+  offset: 0, 0
+  index: -1
+xl/0_00004
+  rotate: false
+  xy: 248, 260
+  size: 130, 121
+  orig: 130, 121
+  offset: 0, 0
+  index: -1
+xl/0_00005
+  rotate: true
+  xy: 380, 251
+  size: 130, 121
+  orig: 130, 121
+  offset: 0, 0
+  index: -1
+xl/0_00006
+  rotate: true
+  xy: 248, 128
+  size: 130, 121
+  orig: 130, 121
+  offset: 0, 0
+  index: -1
+xl/0_00007
+  rotate: false
+  xy: 483, 392
+  size: 130, 121
+  orig: 130, 121
+  offset: 0, 0
+  index: -1
+xl/0_00008
+  rotate: true
+  xy: 2, 125
+  size: 130, 121
+  orig: 130, 121
+  offset: 0, 0
+  index: -1
+xl/0_00009
+  rotate: true
+  xy: 125, 125
+  size: 130, 121
+  orig: 130, 121
+  offset: 0, 0
+  index: -1
+xl/0_00010
+  rotate: false
+  xy: 371, 128
+  size: 130, 121
+  orig: 130, 121
+  offset: 0, 0
+  index: -1
+xl/0_00011
+  rotate: true
+  xy: 503, 260
+  size: 130, 121
+  orig: 130, 121
+  offset: 0, 0
+  index: -1
+xl/0_00012
+  rotate: true
+  xy: 503, 128
+  size: 130, 121
+  orig: 130, 121
+  offset: 0, 0
+  index: -1
+xl/0_00013
+  rotate: false
+  xy: 248, 5
+  size: 130, 121
+  orig: 130, 121
+  offset: 0, 0
+  index: -1
+xl/0_00014
+  rotate: false
+  xy: 2, 2
+  size: 130, 121
+  orig: 130, 121
+  offset: 0, 0
+  index: -1
+xl/0_00015
+  rotate: false
+  xy: 380, 5
+  size: 130, 121
+  orig: 130, 121
+  offset: 0, 0
+  index: -1
+xx
+  rotate: false
+  xy: 387, 427
+  size: 52, 53
+  orig: 52, 53
+  offset: 0, 0
+  index: -1
+zt
+  rotate: false
+  xy: 387, 482
+  size: 94, 31
+  orig: 94, 31
+  offset: 0, 0
+  index: -1

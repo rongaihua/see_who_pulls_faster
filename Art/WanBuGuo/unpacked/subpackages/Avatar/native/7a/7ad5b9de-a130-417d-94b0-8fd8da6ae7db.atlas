@@ -1,0 +1,48 @@
+
+skeleton.png
+size: 207,80
+format: RGBA8888
+filter: Linear,Linear
+repeat: none
+jt_bz_eye
+  rotate: false
+  xy: 2, 26
+  size: 135, 52
+  orig: 135, 52
+  offset: 0, 0
+  index: -1
+jt_bz_saihong
+  rotate: false
+  xy: 2, 4
+  size: 127, 20
+  orig: 127, 20
+  offset: 0, 0
+  index: -1
+mml
+  rotate: false
+  xy: 139, 2
+  size: 27, 29
+  orig: 27, 29
+  offset: 0, 0
+  index: -1
+mmr
+  rotate: false
+  xy: 168, 2
+  size: 22, 29
+  orig: 22, 29
+  offset: 0, 0
+  index: -1
+quan1
+  rotate: false
+  xy: 139, 33
+  size: 42, 45
+  orig: 42, 45
+  offset: 0, 0
+  index: -1
+xy1
+  rotate: false
+  xy: 183, 55
+  size: 22, 23
+  orig: 22, 23
+  offset: 0, 0
+  index: -1
