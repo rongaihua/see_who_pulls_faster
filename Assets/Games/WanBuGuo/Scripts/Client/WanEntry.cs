@@ -72,6 +72,7 @@ namespace WanBuGuo.Client
             }
 
             mPixel.SetPixels32(pixels);
+            mPixel.filterMode = FilterMode.Point;
             mPixel.Apply(false, true);
             Pixel = Sprite.Create(mPixel, new Rect(0f, 0f, 4f, 4f), new Vector2(0.5f, 0.5f), 4f);
             mArt.Load();

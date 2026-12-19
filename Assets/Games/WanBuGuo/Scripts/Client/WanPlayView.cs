@@ -559,17 +559,6 @@ namespace WanBuGuo.Client
 
         private void DrawBoard(WanLevel level)
         {
-            var board = mEntry.Board;
-            for (var y = 0; y < level.Height; y++)
-            {
-                for (var x = 0; x < level.Width; x++)
-                {
-                    var dot = WanUi.Picture(mWorld, mEntry.Art.Dot != null ? mEntry.Art.Dot : mEntry.Pixel,
-                        mEntry.Art.Dot != null ? new Color(1f, 1f, 1f, 0.16f) : new Color(0.75f, 0.72f, 0.64f, 0.2f));
-                    PlaceCell(dot.rectTransform, x, y, mCell * 0.22f);
-                }
-            }
-
             RefreshMarks();
             for (var i = 0; i < level.Snakes.Count; i++)
             {
@@ -597,35 +586,46 @@ namespace WanBuGuo.Client
                 view.Points.Add(CellPos(cells[i] % width, cells[i] / width));
             }
 
-            var bodySprite = red
-                ? (mEntry.Art.BodyRed != null ? mEntry.Art.BodyRed : mEntry.Art.Body)
-                : mEntry.Art.Body;
-            var headSprite = HeadSprite(snake, giant, red);
-            var thick = giant ? mCell * 0.78f : mCell * 0.56f;
+            var headSprite = HeadSprite(giant);
+            view.HeadUp = headSprite != null && headSprite != mEntry.Art.Arrow;
+            var thick = LineThick(giant);
             for (var i = 0; i < view.Points.Count - 1; i++)
             {
-                var image = WanUi.Picture(mWorld, bodySprite != null ? bodySprite : mEntry.Pixel, Color.white, false);
+                var image = WanUi.Picture(mWorld, mEntry.Pixel, Color.white, false);
                 view.Bodies.Add(image);
-            }
-
-            for (var i = 1; i < view.Points.Count - 1; i++)
-            {
-                var dotSprite = mEntry.Art.SnakeDot != null ? mEntry.Art.SnakeDot : bodySprite;
-                var image = WanUi.Picture(mWorld, dotSprite != null ? dotSprite : mEntry.Pixel, Color.white);
-                view.Dots.Add(image);
             }
 
             view.Head = WanUi.Picture(mWorld, headSprite != null ? headSprite : mEntry.Pixel, Color.white);
             view.Color = SnakeColor(snake);
-            ApplyTint(view, red ? new Color(0.95f, 0.28f, 0.32f) : view.Color);
+            ApplyTint(view, red ? new Color(0.95f, 0.22f, 0.28f) : view.Color);
             LayoutSnake(view, view.Points, thick);
             return view;
         }
 
+        private float LineThick(bool giant)
+        {
+            return giant ? mCell * 0.40f : mCell * 0.28f;
+        }
+
+        private static readonly Color[] Palette =
+        {
+            new Color(1.00f, 0.48f, 0.22f),
+            new Color(0.98f, 0.84f, 0.18f),
+            new Color(0.42f, 0.86f, 0.28f),
+            new Color(0.22f, 0.82f, 0.78f),
+            new Color(0.28f, 0.62f, 0.98f),
+            new Color(0.62f, 0.42f, 1.00f),
+            new Color(0.96f, 0.38f, 0.72f),
+            new Color(0.28f, 0.90f, 0.48f),
+            new Color(0.78f, 0.92f, 0.22f),
+            new Color(0.38f, 0.78f, 1.00f),
+            new Color(1.00f, 0.42f, 0.52f),
+            new Color(0.86f, 0.48f, 1.00f)
+        };
+
         private static Color SnakeColor(int snake)
         {
-            var hue = Mathf.Repeat(0.02f + snake * 0.618034f, 1f);
-            return Color.HSVToRGB(hue, 0.48f, 0.98f);
+            return Palette[snake % Palette.Length];
         }
 
         private static void ApplyTint(SnakeView view, Color color)
@@ -646,29 +646,19 @@ namespace WanBuGuo.Client
             }
         }
 
-        private Sprite HeadSprite(int snake, bool giant, bool red)
+        private Sprite HeadSprite(bool giant)
         {
-            if (red && mEntry.Art.HeadRed != null)
-            {
-                return mEntry.Art.HeadRed;
-            }
-
             if (giant && mEntry.Art.Giant != null)
             {
                 return mEntry.Art.Giant;
             }
 
-            if (snake % 3 == 1 && mEntry.Art.HeadB != null)
+            if (mEntry.Art.Arrow != null)
             {
-                return mEntry.Art.HeadB;
+                return mEntry.Art.Arrow;
             }
 
-            if (snake % 3 == 2 && mEntry.Art.HeadC != null)
-            {
-                return mEntry.Art.HeadC;
-            }
-
-            return mEntry.Art.Head;
+            return mEntry.Art.Giant != null ? mEntry.Art.Giant : mEntry.Art.Head;
         }
 
         private void LayoutSnake(SnakeView view, List<Vector2> points, float thick)
@@ -680,33 +670,42 @@ namespace WanBuGuo.Client
 
             for (var i = 0; i < view.Bodies.Count && i < points.Count - 1; i++)
             {
-                PlaceSegment(view.Bodies[i].rectTransform, points[i], points[i + 1], thick);
-            }
-
-            for (var i = 0; i < view.Dots.Count && i + 1 < points.Count - 1; i++)
-            {
-                WanUi.Place(view.Dots[i].rectTransform, points[i + 1].x, points[i + 1].y, thick * 1.05f, thick * 1.05f);
+                var last = i == points.Count - 2;
+                PlaceSegment(view.Bodies[i].rectTransform, points[i], points[i + 1], thick, last);
             }
 
             var head = points[points.Count - 1];
             var neck = points[points.Count - 2];
             var dx = head.x - neck.x;
             var dy = head.y - neck.y;
-            var size = view.Giant ? mCell * 1.22f : mCell * 0.96f;
+            var size = view.Giant ? mCell * 0.78f : mCell * 0.52f;
             if (mHintSnake == view.Snake)
             {
                 size *= 1.08f + 0.06f * Mathf.Sin(Time.unscaledTime * 10f);
             }
 
             WanUi.Place(view.Head.rectTransform, head.x, head.y, size, size);
-            view.Head.rectTransform.localEulerAngles = new Vector3(0f, 0f, AngleVec(dx, dy));
+            var angle = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
+            if (view.HeadUp)
+            {
+                angle -= 90f;
+            }
+
+            view.Head.rectTransform.localEulerAngles = new Vector3(0f, 0f, angle);
         }
 
-        private void PlaceSegment(RectTransform rect, Vector2 a, Vector2 b, float thick)
+        private void PlaceSegment(RectTransform rect, Vector2 a, Vector2 b, float thick, bool last)
         {
-            var mid = (a + b) * 0.5f;
             var delta = b - a;
-            var len = delta.magnitude + thick * 0.35f;
+            var dist = delta.magnitude;
+            var extra = last ? thick * 0.5f : thick;
+            var len = dist + extra;
+            var mid = (a + b) * 0.5f;
+            if (last && dist > 0.01f)
+            {
+                mid -= delta / dist * (thick * 0.25f);
+            }
+
             WanUi.Place(rect, mid.x, mid.y, len, thick);
             rect.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
         }
@@ -810,7 +809,7 @@ namespace WanBuGuo.Client
                     if (t >= 1f)
                     {
                         Recolor(anim.View, false);
-                        LayoutSnake(anim.View, anim.Home, anim.View.Giant ? mCell * 0.78f : mCell * 0.56f);
+                        LayoutSnake(anim.View, anim.Home, LineThick(anim.View.Giant));
                         mAnims.RemoveAt(i);
                     }
                 }
@@ -822,7 +821,7 @@ namespace WanBuGuo.Client
             var path = anim.Path;
             var count = anim.Count;
             var travel = (path.Count - count) * t;
-            var thick = anim.View.Giant ? mCell * 0.78f : mCell * 0.56f;
+            var thick = LineThick(anim.View.Giant);
             anim.View.Points.Clear();
             for (var i = 0; i < count; i++)
             {
@@ -835,7 +834,7 @@ namespace WanBuGuo.Client
         private void SampleCrash(SnakeAnim anim, float t)
         {
             var wave = t < 0.45f ? t / 0.45f : 1f - (t - 0.45f) / 0.55f;
-            var thick = anim.View.Giant ? mCell * 0.78f : mCell * 0.56f;
+            var thick = LineThick(anim.View.Giant);
             anim.View.Points.Clear();
             for (var i = 0; i < anim.Home.Count; i++)
             {
@@ -897,7 +896,7 @@ namespace WanBuGuo.Client
 
             if (mHintSnake >= 0 && mSnakeViews.TryGetValue(mHintSnake, out var hintView))
             {
-                LayoutSnake(hintView, hintView.Points, hintView.Giant ? mCell * 0.78f : mCell * 0.56f);
+                LayoutSnake(hintView, hintView.Points, LineThick(hintView.Giant));
             }
         }
 
@@ -1263,16 +1262,6 @@ namespace WanBuGuo.Client
             return -90f;
         }
 
-        private static float AngleVec(float dx, float dy)
-        {
-            if (Mathf.Abs(dx) < 0.01f && Mathf.Abs(dy) < 0.01f)
-            {
-                return 0f;
-            }
-
-            return Mathf.Atan2(dy, dx) * Mathf.Rad2Deg - 90f;
-        }
-
         private static string FormatTime(float seconds)
         {
             var total = Mathf.CeilToInt(seconds);
@@ -1285,6 +1274,7 @@ namespace WanBuGuo.Client
         {
             public int Snake;
             public bool Giant;
+            public bool HeadUp;
             public Color Color = Color.white;
             public Image Head;
             public readonly List<Image> Bodies = new List<Image>();

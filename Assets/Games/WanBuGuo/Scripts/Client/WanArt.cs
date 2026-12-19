@@ -38,6 +38,9 @@ namespace WanBuGuo.Client
         /// <summary>巨大箭头。</summary>
         public Sprite Giant;
 
+        /// <summary>原作干净箭头头，默认朝右。</summary>
+        public Sprite Arrow;
+
         /// <summary>棋盘点。</summary>
         public Sprite Dot;
 
@@ -139,6 +142,7 @@ namespace WanBuGuo.Client
             BodyRed = LoadSprite("body_red");
             SnakeDot = LoadSprite("snake_dot");
             Giant = MakeTintable(LoadSprite("giant"));
+            Arrow = MakeTintable(LoadSprite("arrow"));
             Dot = LoadSprite("dot");
             ArrowMark = LoadSprite("arrow_mark");
             Heart = LoadSprite("heart_on");
