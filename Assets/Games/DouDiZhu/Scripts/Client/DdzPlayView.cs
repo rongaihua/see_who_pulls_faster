@@ -2,7 +2,7 @@
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
 // Date: 2026-12-15
-// Desc: 横屏牌桌。左右两家按张数露牌背，底牌和上一手在中间，自己的牌沿底边
+// Desc: 横屏牌桌。左右两家按张数露牌背，底牌在中间，这一轮各家的牌放在这一家旁边
 //---
 
 using System.Text;
@@ -241,19 +241,9 @@ namespace DouDiZhu.Client
                 Face(root, font, card, (i - 1) * 100f, 240f, 78f, 108f, false, false);
             }
 
-            if (snap.LastCount > 0)
-            {
-                var who = NameOf(snap, snap.LastSeat);
-                var kind = 0;
-                if (DdzPattern.TryParse(snap.Last, snap.LastCount, out var pattern))
-                {
-                    kind = pattern.Kind;
-                }
-
-                var last = DdzUi.Label(root, font, who + "  " + DdzPattern.NameOf(kind), 26);
-                DdzUi.Place(last.rectTransform, 0f, 10f, 800f, 32f);
-                Row(root, font, snap.Last, snap.LastCount, -50f, 68f, 94f, false);
-            }
+            SeatShown(root, font, snap, left, -500f, 48f, 520f, 56f, 78f);
+            SeatShown(root, font, snap, right, 500f, 48f, 520f, 56f, 78f);
+            SeatShown(root, font, snap, me, 0f, -28f, 920f, 64f, 88f);
 
             var mineTitle = NameOf(snap, me) + "  " + Role(snap, me);
             var mine = DdzUi.Label(root, font, mineTitle, 26);
@@ -386,7 +376,7 @@ namespace DouDiZhu.Client
         private void PlayButtons(Transform root, Font font, DdzSnapshot snap)
         {
             var pass = DdzUi.Button(root, mEntry.Sprite, font, "不出", 32, new Color(0.28f, 0.28f, 0.3f, 1f),
-                mEntry.SubmitPass);
+                Pass);
             pass.interactable = snap.LastCount > 0;
             DdzUi.Place(pass.image.rectTransform, -280f, -460f, 200f, 72f);
             var hint = DdzUi.Button(root, mEntry.Sprite, font, "提示", 32, new Color(0.2f, 0.32f, 0.42f, 1f), Hint);
@@ -415,16 +405,15 @@ namespace DouDiZhu.Client
             }
 
             var origin = -((n - 1) * step) * 0.5f;
-            var me = snap.MySeat >= 0 ? snap.MySeat : 0;
-            var mine = snap.Turn == me && snap.Phase == DdzTable.PhasePlay;
+            var canPick = snap.Phase == DdzTable.PhaseBid || snap.Phase == DdzTable.PhasePlay;
             for (var i = 0; i < n && i < mRect.Length; i++)
             {
                 var card = snap.Mine[i];
                 var lift = card >= 0 && card < mOn.Length && mOn[card];
-                var image = Face(root, font, card, origin + i * step, lift ? mLiftY : mRestY, width, height, lift, mine);
+                var image = Face(root, font, card, origin + i * step, lift ? mLiftY : mRestY, width, height, lift, canPick);
                 mRect[i] = image.rectTransform;
                 mHandId[i] = card;
-                if (mine)
+                if (canPick)
                 {
                     var press = image.gameObject.AddComponent<DdzCardPress>();
                     press.View = this;
@@ -435,23 +424,72 @@ namespace DouDiZhu.Client
             mHandN = n < mRect.Length ? n : mRect.Length;
         }
 
-        private void Row(Transform root, Font font, int[] cards, int count, float y, float width, float height, bool clickable)
+        /// <summary>这一轮这一家打出的牌或不出，放在这一家旁边。两家都不要之后桌上会收掉。</summary>
+        private void SeatShown(Transform root, Font font, DdzSnapshot snap, int seat, float x, float y, float span,
+            float width, float height)
+        {
+            if (seat < 0 || seat >= snap.ShownCount.Length)
+            {
+                return;
+            }
+
+            if (snap.ShownPass[seat])
+            {
+                var pass = DdzUi.Label(root, font, "不出", 32);
+                DdzUi.Place(pass.rectTransform, x, y, 160f, 40f);
+                return;
+            }
+
+            var count = snap.ShownCount[seat];
+            if (count <= 0)
+            {
+                return;
+            }
+
+            var kind = 0;
+            if (DdzPattern.TryParse(snap.Shown[seat], count, out var pattern))
+            {
+                kind = pattern.Kind;
+            }
+
+            var wrap = span < 700f ? 10 : 14;
+            var titleY = y + height * 0.5f + 18f;
+            if (count > wrap)
+            {
+                titleY = y + height * 0.42f + height * 0.5f + 18f;
+            }
+
+            var title = DdzUi.Label(root, font, DdzPattern.NameOf(kind), 22);
+            DdzUi.Place(title.rectTransform, x, titleY, span, 28f);
+            if (count <= wrap)
+            {
+                Row(root, font, snap.Shown[seat], 0, count, x, y, span, width, height);
+                return;
+            }
+
+            var first = (count + 1) / 2;
+            Row(root, font, snap.Shown[seat], 0, first, x, y + height * 0.42f, span, width, height);
+            Row(root, font, snap.Shown[seat], first, count - first, x, y - height * 0.42f, span, width, height);
+        }
+
+        private void Row(Transform root, Font font, int[] cards, int from, int count, float x, float y, float span,
+            float width, float height)
         {
             if (count <= 0)
             {
                 return;
             }
 
-            var step = count <= 1 ? 0f : (1000f - width) / (count - 1);
+            var step = count <= 1 ? 0f : (span - width) / (count - 1);
             if (step > width + 4f)
             {
                 step = width + 4f;
             }
 
-            var origin = -((count - 1) * step) * 0.5f;
+            var origin = x - ((count - 1) * step) * 0.5f;
             for (var i = 0; i < count; i++)
             {
-                Face(root, font, cards[i], origin + i * step, y, width, height, false, clickable);
+                Face(root, font, cards[from + i], origin + i * step, y, width, height, false, false);
             }
         }
 
@@ -620,6 +658,11 @@ namespace DouDiZhu.Client
             DdzMoves.Collect(snap.Mine, snap.MineCount, target, moves);
             if (moves.Count == 0)
             {
+                if (snap.LastCount > 0)
+                {
+                    Pass();
+                }
+
                 return;
             }
 
@@ -641,6 +684,22 @@ namespace DouDiZhu.Client
             }
 
             Refresh();
+        }
+
+        /// <summary>不出。已经抬起的牌先落回原位。</summary>
+        private void Pass()
+        {
+            ClearPick();
+            Refresh();
+            mEntry.SubmitPass();
+        }
+
+        private void ClearPick()
+        {
+            for (var i = 0; i < mOn.Length; i++)
+            {
+                mOn[i] = false;
+            }
         }
 
         private void Play()

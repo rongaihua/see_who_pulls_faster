@@ -35,6 +35,12 @@ namespace DouDiZhu.Common
 
         private readonly int[] mLast = new int[20];
 
+        private readonly int[][] mShown = { new int[20], new int[20], new int[20] };
+
+        private readonly int[] mShownCount = new int[Seats];
+
+        private readonly bool[] mShownPass = new bool[Seats];
+
         private readonly int[] mSeen = new int[DdzCard.Ranks];
 
         private readonly int[] mDelta = new int[Seats];
@@ -249,6 +255,7 @@ namespace DouDiZhu.Common
             mLastPat = pattern;
             LastSeat = seat;
             mPasses = 0;
+            RememberPlay(seat, cards, count);
             if (mCount[seat] == 0)
             {
                 Finish(seat);
@@ -278,6 +285,7 @@ namespace DouDiZhu.Common
             }
 
             mPasses++;
+            RememberPass(seat);
             if (mPasses >= 2)
             {
                 Turn = LastSeat;
@@ -364,6 +372,35 @@ namespace DouDiZhu.Common
             return mLastCount;
         }
 
+        /// <summary>这一轮这一家亮出几张。不出或还没动是 0。</summary>
+        public int ShownCount(int seat)
+        {
+            return seat >= 0 && seat < Seats ? mShownCount[seat] : 0;
+        }
+
+        /// <summary>这一轮这一家说过不出。</summary>
+        public bool ShownPass(int seat)
+        {
+            return seat >= 0 && seat < Seats && mShownPass[seat];
+        }
+
+        /// <summary>抄这一轮这一家亮出的牌。返回张数。</summary>
+        public int CopyShown(int seat, int[] dest)
+        {
+            if (seat < 0 || seat >= Seats)
+            {
+                return 0;
+            }
+
+            var n = mShownCount[seat];
+            for (var i = 0; i < n; i++)
+            {
+                dest[i] = mShown[seat][i];
+            }
+
+            return n;
+        }
+
         /// <summary>把公开局面和这个座位的手牌写进快照。名字由界面自己填。</summary>
         public void CopyTo(DdzSnapshot snap, int mySeat)
         {
@@ -383,6 +420,12 @@ namespace DouDiZhu.Common
 
             snap.LastSeat = mLastCount == 0 ? -1 : LastSeat;
             snap.LastCount = CopyLast(snap.Last);
+            for (var s = 0; s < Seats; s++)
+            {
+                snap.ShownPass[s] = mShownPass[s];
+                snap.ShownCount[s] = CopyShown(s, snap.Shown[s]);
+            }
+
             snap.Bombs = Bombs;
             snap.Winner = Winner;
             snap.Spring = SpringKind;
@@ -559,11 +602,39 @@ namespace DouDiZhu.Common
             DdzCard.Sort(mHand[seat], mCount[seat]);
         }
 
+        private void RememberPlay(int seat, int[] cards, int count)
+        {
+            mShownPass[seat] = false;
+            mShownCount[seat] = count;
+            for (var i = 0; i < count; i++)
+            {
+                mShown[seat][i] = cards[i];
+            }
+
+            DdzCard.Sort(mShown[seat], count);
+        }
+
+        private void RememberPass(int seat)
+        {
+            mShownPass[seat] = true;
+            mShownCount[seat] = 0;
+        }
+
+        private void ClearShown()
+        {
+            for (var s = 0; s < Seats; s++)
+            {
+                mShownPass[s] = false;
+                mShownCount[s] = 0;
+            }
+        }
+
         private void ClearLast()
         {
             mLastCount = 0;
             mLastPat = default;
             mPasses = 0;
+            ClearShown();
         }
 
         private void ClearScores()

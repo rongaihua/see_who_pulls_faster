@@ -2,7 +2,7 @@
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
 // Date: 2026-12-12
-// Desc: 局域网一局的包。手牌只发给本人，公开的是叫分、上一手和张数
+// Desc: 局域网一局的包。手牌只发给本人，公开的是叫分、上一手、这一轮各家亮出的牌和张数
 //---
 
 using System.Text;
@@ -46,6 +46,15 @@ namespace DouDiZhu.Common
 
         /// <summary>上一手的牌。</summary>
         public readonly int[] Last = new int[20];
+
+        /// <summary>这一轮这一家说过不出。</summary>
+        public readonly bool[] ShownPass = new bool[3];
+
+        /// <summary>这一轮这一家亮出几张。不出或还没动是 0。</summary>
+        public readonly int[] ShownCount = new int[3];
+
+        /// <summary>这一轮各家亮出的牌。</summary>
+        public readonly int[][] Shown = { new int[20], new int[20], new int[20] };
 
         /// <summary>打出的炸弹数。</summary>
         public int Bombs;
@@ -156,6 +165,15 @@ namespace DouDiZhu.Common
                 dest[i++] = (byte)snap.Last[c];
             }
 
+            for (var s = 0; s < 3; s++)
+            {
+                dest[i++] = snap.ShownPass[s] ? (byte)255 : (byte)snap.ShownCount[s];
+                for (var c = 0; c < snap.ShownCount[s]; c++)
+                {
+                    dest[i++] = (byte)snap.Shown[s][c];
+                }
+            }
+
             dest[i++] = (byte)snap.Bombs;
             dest[i++] = (byte)snap.Winner;
             dest[i++] = (byte)snap.Spring;
@@ -221,6 +239,32 @@ namespace DouDiZhu.Common
             for (var c = 0; c < snap.LastCount; c++)
             {
                 snap.Last[c] = body[i++];
+            }
+
+            for (var s = 0; s < 3; s++)
+            {
+                if (i >= len)
+                {
+                    return false;
+                }
+
+                var mark = body[i++];
+                snap.ShownPass[s] = mark == 255;
+                snap.ShownCount[s] = snap.ShownPass[s] ? 0 : mark;
+                if (snap.ShownCount[s] > 20 || i + snap.ShownCount[s] > len)
+                {
+                    return false;
+                }
+
+                for (var c = 0; c < snap.ShownCount[s]; c++)
+                {
+                    snap.Shown[s][c] = body[i++];
+                }
+            }
+
+            if (i + 4 + 3 + 6 + DdzCard.Ranks > len)
+            {
+                return false;
             }
 
             snap.Bombs = body[i++];

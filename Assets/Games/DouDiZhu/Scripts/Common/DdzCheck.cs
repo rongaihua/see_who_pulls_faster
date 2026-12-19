@@ -476,15 +476,30 @@ namespace DouDiZhu.Common
                 return "顺子没有打出去";
             }
 
+            if (trick.ShownCount(1) != 5 || trick.ShownPass(1))
+            {
+                return "先出的牌没有记在这一家旁边";
+            }
+
             if (trick.PassAct(2) != null)
             {
                 return "第二家不出失败";
+            }
+
+            if (!trick.ShownPass(2) || trick.ShownCount(1) != 5)
+            {
+                return "不出没有留在这一家旁边";
             }
 
             var bomb = new[] { DdzCard.Make(7, 0), DdzCard.Make(7, 1), DdzCard.Make(7, 2), DdzCard.Make(7, 3) };
             if (trick.PlayAct(0, bomb, 4) != null || trick.Bombs != 1)
             {
                 return "炸弹没有压过顺子";
+            }
+
+            if (trick.ShownCount(0) != 4 || trick.ShownCount(1) != 5 || !trick.ShownPass(2))
+            {
+                return "这一轮各家的牌没有各自留着";
             }
 
             if (trick.PlayAct(1, new[] { DdzCard.Make(8, 0) }, 1) == null)
@@ -495,6 +510,11 @@ namespace DouDiZhu.Common
             if (trick.PassAct(1) != null || trick.PassAct(2) != null || trick.Turn != 0 || trick.LastCount != 0)
             {
                 return "两家不出之后没有轮回先出的人";
+            }
+
+            if (trick.ShownCount(0) != 0 || trick.ShownCount(1) != 0 || trick.ShownPass(1) || trick.ShownPass(2))
+            {
+                return "两家不出之后这一轮的牌没有收掉";
             }
 
             if (trick.PassAct(0) == null)
@@ -559,7 +579,7 @@ namespace DouDiZhu.Common
 
             var snap = new DdzSnapshot();
             table.CopyTo(snap, 0);
-            var body = new byte[128];
+            var body = new byte[192];
             var n = DdzWire.WriteView(snap, body);
             var back = new DdzSnapshot();
             back.MineCount = 7;
@@ -571,6 +591,25 @@ namespace DouDiZhu.Common
             if (back.MineCount != 7 || back.Bid != 2 || back.Phase != snap.Phase || back.HandCount[0] != 17)
             {
                 return "公开包的内容和桌上的不一致";
+            }
+
+            if (table.BidAct(1, 0) != null || table.BidAct(2, 0) != null || table.Phase != DdzTable.PhasePlay)
+            {
+                return "打包前没有定下地主";
+            }
+
+            var lead = new int[20];
+            var held = table.CopyHand(0, lead);
+            if (held < 1 || table.PlayAct(0, new[] { lead[0] }, 1) != null)
+            {
+                return "打包前没有打出一张";
+            }
+
+            table.CopyTo(snap, 0);
+            n = DdzWire.WriteView(snap, body);
+            if (!DdzWire.ReadView(body, n, back) || back.ShownCount[0] != 1 || back.Shown[0][0] != snap.Shown[0][0])
+            {
+                return "这一家亮出的牌没有写进公开包";
             }
 
             var names = new[] { "东", "西", "南" };
@@ -646,7 +685,7 @@ namespace DouDiZhu.Common
                 table.BidAct(0, 2);
                 var snap = new DdzSnapshot();
                 table.CopyTo(snap, 1);
-                var body = new byte[128];
+                var body = new byte[192];
                 var vn = DdzWire.WriteView(snap, body);
                 var hand = new byte[32];
                 var hn = DdzWire.WriteHand(snap.Epoch, 1, snap.Mine, 4, hand);

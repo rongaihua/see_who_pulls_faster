@@ -52,7 +52,7 @@ namespace DouDiZhu.Client
 
         private readonly string[] mName = { "", "", "" };
 
-        private readonly byte[] mBody = new byte[160];
+        private readonly byte[] mBody = new byte[192];
 
         private readonly int[] mBuf = new int[20];
 
