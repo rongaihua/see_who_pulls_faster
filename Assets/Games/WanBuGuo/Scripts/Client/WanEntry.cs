@@ -26,12 +26,16 @@ namespace WanBuGuo.Client
         private RectTransform mRoot;
         private GameObject mView;
         private Texture2D mPixel;
+        private Texture2D mCircle;
 
         /// <summary>字体。</summary>
         public Font Font { get; private set; }
 
         /// <summary>白块。缺图时用。</summary>
         public Sprite Pixel { get; private set; }
+
+        /// <summary>圆角接头。</summary>
+        public Sprite Circle { get; private set; }
 
         /// <summary>图。</summary>
         public WanArt Art => mArt;
@@ -75,6 +79,24 @@ namespace WanBuGuo.Client
             mPixel.filterMode = FilterMode.Point;
             mPixel.Apply(false, true);
             Pixel = Sprite.Create(mPixel, new Rect(0f, 0f, 4f, 4f), new Vector2(0.5f, 0.5f), 4f);
+            mCircle = new Texture2D(64, 64, TextureFormat.RGBA32, false);
+            var circlePixels = new Color32[64 * 64];
+            for (var y = 0; y < 64; y++)
+            {
+                for (var x = 0; x < 64; x++)
+                {
+                    var dx = x + 0.5f - 32f;
+                    var dy = y + 0.5f - 32f;
+                    var d = Mathf.Sqrt(dx * dx + dy * dy);
+                    var a = Mathf.Clamp01(31.2f - d);
+                    circlePixels[y * 64 + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+                }
+            }
+
+            mCircle.SetPixels32(circlePixels);
+            mCircle.filterMode = FilterMode.Bilinear;
+            mCircle.Apply(false, true);
+            Circle = Sprite.Create(mCircle, new Rect(0f, 0f, 64f, 64f), new Vector2(0.5f, 0.5f), 64f);
             mArt.Load();
             var text = Resources.Load<TextAsset>("WanBuGuo/levels");
             WanLevels.Load(text == null ? string.Empty : text.text);
@@ -97,6 +119,16 @@ namespace WanBuGuo.Client
             if (mPixel != null)
             {
                 Destroy(mPixel);
+            }
+
+            if (Circle != null)
+            {
+                Destroy(Circle);
+            }
+
+            if (mCircle != null)
+            {
+                Destroy(mCircle);
             }
 
             MyGame.G.Destroy();

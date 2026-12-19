@@ -594,10 +594,18 @@ namespace WanBuGuo.Client
 
             var headSprite = HeadSprite(giant);
             var thick = LineThick(giant);
-            for (var i = 0; i < view.Points.Count - 1; i++)
+            var bodyCount = view.Points.Count + 1;
+            for (var i = 0; i < bodyCount; i++)
             {
                 var image = WanUi.Picture(mWorld, mEntry.Pixel, Color.white, false);
                 view.Bodies.Add(image);
+            }
+
+            var joinSprite = mEntry.Circle != null ? mEntry.Circle : mEntry.Pixel;
+            for (var i = 0; i < view.Points.Count; i++)
+            {
+                var image = WanUi.Picture(mWorld, joinSprite, Color.white);
+                view.Dots.Add(image);
             }
 
             view.Head = WanUi.Picture(mWorld, headSprite != null ? headSprite : mEntry.Pixel, Color.white);
@@ -673,10 +681,35 @@ namespace WanBuGuo.Client
                 return;
             }
 
-            for (var i = 0; i < view.Bodies.Count && i < points.Count - 1; i++)
+            for (var i = 0; i < view.Bodies.Count; i++)
             {
-                var last = i == points.Count - 2;
-                PlaceSegment(view.Bodies[i].rectTransform, points[i], points[i + 1], thick, last);
+                var on = i < points.Count - 1;
+                view.Bodies[i].enabled = on;
+                if (!on)
+                {
+                    continue;
+                }
+
+                var padStart = i == 0 ? thick * 0.5f : 0f;
+                PlaceSegment(view.Bodies[i].rectTransform, points[i], points[i + 1], thick, padStart, 0f);
+            }
+
+            var join = 0;
+            for (var i = 1; i < points.Count - 1 && join < view.Dots.Count; i++)
+            {
+                if (!IsTurn(points[i - 1], points[i], points[i + 1]))
+                {
+                    continue;
+                }
+
+                view.Dots[join].enabled = true;
+                WanUi.Place(view.Dots[join].rectTransform, points[i].x, points[i].y, thick, thick);
+                join++;
+            }
+
+            for (var i = join; i < view.Dots.Count; i++)
+            {
+                view.Dots[i].enabled = false;
             }
 
             var head = points[points.Count - 1];
@@ -693,20 +726,28 @@ namespace WanBuGuo.Client
             view.Head.rectTransform.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(dy, dx) * Mathf.Rad2Deg - 90f);
         }
 
-        private void PlaceSegment(RectTransform rect, Vector2 a, Vector2 b, float thick, bool last)
+        private void PlaceSegment(RectTransform rect, Vector2 a, Vector2 b, float thick, float padStart, float padEnd)
         {
             var delta = b - a;
             var dist = delta.magnitude;
-            var extra = last ? thick * 0.5f : thick;
-            var len = dist + extra;
+            var len = dist + padStart + padEnd;
             var mid = (a + b) * 0.5f;
-            if (last && dist > 0.01f)
+            if (dist > 0.01f && (padStart > 0f || padEnd > 0f))
             {
-                mid -= delta / dist * (thick * 0.25f);
+                mid += delta / dist * ((padEnd - padStart) * 0.5f);
             }
 
-            WanUi.Place(rect, mid.x, mid.y, len, thick);
+            WanUi.Place(rect, mid.x, mid.y, Mathf.Max(len, thick * 0.2f), thick);
             rect.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+        }
+
+        private static bool IsTurn(Vector2 a, Vector2 b, Vector2 c)
+        {
+            var ax = b.x - a.x;
+            var ay = b.y - a.y;
+            var bx = c.x - b.x;
+            var by = c.y - b.y;
+            return Mathf.Abs(ax * by - ay * bx) > 0.01f;
         }
 
         private void StartSlide(int snake, List<int> cells, List<int> ray, bool giant)
@@ -821,12 +862,7 @@ namespace WanBuGuo.Client
             var count = anim.Count;
             var travel = (path.Count - count) * t;
             var thick = LineThick(anim.View.Giant);
-            anim.View.Points.Clear();
-            for (var i = 0; i < count; i++)
-            {
-                anim.View.Points.Add(SamplePath(path, i + travel));
-            }
-
+            FillSlidePoints(path, travel, count, anim.View.Points);
             LayoutSnake(anim.View, anim.View.Points, thick);
         }
 
@@ -842,6 +878,25 @@ namespace WanBuGuo.Client
             }
 
             LayoutSnake(anim.View, anim.View.Points, thick);
+        }
+
+        private static void FillSlidePoints(List<Vector2> path, float travel, int count, List<Vector2> points)
+        {
+            points.Clear();
+            var tail = travel;
+            var head = travel + count - 1;
+            points.Add(SamplePath(path, tail));
+            var first = Mathf.FloorToInt(tail) + 1;
+            var last = Mathf.CeilToInt(head) - 1;
+            for (var i = first; i <= last && i < path.Count; i++)
+            {
+                if (i > tail + 0.001f && i < head - 0.001f)
+                {
+                    points.Add(path[i]);
+                }
+            }
+
+            points.Add(SamplePath(path, head));
         }
 
         private static Vector2 SamplePath(List<Vector2> path, float index)
