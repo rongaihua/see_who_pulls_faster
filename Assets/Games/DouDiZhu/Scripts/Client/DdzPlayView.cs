@@ -2,7 +2,7 @@
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
 // Date: 2026-12-15
-// Desc: 横屏牌桌。左右两家按张数露牌背，底牌在中间，这一轮各家的牌放在这一家旁边
+// Desc: 横屏牌桌。左右两家剩下的牌横过来竖着排，打出的牌竖着横排，底牌在中间，自己的牌竖着横排
 //---
 
 using System.Text;
@@ -241,11 +241,15 @@ namespace DouDiZhu.Client
                 Face(root, font, card, (i - 1) * 100f, 240f, 78f, 108f, false, false);
             }
 
-            SeatShown(root, font, snap, left, -500f, 48f, 520f, 56f, 78f);
-            SeatShown(root, font, snap, right, 500f, 48f, 520f, 56f, 78f);
+            SideShown(root, font, snap, left, -640f, 70f);
+            SideShown(root, font, snap, right, 640f, 70f);
             SeatShown(root, font, snap, me, 0f, -28f, 920f, 64f, 88f);
 
             var mineTitle = NameOf(snap, me) + "  " + Role(snap, me);
+            if (mEntry.Trustee)
+            {
+                mineTitle += "  托管中";
+            }
             var mine = DdzUi.Label(root, font, mineTitle, 26);
             var mineW = mineTitle.Length * 28f;
             if (mineW < 120f)
@@ -266,15 +270,16 @@ namespace DouDiZhu.Client
             {
                 Result(root, font, snap, me);
             }
-            else if (snap.Turn == me && snap.Phase == DdzTable.PhaseBid)
+            else if (!mEntry.Trustee && snap.Turn == me && snap.Phase == DdzTable.PhaseBid)
             {
                 BidButtons(root, font, snap);
             }
-            else if (snap.Turn == me && snap.Phase == DdzTable.PhasePlay)
+            else if (!mEntry.Trustee && snap.Turn == me && snap.Phase == DdzTable.PhasePlay)
             {
                 PlayButtons(root, font, snap);
             }
 
+            PlaceTrustee(root, font, snap);
             var back = DdzUi.Button(root, mEntry.Sprite, font, "返回", 28, new Color(0.16f, 0.22f, 0.2f, 1f), mEntry.Leave);
             DdzUi.Place(back.image.rectTransform, 820f, 470f, 180f, 56f);
         }
@@ -308,10 +313,10 @@ namespace DouDiZhu.Client
             var height = 78f;
             var step = 15f;
             var n = count > 20 ? 20 : count;
-            var y = top - 8f - height * 0.5f;
+            var y = top - 8f - width * 0.5f;
             for (var i = 0; i < n; i++)
             {
-                Face(root, font, -1, x, y - i * step, width, height, false, false);
+                Face(root, font, -1, x, y - i * step, width, height, false, false, SideTurn);
             }
         }
 
@@ -354,6 +359,30 @@ namespace DouDiZhu.Client
             mClockText = DdzUi.Label(plate.transform, font, sec + "秒", 30);
             mClockText.color = new Color(1f, 0.96f, 0.86f, 1f);
             DdzUi.Stretch(mClockText.rectTransform);
+        }
+
+        /// <summary>叫分和出牌时可以开托管。开了就盖住手牌，只留取消。</summary>
+        private void PlaceTrustee(Transform root, Font font, DdzSnapshot snap)
+        {
+            if (snap.Phase != DdzTable.PhaseBid && snap.Phase != DdzTable.PhasePlay)
+            {
+                return;
+            }
+
+            if (!mEntry.Trustee)
+            {
+                var trustee = DdzUi.Button(root, mEntry.Sprite, font, "托管", 28, new Color(0.22f, 0.2f, 0.16f, 1f),
+                    mEntry.ToggleTrustee);
+                DdzUi.Place(trustee.image.rectTransform, -820f, 470f, 180f, 56f);
+                return;
+            }
+
+            var mask = DdzUi.Block(root, mEntry.Sprite, new Color(0.02f, 0.06f, 0.05f, 0.55f));
+            mask.raycastTarget = true;
+            DdzUi.Place(mask.rectTransform, 0f, -300f, 1680f, 300f);
+            var cancel = DdzUi.Button(root, mEntry.Sprite, font, "取消托管", 30, new Color(0.42f, 0.28f, 0.12f, 1f),
+                mEntry.ToggleTrustee);
+            DdzUi.Place(cancel.image.rectTransform, 0f, -250f, 240f, 72f);
         }
 
         private void BidButtons(Transform root, Font font, DdzSnapshot snap)
@@ -405,7 +434,7 @@ namespace DouDiZhu.Client
             }
 
             var origin = -((n - 1) * step) * 0.5f;
-            var canPick = snap.Phase == DdzTable.PhaseBid || snap.Phase == DdzTable.PhasePlay;
+            var canPick = !mEntry.Trustee && (snap.Phase == DdzTable.PhaseBid || snap.Phase == DdzTable.PhasePlay);
             for (var i = 0; i < n && i < mRect.Length; i++)
             {
                 var card = snap.Mine[i];
@@ -422,6 +451,87 @@ namespace DouDiZhu.Client
             }
 
             mHandN = n < mRect.Length ? n : mRect.Length;
+        }
+
+        /// <summary>左右两家这一轮打出的牌，单张竖着，整排横着。间距保持 28。多了就再往下加一行。不出也放在这一排上。</summary>
+        private void SideShown(Transform root, Font font, DdzSnapshot snap, int seat, float x, float y)
+        {
+            if (seat < 0 || seat >= snap.ShownCount.Length)
+            {
+                return;
+            }
+
+            if (snap.ShownPass[seat])
+            {
+                var pass = DdzUi.Label(root, font, "不出", 32);
+                DdzUi.Place(pass.rectTransform, x, y, 160f, 40f);
+                return;
+            }
+
+            var count = snap.ShownCount[seat];
+            if (count <= 0)
+            {
+                return;
+            }
+
+            var kind = 0;
+            if (DdzPattern.TryParse(snap.Shown[seat], count, out var pattern))
+            {
+                kind = pattern.Kind;
+            }
+
+            var width = 56f;
+            var height = 78f;
+            var wrap = 10;
+            var rows = count > wrap ? 2 : 1;
+            var titleY = y + height * 0.5f + 18f;
+            if (rows == 2)
+            {
+                titleY = y + height * 0.42f + height * 0.5f + 18f;
+            }
+
+            var title = DdzUi.Label(root, font, DdzPattern.NameOf(kind), 22);
+            DdzUi.Place(title.rectTransform, x, titleY, 180f, 28f);
+            if (count <= wrap)
+            {
+                SideRow(root, font, snap.Shown[seat], 0, count, x, y, width, height);
+                return;
+            }
+
+            var first = (count + 1) / 2;
+            SideRow(root, font, snap.Shown[seat], 0, first, x, y + height * 0.42f, width, height);
+            SideRow(root, font, snap.Shown[seat], first, count - first, x, y - height * 0.42f, width, height);
+        }
+
+        /// <summary>一排从左往右叠。单张竖着，间距保持 28。整排避开旁边剩下的牌背。</summary>
+        private void SideRow(Transform root, Font font, int[] cards, int from, int count, float x, float y, float width,
+            float height)
+        {
+            if (count <= 0)
+            {
+                return;
+            }
+
+            var step = 28f;
+            var span = (count - 1) * step;
+            var origin = x - span * 0.5f;
+            var half = width * 0.5f;
+            var minX = -760f + half;
+            var maxX = 760f - half;
+            if (origin < minX)
+            {
+                origin = minX;
+            }
+
+            if (origin + span > maxX)
+            {
+                origin = maxX - span;
+            }
+
+            for (var i = 0; i < count; i++)
+            {
+                Face(root, font, cards[from + i], origin + i * step, y, width, height, false, false);
+            }
         }
 
         /// <summary>这一轮这一家打出的牌或不出，放在这一家旁边。两家都不要之后桌上会收掉。</summary>
@@ -493,7 +603,17 @@ namespace DouDiZhu.Client
             }
         }
 
-        private Image Face(Transform root, Font font, int card, float x, float y, float width, float height, bool on, bool clickable)
+        /// <summary>左右两家剩下的牌背顺时针横过来，竖着叠时还能看出是一张牌。</summary>
+        private const float SideTurn = -90f;
+
+        private Image Face(Transform root, Font font, int card, float x, float y, float width, float height, bool on,
+            bool clickable)
+        {
+            return Face(root, font, card, x, y, width, height, on, clickable, 0f);
+        }
+
+        private Image Face(Transform root, Font font, int card, float x, float y, float width, float height, bool on,
+            bool clickable, float turn)
         {
             var back = card < 0;
             var art = back ? DdzArt.Back() : DdzArt.Face(card);
@@ -502,16 +622,26 @@ namespace DouDiZhu.Client
             image.preserveAspect = art != null;
             image.raycastTarget = clickable;
             DdzUi.Place(image.rectTransform, x, y, width, height);
-            if (art != null || back && DdzArt.Back() != null)
+            if (art == null && !(back && DdzArt.Back() != null))
             {
-                return image;
+                PaintFace(image, font, card, width, back);
             }
 
+            if (Mathf.Abs(turn) > 0.1f)
+            {
+                image.rectTransform.localEulerAngles = new Vector3(0f, 0f, turn);
+            }
+
+            return image;
+        }
+
+        private void PaintFace(Image image, Font font, int card, float width, bool back)
+        {
             if (back)
             {
                 var hidden = DdzUi.Label(image.transform, font, "牌", 28);
                 DdzUi.Stretch(hidden.rectTransform);
-                return image;
+                return;
             }
 
             var rank = DdzCard.Rank(card);
@@ -522,7 +652,7 @@ namespace DouDiZhu.Client
                 var joker = DdzUi.Label(image.transform, font, rank == 14 ? "大王" : "小王", 28);
                 joker.color = ink;
                 DdzUi.Stretch(joker.rectTransform);
-                return image;
+                return;
             }
 
             var rankText = DdzUi.Label(image.transform, font, DdzCard.RankLabel(rank), 32);
@@ -532,7 +662,6 @@ namespace DouDiZhu.Client
             var suitText = DdzUi.Label(image.transform, font, suit >= 0 && suit < 4 ? Suits.Substring(suit, 1) : "", 26);
             suitText.color = ink;
             DdzUi.Place(suitText.rectTransform, 0f, -22f, width, 36f);
-            return image;
         }
 
         /// <summary>按住一张牌。</summary>

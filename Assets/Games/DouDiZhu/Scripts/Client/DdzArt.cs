@@ -2,7 +2,7 @@
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
 // Date: 2026-12-12
-// Desc: 战舰工程里的 54 张牌面和深色牌背
+// Desc: 战舰工程里的 54 张牌面和牌背
 //---
 
 using UnityEngine;

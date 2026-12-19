@@ -325,7 +325,7 @@ namespace DouDiZhu.Common
             }
 
             var alone = new[] { DdzCard.Make(0, 0), DdzCard.Make(1, 0), DdzCard.Make(2, 0), DdzCard.Make(3, 0), DdzCard.Make(4, 0) };
-            var dest = new int[8];
+            var dest = new int[20];
             if (DdzAi.ChoosePlay(alone, 5, default, 10, dest) != 5)
             {
                 return "一手顺子没有一次走完";
@@ -339,6 +339,29 @@ namespace DouDiZhu.Common
             if (DdzAi.Timeout(alone, 5, false, dest) != 0)
             {
                 return "跟牌超时不该出牌";
+            }
+
+            var lead = new[]
+            {
+                DdzCard.Make(6, 0), DdzCard.Make(6, 1),
+                DdzCard.Make(DdzCard.Two, 0), DdzCard.Make(DdzCard.Two, 1), DdzCard.Make(DdzCard.Two, 2),
+                DdzCard.Make(7, 0), DdzCard.Make(7, 1),
+                DdzCard.Make(9, 0), DdzCard.Make(10, 0),
+                DdzCard.Make(DdzCard.Ace, 0), DdzCard.Make(DdzCard.Ace, 1),
+                DdzCard.JokerSmall,
+            };
+            var leadCount = DdzAi.ChoosePlay(lead, lead.Length, default, 10, dest);
+            if (leadCount <= 0)
+            {
+                return "先出没有出牌";
+            }
+
+            for (var i = 0; i < leadCount; i++)
+            {
+                if (DdzCard.Rank(dest[i]) >= DdzCard.Two)
+                {
+                    return "先出把 2 或王先甩出去了";
+                }
             }
 
             return null;

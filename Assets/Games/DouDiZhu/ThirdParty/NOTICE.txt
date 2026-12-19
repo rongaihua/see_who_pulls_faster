@@ -1,0 +1,6 @@
+斗地主的牌面和牌背来自本机对照工程 G:\Work\Project\Assets。
+
+牌面从 Medias/Gui/GFXNew/Textures/UI_CardNormal 裁出 54 张，尺寸 134×185。
+牌背从同一图集的 SmallCardBack1 裁出，原图 41×55，放到 134×185 后给扣着的底牌和左右两家剩下的牌用。
+
+这些图的版权仍归原工程所有。这里只给斗地主牌桌用，没有改成这个仓库自己的版权。

@@ -2,7 +2,7 @@
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
 // Date: 2026-12-12
-// Desc: 电脑。叫分看炸弹和大牌，跟牌出最小的一手，炸弹留给残牌
+// Desc: 电脑。叫分看炸弹和大牌。先出不先甩 2 和王，跟牌出最小的一手，炸弹留给残牌
 //---
 
 namespace DouDiZhu.Common
@@ -74,7 +74,7 @@ namespace DouDiZhu.Common
 
         /// <summary>
         /// 出牌张数。返回 0 就是不出。
-        /// 一手能走完就走完。跟牌优先最小的普通牌，对手只剩一两张才炸。
+        /// 一手能走完就走完。先出时，还有小牌就不动 2 和王。跟牌优先最小的普通牌，对手只剩一两张才炸。
         /// </summary>
         public static int ChoosePlay(int[] hand, int count, DdzPattern target, int oppMin, int[] dest)
         {
@@ -97,16 +97,23 @@ namespace DouDiZhu.Common
             var moves = new DdzMoves();
             DdzMoves.Collect(hand, count, target, moves);
             var allowBomb = oppMin <= 2;
+            var spareControl = lead && HasPlainLead(moves);
             var best = -1;
             var bestKey = 99;
             var bestLen = lead ? -1 : 99;
             var bestBomb = false;
+            var probe = new int[20];
             for (var i = 0; i < moves.Count; i++)
             {
                 var pat = moves.Pattern(i);
                 var len = moves.Length(i);
                 var bomb = pat.Kind == DdzPattern.Bomb || pat.Kind == DdzPattern.Rocket;
                 if (!lead && bomb && !allowBomb)
+                {
+                    continue;
+                }
+
+                if (spareControl && UsesControl(moves, i, probe))
                 {
                     continue;
                 }
@@ -148,6 +155,42 @@ namespace DouDiZhu.Common
             }
 
             return moves.Copy(best, dest);
+        }
+
+        /// <summary>先出时还有不含 2 和王、也不是炸弹的一手。</summary>
+        private static bool HasPlainLead(DdzMoves moves)
+        {
+            var probe = new int[20];
+            for (var i = 0; i < moves.Count; i++)
+            {
+                var pat = moves.Pattern(i);
+                if (pat.Kind == DdzPattern.Bomb || pat.Kind == DdzPattern.Rocket)
+                {
+                    continue;
+                }
+
+                if (!UsesControl(moves, i, probe))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>这一手里有 2 或王。</summary>
+        private static bool UsesControl(DdzMoves moves, int index, int[] probe)
+        {
+            var n = moves.Copy(index, probe);
+            for (var i = 0; i < n; i++)
+            {
+                if (DdzCard.Rank(probe[i]) >= DdzCard.Two)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>超时先出时，打点数最小的一张。跟牌就不出。</summary>

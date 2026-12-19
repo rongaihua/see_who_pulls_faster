@@ -76,6 +76,8 @@ namespace DouDiZhu.Client
 
         private bool mDid;
 
+        private bool mTrustee;
+
         private int mRecordEpoch = -1;
 
         private string mNote = "";
@@ -97,6 +99,9 @@ namespace DouDiZhu.Client
 
         /// <summary>这台机器可以再开一局。</summary>
         public bool CanAgain => mMode == Mode.Solo || mMode == Mode.Host;
+
+        /// <summary>自己开了托管，叫分和出牌由电脑代打。</summary>
+        public bool Trustee => mTrustee;
 
         /// <summary>这一手已经想了多久。牌桌不在这台机器上时是 0。</summary>
         public float TurnElapsed => mThink;
@@ -252,6 +257,7 @@ namespace DouDiZhu.Client
             mNote = "";
             DropNet();
             mMode = Mode.Solo;
+            mTrustee = false;
             mName[0] = DdzSave.Data != null ? DdzSave.Data.name : "玩家";
             mName[1] = "电脑甲";
             mName[2] = "电脑乙";
@@ -340,6 +346,7 @@ namespace DouDiZhu.Client
 
             mTable = DdzTable.Start(Environment.TickCount);
             mRecordEpoch = -1;
+            mTrustee = false;
             SendRoster();
             OpenPlay();
             Publish();
@@ -361,6 +368,7 @@ namespace DouDiZhu.Client
 
             mTable = DdzTable.Start(Environment.TickCount);
             mRecordEpoch = -1;
+            mTrustee = false;
             mNote = "";
             OpenPlay();
             Publish();
@@ -370,13 +378,29 @@ namespace DouDiZhu.Client
         public void Leave()
         {
             mNote = "";
+            mTrustee = false;
             DropNet();
             ShowHome();
+        }
+
+        /// <summary>打开或关掉托管。打开后这一手重新按电脑的节奏想。</summary>
+        public void ToggleTrustee()
+        {
+            mTrustee = !mTrustee;
+            mKey = -1;
+            mThink = 0f;
+            mDid = false;
+            RefreshPlay();
         }
 
         /// <summary>叫分。客人发给房主，单机和房主直接落在桌上。</summary>
         public void SubmitBid(int score)
         {
+            if (mTrustee)
+            {
+                return;
+            }
+
             if (mMode == Mode.Guest)
             {
                 SendAct(DdzWire.ActBid, score, null, 0);
@@ -403,6 +427,11 @@ namespace DouDiZhu.Client
         /// <summary>出这些牌。</summary>
         public void SubmitPlay(int[] cards, int count)
         {
+            if (mTrustee)
+            {
+                return;
+            }
+
             if (mMode == Mode.Guest)
             {
                 SendAct(DdzWire.ActPlay, count, cards, count);
@@ -429,6 +458,11 @@ namespace DouDiZhu.Client
         /// <summary>不出。</summary>
         public void SubmitPass()
         {
+            if (mTrustee)
+            {
+                return;
+            }
+
             if (mMode == Mode.Guest)
             {
                 SendAct(DdzWire.ActPass, 0, null, 0);
@@ -454,7 +488,13 @@ namespace DouDiZhu.Client
 
         private void Drive()
         {
-            if (mTable == null || mMode == Mode.Guest)
+            if (mMode == Mode.Guest)
+            {
+                DriveGuest();
+                return;
+            }
+
+            if (mTable == null)
             {
                 return;
             }
@@ -472,7 +512,7 @@ namespace DouDiZhu.Client
                 mThink = 0f;
                 mDid = false;
                 mNote = "";
-                mAiWait = IsAi(mTable.Turn) ? ThinkSpan() : 0f;
+                mAiWait = AutoSeat(mTable.Turn) ? ThinkSpan() : 0f;
             }
 
             if (mDid)
@@ -482,14 +522,14 @@ namespace DouDiZhu.Client
 
             mThink += Time.unscaledDeltaTime;
             var seat = mTable.Turn;
-            var ai = IsAi(seat);
-            var limit = ai ? mAiWait : mTable.Phase == DdzTable.PhaseBid ? BidLimit : PlayLimit;
+            var auto = AutoSeat(seat);
+            var limit = auto ? mAiWait : mTable.Phase == DdzTable.PhaseBid ? BidLimit : PlayLimit;
             if (mThink < limit)
             {
                 return;
             }
 
-            var err = ai ? ActAi(seat) : ActTimeout(seat);
+            var err = auto ? ActAi(seat) : ActTimeout(seat);
             mDid = true;
             if (err != null)
             {
@@ -505,32 +545,34 @@ namespace DouDiZhu.Client
         /// <summary>电脑想一会儿再动。同一手算出来的秒数不变，至少两秒，不会把整段限时耗完。</summary>
         private float ThinkSpan()
         {
-            var seat = mTable.Turn;
-            var n = mTable.Epoch * 17 + mTable.Phase * 3 + seat * 11 + mTable.Bid * 5 + mTable.LastCount;
+            return ThinkSpan(mTable.Phase, mTable.Turn, mTable.Epoch, mTable.Bid, mTable.LastCount,
+                mTable.HandCount(mTable.Turn));
+        }
+
+        private float ThinkSpan(int phase, int seat, int epoch, int bid, int lastCount, int cards)
+        {
+            var n = epoch * 17 + phase * 3 + seat * 11 + bid * 5 + lastCount;
             var unit = ((n * 1103515245 + 12345) & 0x7fffffff) % 1000 / 1000f;
             float span;
             float cap;
-            if (mTable.Phase == DdzTable.PhaseBid)
+            if (phase == DdzTable.PhaseBid)
             {
                 span = 2.6f + unit * 5.2f;
                 cap = BidLimit - 0.4f;
             }
+            else if (cards <= 2)
+            {
+                span = 2f + unit * 1.6f;
+                cap = PlayLimit - 0.4f;
+            }
+            else if (lastCount == 0)
+            {
+                span = 2.2f + unit * 3.6f;
+                cap = PlayLimit - 0.4f;
+            }
             else
             {
-                var cards = mTable.HandCount(seat);
-                if (cards <= 2)
-                {
-                    span = 2f + unit * 1.6f;
-                }
-                else if (mTable.LastCount == 0)
-                {
-                    span = 2.2f + unit * 3.6f;
-                }
-                else
-                {
-                    span = 2.8f + unit * 5.4f;
-                }
-
+                span = 2.8f + unit * 5.4f;
                 cap = PlayLimit - 0.4f;
             }
 
@@ -555,6 +597,89 @@ namespace DouDiZhu.Client
             }
 
             return seat >= 0 && seat < 3 && mKind[seat] == DdzWire.SeatAi;
+        }
+
+        /// <summary>这一座现在由电脑出主意。自己开了托管也算。</summary>
+        private bool AutoSeat(int seat)
+        {
+            return IsAi(seat) || (mTrustee && seat == 0);
+        }
+
+        /// <summary>客人没有桌子。开了托管就按快照里自己的牌叫分或出牌。</summary>
+        private void DriveGuest()
+        {
+            if (!mTrustee)
+            {
+                return;
+            }
+
+            var snap = mSnap;
+            if (snap.Phase != DdzTable.PhaseBid && snap.Phase != DdzTable.PhasePlay)
+            {
+                return;
+            }
+
+            var me = snap.MySeat;
+            if (me < 0 || me >= 3 || snap.Turn != me)
+            {
+                return;
+            }
+
+            var key = snap.Epoch * 8 + snap.Phase * 3 + snap.Turn;
+            if (key != mKey)
+            {
+                mKey = key;
+                mThink = 0f;
+                mDid = false;
+                mAiWait = ThinkSpan(snap.Phase, me, snap.Epoch, snap.Bid, snap.LastCount, snap.MineCount);
+            }
+
+            if (mDid)
+            {
+                return;
+            }
+
+            mThink += Time.unscaledDeltaTime;
+            if (mThink < mAiWait)
+            {
+                return;
+            }
+
+            mDid = true;
+            ActGuestTrustee(snap, me);
+        }
+
+        private void ActGuestTrustee(DdzSnapshot snap, int me)
+        {
+            if (snap.Phase == DdzTable.PhaseBid)
+            {
+                SendAct(DdzWire.ActBid, DdzAi.ChooseBid(snap.Mine, snap.MineCount, snap.Bid), null, 0);
+                return;
+            }
+
+            var target = default(DdzPattern);
+            if (snap.LastCount > 0)
+            {
+                DdzPattern.TryParse(snap.Last, snap.LastCount, out target);
+            }
+
+            var opp = 99;
+            for (var i = 0; i < 3; i++)
+            {
+                if (i != me && snap.HandCount[i] < opp)
+                {
+                    opp = snap.HandCount[i];
+                }
+            }
+
+            var count = DdzAi.ChoosePlay(snap.Mine, snap.MineCount, target, opp, mBuf);
+            if (count == 0)
+            {
+                SendAct(DdzWire.ActPass, 0, null, 0);
+                return;
+            }
+
+            SendAct(DdzWire.ActPlay, count, mBuf, count);
         }
 
         private string ActAi(int seat)
