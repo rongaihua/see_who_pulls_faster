@@ -2,7 +2,7 @@
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
 // Date: 2026-12-19
-// Desc: 玩不过你啊局内。黑铅笔箭头，点一下滑出，挡住就撞回去
+// Desc: 玩不过你啊局内。彩色箭头，底部缩放，放大后可拖动棋盘
 //---
 
 using System.Collections.Generic;
@@ -55,6 +55,9 @@ namespace WanBuGuo.Client
         private float mHoleClock;
         private int mHintSnake = -1;
         private float mHintUntil;
+        private Slider mZoom;
+        private const float ZoomMin = 1f;
+        private const float ZoomMax = 3f;
 
         /// <summary>搭界面并画出这一关。</summary>
         public void Init(WanEntry entry)
@@ -68,8 +71,12 @@ namespace WanBuGuo.Client
             WanUi.Stretch(root);
             var font = entry.Font;
             var sprite = entry.Art.Button != null ? entry.Art.Button : entry.Pixel;
+            var backdrop = WanUi.Picture(root, entry.Pixel, new Color(0.24f, 0.27f, 0.38f), false);
+            backdrop.raycastTarget = false;
+            WanUi.Stretch(backdrop.rectTransform);
 
-            var title = WanUi.Label(root, font, "第 " + level.Stage + " 关" + (level.Hard != 0 ? "  困难" : ""), 42);
+            var title = WanUi.Label(root, font, "关卡" + level.Stage + (level.Hard != 0 ? "  困难" : ""), 42);
+            title.color = Color.white;
             WanUi.Place(title.rectTransform, 0f, 880f, 700f, 52f);
 
             mHearts = new Image[level.Hearts];
@@ -94,11 +101,11 @@ namespace WanBuGuo.Client
             }
 
             mTimer = WanUi.Label(root, font, FormatTime(mTime), 34);
-            mTimer.color = new Color(0.28f, 0.26f, 0.24f);
+            mTimer.color = Color.white;
             WanUi.Place(mTimer.rectTransform, 360f, 812f, 140f, 46f);
 
-            mStatus = WanUi.Label(root, font, "点箭头移动", 28);
-            mStatus.color = new Color(0.42f, 0.38f, 0.32f);
+            mStatus = WanUi.Label(root, font, string.Empty, 28);
+            mStatus.color = new Color(0.85f, 0.88f, 0.94f);
             WanUi.Place(mStatus.rectTransform, 0f, 748f, 800f, 40f);
 
             if (entry.Art.Combo != null)
@@ -118,8 +125,8 @@ namespace WanBuGuo.Client
             mBoard = (RectTransform)boardGo.transform;
             WanUi.Place(mBoard, 0f, -30f, 1000f, 1280f);
             var boardImage = boardGo.GetComponent<Image>();
-            boardImage.sprite = entry.Art.Board != null ? entry.Art.Board : entry.Pixel;
-            boardImage.color = entry.Art.Board != null ? Color.white : new Color(0.976f, 0.976f, 0.906f, 1f);
+            boardImage.sprite = entry.Pixel;
+            boardImage.color = new Color(0.24f, 0.27f, 0.38f, 0.01f);
             boardImage.raycastTarget = true;
             boardImage.type = Image.Type.Simple;
             boardImage.preserveAspect = false;
@@ -135,17 +142,52 @@ namespace WanBuGuo.Client
             FitBoard(level);
             DrawBoard(level);
 
-            MakeTool(root, font, -280f, "提示", entry.Art.Hint, UseHint);
-            var guide = MakeTool(root, font, 0f, "辅助线", entry.Art.GuideOff, ToggleGuide);
+            MakeTool(root, font, -400f, "提示", entry.Art.Hint, UseHint);
+            BuildZoom(root, font);
+            var guide = MakeTool(root, font, 400f, "辅助线", entry.Art.GuideOff, ToggleGuide);
             mGuideIcon = guide;
-            MakeTool(root, font, 280f, "暂停", entry.Art.Settings, TogglePause);
 
-            var home = WanUi.Button(root, sprite, font, "主页", 30, Color.white, () =>
+            var pause = WanUi.Button(root, sprite, font, "暂停", 28, Color.white, TogglePause);
+            WanUi.Place((RectTransform)pause.transform, -430f, 880f, 150f, 64f);
+            var home = WanUi.Button(root, sprite, font, "主页", 28, Color.white, () =>
             {
                 entry.Audio.Click();
                 entry.ShowHome();
             });
-            WanUi.Place((RectTransform)home.transform, 0f, -880f, 220f, 72f);
+            WanUi.Place((RectTransform)home.transform, 430f, 880f, 150f, 64f);
+        }
+
+        private void BuildZoom(RectTransform root, Font font)
+        {
+            var minus = WanUi.Button(root, mEntry.Pixel, font, "－", 36, new Color(0.35f, 0.40f, 0.52f), () => SetZoom(mWorld.localScale.x - 0.25f));
+            WanUi.Place((RectTransform)minus.transform, -210f, -800f, 64f, 64f);
+            var plus = WanUi.Button(root, mEntry.Pixel, font, "＋", 36, new Color(0.35f, 0.40f, 0.52f), () => SetZoom(mWorld.localScale.x + 0.25f));
+            WanUi.Place((RectTransform)plus.transform, 210f, -800f, 64f, 64f);
+
+            var go = new GameObject("Zoom", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Slider));
+            go.transform.SetParent(root, false);
+            WanUi.Place((RectTransform)go.transform, 0f, -800f, 280f, 36f);
+            var track = go.GetComponent<Image>();
+            track.sprite = mEntry.Pixel;
+            track.color = new Color(0.18f, 0.20f, 0.28f);
+            track.raycastTarget = true;
+            var fillArea = new GameObject("Fill", typeof(RectTransform));
+            fillArea.transform.SetParent(go.transform, false);
+            WanUi.Stretch((RectTransform)fillArea.transform);
+            var fill = WanUi.Picture(fillArea.transform, mEntry.Pixel, new Color(0.45f, 0.82f, 0.72f), false);
+            WanUi.Stretch(fill.rectTransform);
+            var handle = WanUi.Picture(go.transform, mEntry.Pixel, Color.white, false);
+            handle.raycastTarget = true;
+            WanUi.Place(handle.rectTransform, 0f, 0f, 28f, 28f);
+            mZoom = go.GetComponent<Slider>();
+            mZoom.targetGraphic = handle;
+            mZoom.fillRect = fill.rectTransform;
+            mZoom.handleRect = handle.rectTransform;
+            mZoom.direction = Slider.Direction.LeftToRight;
+            mZoom.minValue = ZoomMin;
+            mZoom.maxValue = ZoomMax;
+            mZoom.value = 1f;
+            mZoom.onValueChanged.AddListener(SetZoom);
         }
 
         private Image MakeTool(RectTransform root, Font font, float x, string title, Sprite icon, UnityEngine.Events.UnityAction click)
@@ -224,7 +266,7 @@ namespace WanBuGuo.Client
                 var dist = Vector2.Distance(a, b);
                 if (mPinch > 1f)
                 {
-                    Zoom(dist / mPinch);
+                    SetZoom(mWorld.localScale.x * (dist / mPinch));
                 }
 
                 mPinch = dist;
@@ -265,7 +307,16 @@ namespace WanBuGuo.Client
                 return;
             }
 
-            if ((eventData.position - mDragStart).sqrMagnitude > 80f)
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(mBoard, eventData.position, eventData.pressEventCamera,
+                    out var now)
+                || !RectTransformUtility.ScreenPointToLocalPointInRectangle(mBoard, mDragStart, eventData.pressEventCamera,
+                    out var start))
+            {
+                return;
+            }
+
+            var delta = now - start;
+            if (delta.sqrMagnitude > 36f)
             {
                 mDragged = true;
                 mHolding = false;
@@ -275,7 +326,7 @@ namespace WanBuGuo.Client
                 }
             }
 
-            mWorld.anchoredPosition = mWorldStart + (eventData.position - mDragStart);
+            mWorld.anchoredPosition = ClampPan(mWorldStart + delta);
         }
 
         /// <summary>松开。没拖动就点箭头。</summary>
@@ -300,7 +351,7 @@ namespace WanBuGuo.Client
         /// <summary>滚轮缩放。</summary>
         public void OnScroll(PointerEventData eventData)
         {
-            Zoom(eventData.scrollDelta.y > 0f ? 1.08f : 0.92f);
+            SetZoom(mWorld.localScale.x * (eventData.scrollDelta.y > 0f ? 1.08f : 0.92f));
         }
 
         private void Tap(int snake)
@@ -514,7 +565,7 @@ namespace WanBuGuo.Client
                 for (var x = 0; x < level.Width; x++)
                 {
                     var dot = WanUi.Picture(mWorld, mEntry.Art.Dot != null ? mEntry.Art.Dot : mEntry.Pixel,
-                        mEntry.Art.Dot != null ? Color.white : new Color(0.75f, 0.72f, 0.64f));
+                        mEntry.Art.Dot != null ? new Color(1f, 1f, 1f, 0.16f) : new Color(0.75f, 0.72f, 0.64f, 0.2f));
                     PlaceCell(dot.rectTransform, x, y, mCell * 0.22f);
                 }
             }
@@ -553,23 +604,46 @@ namespace WanBuGuo.Client
             var thick = giant ? mCell * 0.78f : mCell * 0.56f;
             for (var i = 0; i < view.Points.Count - 1; i++)
             {
-                var image = WanUi.Picture(mWorld, bodySprite != null ? bodySprite : mEntry.Pixel,
-                    bodySprite != null ? Color.white : Color.black, false);
+                var image = WanUi.Picture(mWorld, bodySprite != null ? bodySprite : mEntry.Pixel, Color.white, false);
                 view.Bodies.Add(image);
             }
 
             for (var i = 1; i < view.Points.Count - 1; i++)
             {
                 var dotSprite = mEntry.Art.SnakeDot != null ? mEntry.Art.SnakeDot : bodySprite;
-                var image = WanUi.Picture(mWorld, dotSprite != null ? dotSprite : mEntry.Pixel,
-                    dotSprite != null ? Color.white : Color.black);
+                var image = WanUi.Picture(mWorld, dotSprite != null ? dotSprite : mEntry.Pixel, Color.white);
                 view.Dots.Add(image);
             }
 
-            view.Head = WanUi.Picture(mWorld, headSprite != null ? headSprite : mEntry.Pixel,
-                headSprite != null ? Color.white : Color.black);
+            view.Head = WanUi.Picture(mWorld, headSprite != null ? headSprite : mEntry.Pixel, Color.white);
+            view.Color = SnakeColor(snake);
+            ApplyTint(view, red ? new Color(0.95f, 0.28f, 0.32f) : view.Color);
             LayoutSnake(view, view.Points, thick);
             return view;
+        }
+
+        private static Color SnakeColor(int snake)
+        {
+            var hue = Mathf.Repeat(0.02f + snake * 0.618034f, 1f);
+            return Color.HSVToRGB(hue, 0.48f, 0.98f);
+        }
+
+        private static void ApplyTint(SnakeView view, Color color)
+        {
+            for (var i = 0; i < view.Bodies.Count; i++)
+            {
+                view.Bodies[i].color = color;
+            }
+
+            for (var i = 0; i < view.Dots.Count; i++)
+            {
+                view.Dots[i].color = color;
+            }
+
+            if (view.Head != null)
+            {
+                view.Head.color = color;
+            }
         }
 
         private Sprite HeadSprite(int snake, bool giant, bool red)
@@ -679,24 +753,7 @@ namespace WanBuGuo.Client
 
         private void Recolor(SnakeView view, bool red)
         {
-            var body = red
-                ? (mEntry.Art.BodyRed != null ? mEntry.Art.BodyRed : mEntry.Art.Body)
-                : mEntry.Art.Body;
-            var head = HeadSprite(view.Snake, view.Giant, red);
-            if (body != null)
-            {
-                for (var i = 0; i < view.Bodies.Count; i++)
-                {
-                    view.Bodies[i].sprite = body;
-                    view.Bodies[i].color = Color.white;
-                }
-            }
-
-            if (head != null)
-            {
-                view.Head.sprite = head;
-                view.Head.color = Color.white;
-            }
+            ApplyTint(view, red ? new Color(0.95f, 0.28f, 0.32f) : view.Color);
         }
 
         private void BuildPath(List<int> cells, List<int> ray, List<Vector2> path)
@@ -1119,10 +1176,27 @@ namespace WanBuGuo.Client
             WanUi.Place(rect, pos.x, pos.y, size, size);
         }
 
-        private void Zoom(float factor)
+        private void SetZoom(float scale)
         {
-            var scale = Mathf.Clamp(mWorld.localScale.x * factor, 0.55f, 2.4f);
+            scale = Mathf.Clamp(scale, ZoomMin, ZoomMax);
             mWorld.localScale = new Vector3(scale, scale, 1f);
+            mWorld.anchoredPosition = ClampPan(mWorld.anchoredPosition);
+            if (mZoom != null && !Mathf.Approximately(mZoom.value, scale))
+            {
+                mZoom.SetValueWithoutNotify(scale);
+            }
+        }
+
+        private Vector2 ClampPan(Vector2 pos)
+        {
+            var scale = mWorld.localScale.x;
+            var board = mBoard.rect.size;
+            var world = mWorld.sizeDelta * scale;
+            var limitX = Mathf.Max(0f, (world.x - board.x) * 0.5f + 24f);
+            var limitY = Mathf.Max(0f, (world.y - board.y) * 0.5f + 24f);
+            pos.x = Mathf.Clamp(pos.x, -limitX, limitX);
+            pos.y = Mathf.Clamp(pos.y, -limitY, limitY);
+            return pos;
         }
 
         private void RefreshHearts()
@@ -1211,6 +1285,7 @@ namespace WanBuGuo.Client
         {
             public int Snake;
             public bool Giant;
+            public Color Color = Color.white;
             public Image Head;
             public readonly List<Image> Bodies = new List<Image>();
             public readonly List<Image> Dots = new List<Image>();
