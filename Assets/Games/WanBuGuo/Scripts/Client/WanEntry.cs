@@ -52,7 +52,12 @@ namespace WanBuGuo.Client
         {
             MyGame.HubEntry.UsePortrait();
             MyGame.G.Init();
-            Font = Resources.Load<Font>("SeeWho/Fonts/AlimamaFangYuanTiVF_Thin");
+            Font = Resources.Load<Font>("WanBuGuo/Font/Game012");
+            if (Font == null)
+            {
+                Font = Resources.Load<Font>("SeeWho/Fonts/AlimamaFangYuanTiVF_Thin");
+            }
+
             if (Font == null)
             {
                 Font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -171,7 +176,7 @@ namespace WanBuGuo.Client
 
             camera.orthographic = true;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.976f, 0.976f, 0.906f);
+            camera.backgroundColor = new Color(0.965f, 0.945f, 0.886f);
         }
 
         private void SetupCanvas()

@@ -22,6 +22,9 @@ namespace WanBuGuo.Client
         private AudioClip mFail;
         private AudioClip mWin;
         private AudioClip mBgm;
+        private AudioClip mGiant;
+        private AudioClip mKey;
+        private AudioClip mComboFx;
         private readonly AudioClip[] mCombo = new AudioClip[9];
 
         /// <summary>挂到入口物体上。</summary>
@@ -40,6 +43,9 @@ namespace WanBuGuo.Client
             mFail = Load("fail");
             mWin = Load("win");
             mBgm = Load("bgm");
+            mGiant = Load("giant_move");
+            mKey = Load("key_move");
+            mComboFx = Load("combo_fx");
             for (var i = 0; i < mCombo.Length; i++)
             {
                 mCombo[i] = Load("combo" + (i + 1));
@@ -84,6 +90,18 @@ namespace WanBuGuo.Client
             Play(mMove);
         }
 
+        /// <summary>巨大箭头离开。</summary>
+        public void GiantMove()
+        {
+            Play(mGiant != null ? mGiant : mMove);
+        }
+
+        /// <summary>关键一步。</summary>
+        public void KeyMove()
+        {
+            Play(mKey != null ? mKey : mMove);
+        }
+
         /// <summary>撞上。</summary>
         public void Error()
         {
@@ -117,6 +135,7 @@ namespace WanBuGuo.Client
             }
 
             Play(mCombo[index]);
+            Play(mComboFx);
         }
 
         private void Play(AudioClip clip)

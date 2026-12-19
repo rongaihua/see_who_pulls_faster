@@ -54,13 +54,19 @@ namespace WanBuGuo.Client
         /// <summary>一张图。</summary>
         public static Image Picture(Transform parent, Sprite sprite, Color color)
         {
+            return Picture(parent, sprite, color, true);
+        }
+
+        /// <summary>一张图。身体条要拉成格子大小时关掉等比。</summary>
+        public static Image Picture(Transform parent, Sprite sprite, Color color, bool preserveAspect)
+        {
             var go = new GameObject("Pic", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
             go.transform.SetParent(parent, false);
             var image = go.GetComponent<Image>();
             image.sprite = sprite;
             image.color = color;
             image.raycastTarget = false;
-            image.preserveAspect = true;
+            image.preserveAspect = preserveAspect;
             return image;
         }
 

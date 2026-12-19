@@ -35,39 +35,41 @@ namespace WanBuGuo.Client
             if (entry.Art.Logo != null)
             {
                 var logo = WanUi.Picture(root, entry.Art.Logo, Color.white);
-                WanUi.Place(logo.rectTransform, 0f, 820f, 280f, 160f);
+                WanUi.Place(logo.rectTransform, 0f, 800f, 720f, 220f);
             }
-
-            var title = WanUi.Label(root, font, "玩不过你啊", 68);
-            WanUi.Place(title.rectTransform, 0f, 700f, 800f, 80f);
+            else
+            {
+                var title = WanUi.Label(root, font, "玩不过你啊", 68);
+                WanUi.Place(title.rectTransform, 0f, 800f, 800f, 80f);
+            }
 
             var done = WanSave.ClearedCount(WanLevels.Count);
             var progress = WanUi.Label(root, font, "已通过 " + done + " / " + WanLevels.Count, 34);
-            WanUi.Place(progress.rectTransform, 0f, 630f, 800f, 46f);
+            WanUi.Place(progress.rectTransform, 0f, 640f, 800f, 46f);
 
             var note = WanUi.Label(root, font, "点箭头，前方通了就能离开。中间缺的关卡包没有下到。", 26);
             note.color = new Color(0.42f, 0.38f, 0.32f);
-            WanUi.Place(note.rectTransform, 0f, 575f, 960f, 40f);
+            WanUi.Place(note.rectTransform, 0f, 585f, 960f, 40f);
 
             var resume = WanSave.ResumeIndex(WanLevels.Count);
             var stage = WanLevels.Count > 0 ? WanLevels.Get(resume).Stage : 1;
-            var cont = WanUi.Button(root, sprite, font, "继续  第 " + stage + " 关", 40, PlayColor, () =>
+            var cont = WanUi.Button(root, sprite, font, "继续  第 " + stage + " 关", 40, Color.white, () =>
             {
                 entry.Audio.Click();
                 entry.StartLevel(resume);
             });
-            WanUi.Place((RectTransform)cont.transform, 0f, 480f, 640f, 96f);
+            WanUi.Place((RectTransform)cont.transform, 0f, 490f, 640f, 96f);
 
             BuildList(root, font, sprite);
 
-            var settings = WanUi.Button(root, sprite, font, "设置", 34, ButtonColor, ShowSettings);
+            var settings = WanUi.Button(root, sprite, font, "设置", 34, Color.white, ShowSettings);
             if (entry.Art.Settings != null)
             {
                 var settingsIcon = WanUi.Picture(settings.transform, entry.Art.Settings, Color.white);
                 WanUi.Place(settingsIcon.rectTransform, -90f, 0f, 40f, 40f);
             }
             WanUi.Place((RectTransform)settings.transform, -200f, -860f, 280f, 84f);
-            var back = WanUi.Button(root, sprite, font, "回总入口", 34, ButtonColor, () =>
+            var back = WanUi.Button(root, sprite, font, "回总入口", 34, Color.white, () =>
             {
                 entry.Audio.Click();
                 entry.LeaveHub();
@@ -122,7 +124,7 @@ namespace WanBuGuo.Client
                 var row = i / columns;
                 var unlocked = WanSave.IsUnlocked(i);
                 var cleared = WanSave.IsCleared(i, count);
-                var color = !unlocked ? LockedColor : (cleared ? ClearedColor : PlayColor);
+                var color = !unlocked ? LockedColor : (cleared ? ClearedColor : Color.white);
                 var level = WanLevels.Get(i);
                 var label = level.Hard != 0 ? level.Stage + "难" : level.Stage.ToString();
                 var button = WanUi.Button(content, sprite, font, label, 32, color, () =>

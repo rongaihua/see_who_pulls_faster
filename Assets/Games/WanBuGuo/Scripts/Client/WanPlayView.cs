@@ -2,7 +2,7 @@
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
 // Date: 2026-12-19
-// Desc: 玩不过你啊局内。点箭头离开，长按看方向，提示和辅助线免费
+// Desc: 玩不过你啊局内。黑铅笔箭头，点一下滑出，挡住就撞回去
 //---
 
 using System.Collections.Generic;
@@ -18,35 +18,33 @@ namespace WanBuGuo.Client
     public sealed class WanPlayView : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler, IScrollHandler
     {
 
-        private static readonly Color[] Palette =
-        {
-            new Color(0.18f, 0.45f, 0.86f),
-            new Color(0.86f, 0.42f, 0.18f),
-            new Color(0.22f, 0.62f, 0.38f),
-            new Color(0.72f, 0.28f, 0.55f),
-            new Color(0.20f, 0.20f, 0.22f),
-            new Color(0.85f, 0.65f, 0.18f)
-        };
-
         private WanEntry mEntry;
         private int mEpoch;
         private RectTransform mBoard;
         private RectTransform mWorld;
         private Text mStatus;
         private Text mTimer;
+        private Text mComboText;
+        private Image mComboPic;
         private Image[] mHearts;
         private Image mGuideIcon;
-        private readonly Dictionary<int, List<Image>> mSnakeViews = new Dictionary<int, List<Image>>();
+        private readonly Dictionary<int, SnakeView> mSnakeViews = new Dictionary<int, SnakeView>();
+        private readonly List<SnakeAnim> mAnims = new List<SnakeAnim>();
         private readonly List<Image> mMarks = new List<Image>();
+        private readonly List<HoleView> mHoles = new List<HoleView>();
+        private readonly List<Image> mPortals = new List<Image>();
         private readonly List<int> mRay = new List<int>(64);
         private readonly List<Image> mRayViews = new List<Image>();
+        private readonly List<Vector2> mPath = new List<Vector2>(64);
         private float mCell = 28f;
         private float mTime;
         private int mHeartsLeft;
         private int mCombo;
+        private float mComboUntil;
         private bool mGuide;
         private bool mPaused;
         private bool mEnded;
+        private bool mWinPending;
         private int mPressSnake = -1;
         private float mPressTime;
         private bool mHolding;
@@ -54,6 +52,9 @@ namespace WanBuGuo.Client
         private Vector2 mWorldStart;
         private bool mDragged;
         private float mPinch;
+        private float mHoleClock;
+        private int mHintSnake = -1;
+        private float mHintUntil;
 
         /// <summary>搭界面并画出这一关。</summary>
         public void Init(WanEntry entry)
@@ -68,40 +69,60 @@ namespace WanBuGuo.Client
             var font = entry.Font;
             var sprite = entry.Art.Button != null ? entry.Art.Button : entry.Pixel;
 
-            var title = WanUi.Label(root, font, "第 " + level.Stage + " 关" + (level.Hard != 0 ? "  困难" : ""), 40);
-            WanUi.Place(title.rectTransform, 0f, 880f, 700f, 50f);
+            var title = WanUi.Label(root, font, "第 " + level.Stage + " 关" + (level.Hard != 0 ? "  困难" : ""), 42);
+            WanUi.Place(title.rectTransform, 0f, 880f, 700f, 52f);
 
             mHearts = new Image[level.Hearts];
             for (var i = 0; i < mHearts.Length; i++)
             {
                 var heart = WanUi.Picture(root, entry.Art.Heart != null ? entry.Art.Heart : entry.Pixel,
                     entry.Art.Heart != null ? Color.white : new Color(0.86f, 0.28f, 0.32f));
-                WanUi.Place(heart.rectTransform, -420f + i * 56f, 810f, 48f, 48f);
+                WanUi.Place(heart.rectTransform, -430f + i * 58f, 812f, 50f, 50f);
                 mHearts[i] = heart;
+            }
+
+            if (entry.Art.TimeBg != null)
+            {
+                var timeBg = WanUi.Picture(root, entry.Art.TimeBg, Color.white, false);
+                WanUi.Place(timeBg.rectTransform, 340f, 812f, 210f, 56f);
             }
 
             if (entry.Art.Clock != null)
             {
                 var clock = WanUi.Picture(root, entry.Art.Clock, Color.white);
-                WanUi.Place(clock.rectTransform, 300f, 810f, 44f, 44f);
+                WanUi.Place(clock.rectTransform, 268f, 812f, 42f, 42f);
             }
 
-            mTimer = WanUi.Label(root, font, FormatTime(mTime), 36);
-            WanUi.Place(mTimer.rectTransform, 400f, 810f, 140f, 46f);
+            mTimer = WanUi.Label(root, font, FormatTime(mTime), 34);
+            mTimer.color = new Color(0.28f, 0.26f, 0.24f);
+            WanUi.Place(mTimer.rectTransform, 360f, 812f, 140f, 46f);
 
             mStatus = WanUi.Label(root, font, "点箭头移动", 28);
-            mStatus.color = new Color(0.40f, 0.36f, 0.30f);
-            WanUi.Place(mStatus.rectTransform, 0f, 750f, 800f, 40f);
+            mStatus.color = new Color(0.42f, 0.38f, 0.32f);
+            WanUi.Place(mStatus.rectTransform, 0f, 748f, 800f, 40f);
 
-            var boardGo = new GameObject("Board", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            if (entry.Art.Combo != null)
+            {
+                mComboPic = WanUi.Picture(root, entry.Art.Combo, Color.white);
+                WanUi.Place(mComboPic.rectTransform, -40f, 690f, 160f, 56f);
+                mComboPic.enabled = false;
+            }
+
+            mComboText = WanUi.Label(root, font, string.Empty, 40);
+            mComboText.color = new Color(0.92f, 0.42f, 0.18f);
+            WanUi.Place(mComboText.rectTransform, 90f, 690f, 120f, 50f);
+
+            var boardGo = new GameObject("Board", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
+                typeof(RectMask2D));
             boardGo.transform.SetParent(root, false);
             mBoard = (RectTransform)boardGo.transform;
-            WanUi.Place(mBoard, 0f, -20f, 1000f, 1280f);
+            WanUi.Place(mBoard, 0f, -30f, 1000f, 1280f);
             var boardImage = boardGo.GetComponent<Image>();
             boardImage.sprite = entry.Art.Board != null ? entry.Art.Board : entry.Pixel;
             boardImage.color = entry.Art.Board != null ? Color.white : new Color(0.976f, 0.976f, 0.906f, 1f);
             boardImage.raycastTarget = true;
             boardImage.type = Image.Type.Simple;
+            boardImage.preserveAspect = false;
             var relay = boardGo.AddComponent<WanPlayRelay>();
             relay.Bind(this);
 
@@ -114,35 +135,54 @@ namespace WanBuGuo.Client
             FitBoard(level);
             DrawBoard(level);
 
-            var hint = WanUi.Button(root, sprite, font, "提示", 32, new Color(0.95f, 0.86f, 0.55f), UseHint);
-            WanUi.Place((RectTransform)hint.transform, -300f, -820f, 200f, 84f);
-            if (entry.Art.Hint != null)
-            {
-                var hintIcon = WanUi.Picture(hint.transform, entry.Art.Hint, Color.white);
-                WanUi.Place(hintIcon.rectTransform, -62f, 0f, 48f, 48f);
-            }
+            MakeTool(root, font, -280f, "提示", entry.Art.Hint, UseHint);
+            var guide = MakeTool(root, font, 0f, "辅助线", entry.Art.GuideOff, ToggleGuide);
+            mGuideIcon = guide;
+            MakeTool(root, font, 280f, "暂停", entry.Art.Settings, TogglePause);
 
-            var guide = WanUi.Button(root, sprite, font, "辅助线", 32, new Color(0.78f, 0.88f, 0.95f), ToggleGuide);
-            WanUi.Place((RectTransform)guide.transform, -70f, -820f, 200f, 84f);
-            mGuideIcon = null;
-            if (entry.Art.GuideOff != null)
-            {
-                mGuideIcon = WanUi.Picture(guide.transform, entry.Art.GuideOff, Color.white);
-                WanUi.Place(mGuideIcon.rectTransform, -62f, 0f, 48f, 48f);
-            }
-            var pause = WanUi.Button(root, sprite, font, "暂停", 32, new Color(0.90f, 0.88f, 0.82f), TogglePause);
-            WanUi.Place((RectTransform)pause.transform, 160f, -820f, 180f, 84f);
-            var home = WanUi.Button(root, sprite, font, "主页", 32, new Color(0.90f, 0.88f, 0.82f), () =>
+            var home = WanUi.Button(root, sprite, font, "主页", 30, Color.white, () =>
             {
                 entry.Audio.Click();
                 entry.ShowHome();
             });
-            WanUi.Place((RectTransform)home.transform, 370f, -820f, 160f, 84f);
+            WanUi.Place((RectTransform)home.transform, 0f, -880f, 220f, 72f);
+        }
+
+        private Image MakeTool(RectTransform root, Font font, float x, string title, Sprite icon, UnityEngine.Events.UnityAction click)
+        {
+            var bgSprite = mEntry.Art.ToolBg != null ? mEntry.Art.ToolBg : mEntry.Pixel;
+            var go = new GameObject(title, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+            go.transform.SetParent(root, false);
+            var bg = go.GetComponent<Image>();
+            bg.sprite = bgSprite;
+            bg.color = Color.white;
+            bg.preserveAspect = true;
+            var button = go.GetComponent<Button>();
+            button.targetGraphic = bg;
+            button.onClick.AddListener(click);
+            WanUi.Place((RectTransform)go.transform, x, -800f, 118f, 118f);
+            Image iconImage = null;
+            if (icon != null)
+            {
+                iconImage = WanUi.Picture(go.transform, icon, Color.white);
+                WanUi.Place(iconImage.rectTransform, 0f, 8f, 62f, 62f);
+            }
+
+            var label = WanUi.Label(go.transform, font, title, 22);
+            WanUi.Place(label.rectTransform, 0f, -78f, 140f, 32f);
+            return iconImage;
         }
 
         private void Update()
         {
-            if (mEntry == null || mEntry.Epoch != mEpoch || mPaused || mEnded)
+            if (mEntry == null || mEntry.Epoch != mEpoch)
+            {
+                return;
+            }
+
+            TickAnims();
+            TickIdle();
+            if (mPaused || mEnded)
             {
                 return;
             }
@@ -160,9 +200,20 @@ namespace WanBuGuo.Client
                 return;
             }
 
+            if (mComboPic != null && mComboPic.enabled && Time.unscaledTime > mComboUntil)
+            {
+                mComboPic.enabled = false;
+                mComboText.text = string.Empty;
+            }
+
+            if (mHintSnake >= 0 && Time.unscaledTime > mHintUntil)
+            {
+                mHintSnake = -1;
+            }
+
             if (mHolding && mPressSnake >= 0 && Time.unscaledTime - mPressTime >= 0.35f)
             {
-                ShowRay(mPressSnake);
+                ShowRay(mPressSnake, new Color(0.95f, 0.55f, 0.20f, 0.9f));
                 mHolding = false;
             }
 
@@ -181,6 +232,12 @@ namespace WanBuGuo.Client
             else
             {
                 mPinch = 0f;
+            }
+
+            if (mWinPending && mAnims.Count == 0)
+            {
+                mWinPending = false;
+                End(true, "胜利");
             }
         }
 
@@ -212,7 +269,10 @@ namespace WanBuGuo.Client
             {
                 mDragged = true;
                 mHolding = false;
-                ClearRay();
+                if (!mGuide)
+                {
+                    ClearRay();
+                }
             }
 
             mWorld.anchoredPosition = mWorldStart + (eventData.position - mDragStart);
@@ -222,7 +282,11 @@ namespace WanBuGuo.Client
         public void OnPointerUp(PointerEventData eventData)
         {
             mHolding = false;
-            ClearRay();
+            if (!mGuide)
+            {
+                ClearRay();
+            }
+
             if (mPaused || mEnded || mDragged || mPressSnake < 0)
             {
                 mPressSnake = -1;
@@ -242,17 +306,40 @@ namespace WanBuGuo.Client
         private void Tap(int snake)
         {
             var board = mEntry.Board;
-            if (!board.Alive(snake))
+            if (!board.Alive(snake) || IsBusy(snake))
             {
                 return;
             }
 
-            if (board.TryExit(snake))
+            mRay.Clear();
+            var can = board.TraceRay(snake, mRay);
+            if (can)
             {
+                var cells = new List<int>(board.Cells(snake));
+                var ray = new List<int>(mRay);
+                var giant = board.IsGiant(snake);
+                if (!board.TryExit(snake))
+                {
+                    return;
+                }
+
                 mCombo++;
-                mEntry.Audio.Move();
+                if (giant)
+                {
+                    mEntry.Audio.GiantMove();
+                }
+                else if (board.Left == 0)
+                {
+                    mEntry.Audio.KeyMove();
+                }
+                else
+                {
+                    mEntry.Audio.Move();
+                }
+
                 mEntry.Audio.Combo(mCombo);
-                RemoveSnakeView(snake);
+                ShowCombo();
+                StartSlide(snake, cells, ray, giant);
                 RefreshMarks();
                 if (mGuide)
                 {
@@ -262,7 +349,7 @@ namespace WanBuGuo.Client
                 mStatus.text = "剩余 " + board.Left;
                 if (board.Left == 0)
                 {
-                    End(true, "胜利");
+                    mWinPending = true;
                 }
             }
             else
@@ -271,6 +358,7 @@ namespace WanBuGuo.Client
                 mHeartsLeft--;
                 mEntry.Audio.Error();
                 RefreshHearts();
+                StartCrash(snake);
                 mStatus.text = "前面挡住了";
                 if (mHeartsLeft <= 0)
                 {
@@ -294,7 +382,9 @@ namespace WanBuGuo.Client
                 return;
             }
 
-            ShowRay(hint);
+            mHintSnake = hint;
+            mHintUntil = Time.unscaledTime + 1.4f;
+            ShowRay(hint, new Color(0.25f, 0.55f, 0.92f, 0.9f));
             mStatus.text = "提示：这一条可以走";
         }
 
@@ -353,45 +443,57 @@ namespace WanBuGuo.Client
             WanUi.Stretch((RectTransform)mask.transform);
             var image = mask.GetComponent<Image>();
             image.sprite = mEntry.Pixel;
-            image.color = new Color(0f, 0f, 0f, 0.40f);
+            image.color = new Color(0f, 0f, 0f, 0.45f);
             var sprite = mEntry.Art.Button != null ? mEntry.Art.Button : mEntry.Pixel;
             if (win && mHeartsLeft >= mEntry.Board.Level.Hearts && mEntry.Art.ResultPerfect != null)
             {
                 var perfect = WanUi.Picture(mask.transform, mEntry.Art.ResultPerfect, Color.white);
-                WanUi.Place(perfect.rectTransform, 0f, 180f, 520f, 120f);
+                WanUi.Place(perfect.rectTransform, 0f, 220f, 560f, 140f);
             }
             else
             {
+                Sprite badge = null;
+                if (!win)
+                {
+                    badge = text.IndexOf("时间") >= 0 ? mEntry.Art.ResultClock : mEntry.Art.ResultHeart;
+                }
+
+                if (badge != null)
+                {
+                    var pic = WanUi.Picture(mask.transform, badge, Color.white);
+                    WanUi.Place(pic.rectTransform, 0f, 240f, 160f, 160f);
+                }
+
                 var title = WanUi.Label(mask.transform, mEntry.Font, win ? "胜利" : text, 56);
                 title.color = Color.white;
-                WanUi.Place(title.rectTransform, 0f, 160f, 600f, 70f);
+                WanUi.Place(title.rectTransform, 0f, 120f, 600f, 70f);
             }
 
             if (win && mEntry.HasNext())
             {
-                var next = WanUi.Button(mask.transform, sprite, mEntry.Font, "下一关", 36, new Color(0.95f, 0.78f, 0.42f),
+                var next = WanUi.Button(mask.transform, sprite, mEntry.Font, "下一关", 36, Color.white,
                     () =>
                     {
                         mEntry.Audio.Click();
                         mEntry.StartLevel(mEntry.Index + 1);
                     });
-                WanUi.Place((RectTransform)next.transform, 0f, 40f, 360f, 84f);
+                WanUi.Place((RectTransform)next.transform, 0f, 20f, 360f, 84f);
             }
 
-            var again = WanUi.Button(mask.transform, sprite, mEntry.Font, "重玩本关", 36, new Color(0.90f, 0.88f, 0.82f),
+            var again = WanUi.Button(mask.transform, sprite, mEntry.Font, "重玩本关", 36, Color.white,
                 () =>
                 {
                     mEntry.Audio.Click();
                     mEntry.Restart();
                 });
-            WanUi.Place((RectTransform)again.transform, 0f, -60f, 360f, 84f);
-            var home = WanUi.Button(mask.transform, sprite, mEntry.Font, "返回主页", 36, new Color(0.90f, 0.88f, 0.82f),
+            WanUi.Place((RectTransform)again.transform, 0f, -80f, 360f, 84f);
+            var home = WanUi.Button(mask.transform, sprite, mEntry.Font, "返回主页", 36, Color.white,
                 () =>
                 {
                     mEntry.Audio.Click();
                     mEntry.ShowHome();
                 });
-            WanUi.Place((RectTransform)home.transform, 0f, -160f, 360f, 84f);
+            WanUi.Place((RectTransform)home.transform, 0f, -180f, 360f, 84f);
         }
 
         private void FitBoard(WanLevel level)
@@ -413,7 +515,7 @@ namespace WanBuGuo.Client
                 {
                     var dot = WanUi.Picture(mWorld, mEntry.Art.Dot != null ? mEntry.Art.Dot : mEntry.Pixel,
                         mEntry.Art.Dot != null ? Color.white : new Color(0.75f, 0.72f, 0.64f));
-                    PlaceCell(dot.rectTransform, x, y, mCell * 0.28f);
+                    PlaceCell(dot.rectTransform, x, y, mCell * 0.22f);
                 }
             }
 
@@ -428,60 +530,349 @@ namespace WanBuGuo.Client
         {
             var board = mEntry.Board;
             var cells = board.Cells(snake);
-            var views = new List<Image>(cells.Count);
-            var color = Palette[snake % Palette.Length];
-            var giant = board.IsGiant(snake);
-            for (var i = cells.Count - 1; i >= 0; i--)
-            {
-                var cell = cells[i];
-                var x = cell % board.Level.Width;
-                var y = cell / board.Level.Width;
-                Sprite sprite;
-                float angle;
-                if (i == 0)
-                {
-                    sprite = giant && mEntry.Art.Giant != null ? mEntry.Art.Giant :
-                        (mEntry.Art.Head != null ? mEntry.Art.Head : mEntry.Pixel);
-                    WanPath.Face(cells, board.Level.Width, out var dx, out var dy);
-                    angle = Angle(dx, dy);
-                }
-                else
-                {
-                    sprite = mEntry.Art.Body != null ? mEntry.Art.Body : mEntry.Pixel;
-                    var prev = cells[i - 1];
-                    var dx = prev % board.Level.Width - x;
-                    var dy = prev / board.Level.Width - y;
-                    angle = Angle(dx, dy) - 90f;
-                }
-
-                var image = WanUi.Picture(mWorld, sprite, sprite == mEntry.Pixel ? color : Color.white);
-                if (sprite != mEntry.Pixel)
-                {
-                    image.color = color;
-                }
-
-                var size = giant ? mCell * 1.15f : mCell * 0.92f;
-                PlaceCell(image.rectTransform, x, y, size);
-                image.rectTransform.localEulerAngles = new Vector3(0f, 0f, angle);
-                views.Add(image);
-            }
-
-            mSnakeViews[snake] = views;
+            var view = BuildSnake(snake, cells, board.IsGiant(snake), false);
+            mSnakeViews[snake] = view;
         }
 
-        private void RemoveSnakeView(int snake)
+        private SnakeView BuildSnake(int snake, List<int> cells, bool giant, bool red)
         {
-            if (!mSnakeViews.TryGetValue(snake, out var views))
+            var view = new SnakeView();
+            view.Snake = snake;
+            view.Giant = giant;
+            view.Points = new List<Vector2>(cells.Count);
+            var width = mEntry.Board.Level.Width;
+            for (var i = cells.Count - 1; i >= 0; i--)
+            {
+                view.Points.Add(CellPos(cells[i] % width, cells[i] / width));
+            }
+
+            var bodySprite = red
+                ? (mEntry.Art.BodyRed != null ? mEntry.Art.BodyRed : mEntry.Art.Body)
+                : mEntry.Art.Body;
+            var headSprite = HeadSprite(snake, giant, red);
+            var thick = giant ? mCell * 0.78f : mCell * 0.56f;
+            for (var i = 0; i < view.Points.Count - 1; i++)
+            {
+                var image = WanUi.Picture(mWorld, bodySprite != null ? bodySprite : mEntry.Pixel,
+                    bodySprite != null ? Color.white : Color.black, false);
+                view.Bodies.Add(image);
+            }
+
+            for (var i = 1; i < view.Points.Count - 1; i++)
+            {
+                var dotSprite = mEntry.Art.SnakeDot != null ? mEntry.Art.SnakeDot : bodySprite;
+                var image = WanUi.Picture(mWorld, dotSprite != null ? dotSprite : mEntry.Pixel,
+                    dotSprite != null ? Color.white : Color.black);
+                view.Dots.Add(image);
+            }
+
+            view.Head = WanUi.Picture(mWorld, headSprite != null ? headSprite : mEntry.Pixel,
+                headSprite != null ? Color.white : Color.black);
+            LayoutSnake(view, view.Points, thick);
+            return view;
+        }
+
+        private Sprite HeadSprite(int snake, bool giant, bool red)
+        {
+            if (red && mEntry.Art.HeadRed != null)
+            {
+                return mEntry.Art.HeadRed;
+            }
+
+            if (giant && mEntry.Art.Giant != null)
+            {
+                return mEntry.Art.Giant;
+            }
+
+            if (snake % 3 == 1 && mEntry.Art.HeadB != null)
+            {
+                return mEntry.Art.HeadB;
+            }
+
+            if (snake % 3 == 2 && mEntry.Art.HeadC != null)
+            {
+                return mEntry.Art.HeadC;
+            }
+
+            return mEntry.Art.Head;
+        }
+
+        private void LayoutSnake(SnakeView view, List<Vector2> points, float thick)
+        {
+            if (points.Count < 2)
             {
                 return;
             }
 
-            for (var i = 0; i < views.Count; i++)
+            for (var i = 0; i < view.Bodies.Count && i < points.Count - 1; i++)
             {
-                Destroy(views[i].gameObject);
+                PlaceSegment(view.Bodies[i].rectTransform, points[i], points[i + 1], thick);
             }
 
-            mSnakeViews.Remove(snake);
+            for (var i = 0; i < view.Dots.Count && i + 1 < points.Count - 1; i++)
+            {
+                WanUi.Place(view.Dots[i].rectTransform, points[i + 1].x, points[i + 1].y, thick * 1.05f, thick * 1.05f);
+            }
+
+            var head = points[points.Count - 1];
+            var neck = points[points.Count - 2];
+            var dx = head.x - neck.x;
+            var dy = head.y - neck.y;
+            var size = view.Giant ? mCell * 1.22f : mCell * 0.96f;
+            if (mHintSnake == view.Snake)
+            {
+                size *= 1.08f + 0.06f * Mathf.Sin(Time.unscaledTime * 10f);
+            }
+
+            WanUi.Place(view.Head.rectTransform, head.x, head.y, size, size);
+            view.Head.rectTransform.localEulerAngles = new Vector3(0f, 0f, AngleVec(dx, dy));
+        }
+
+        private void PlaceSegment(RectTransform rect, Vector2 a, Vector2 b, float thick)
+        {
+            var mid = (a + b) * 0.5f;
+            var delta = b - a;
+            var len = delta.magnitude + thick * 0.35f;
+            WanUi.Place(rect, mid.x, mid.y, len, thick);
+            rect.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+        }
+
+        private void StartSlide(int snake, List<int> cells, List<int> ray, bool giant)
+        {
+            if (!mSnakeViews.TryGetValue(snake, out var view))
+            {
+                view = BuildSnake(snake, cells, giant, false);
+            }
+            else
+            {
+                mSnakeViews.Remove(snake);
+            }
+
+            BuildPath(cells, ray, mPath);
+            var anim = new SnakeAnim();
+            anim.View = view;
+            anim.Path = new List<Vector2>(mPath);
+            anim.Count = view.Points.Count;
+            anim.Slide = true;
+            anim.Duration = Mathf.Clamp(0.07f * (ray.Count + cells.Count + 2), 0.28f, 0.95f);
+            mAnims.Add(anim);
+        }
+
+        private void StartCrash(int snake)
+        {
+            if (!mSnakeViews.TryGetValue(snake, out var view) || IsBusy(snake))
+            {
+                return;
+            }
+
+            Recolor(view, true);
+            var anim = new SnakeAnim();
+            anim.View = view;
+            anim.Crash = true;
+            anim.Count = view.Points.Count;
+            anim.Home = new List<Vector2>(view.Points);
+            anim.Duration = 0.32f;
+            WanPath.Face(mEntry.Board.Cells(snake), mEntry.Board.Level.Width, out var dx, out var dy);
+            anim.Lunge = new Vector2(dx, dy) * (mCell * 0.42f);
+            mAnims.Add(anim);
+        }
+
+        private void Recolor(SnakeView view, bool red)
+        {
+            var body = red
+                ? (mEntry.Art.BodyRed != null ? mEntry.Art.BodyRed : mEntry.Art.Body)
+                : mEntry.Art.Body;
+            var head = HeadSprite(view.Snake, view.Giant, red);
+            if (body != null)
+            {
+                for (var i = 0; i < view.Bodies.Count; i++)
+                {
+                    view.Bodies[i].sprite = body;
+                    view.Bodies[i].color = Color.white;
+                }
+            }
+
+            if (head != null)
+            {
+                view.Head.sprite = head;
+                view.Head.color = Color.white;
+            }
+        }
+
+        private void BuildPath(List<int> cells, List<int> ray, List<Vector2> path)
+        {
+            path.Clear();
+            var width = mEntry.Board.Level.Width;
+            var height = mEntry.Board.Level.Height;
+            for (var i = cells.Count - 1; i >= 0; i--)
+            {
+                path.Add(CellPos(cells[i] % width, cells[i] / width));
+            }
+
+            for (var i = 0; i < ray.Count; i++)
+            {
+                path.Add(CellPos(ray[i] % width, ray[i] / width));
+            }
+
+            WanPath.Face(cells, width, out var dx, out var dy);
+            var last = path[path.Count - 1];
+            var extra = cells.Count + 2;
+            for (var i = 1; i <= extra; i++)
+            {
+                path.Add(last + new Vector2(dx, dy) * (mCell * i));
+            }
+
+            if (ray.Count == 0)
+            {
+                var head = cells[0];
+                var x = head % width + dx;
+                var y = head / width + dy;
+                path.Add(CellPos(x, y));
+            }
+        }
+
+        private void TickAnims()
+        {
+            for (var i = mAnims.Count - 1; i >= 0; i--)
+            {
+                var anim = mAnims[i];
+                anim.Time += Time.deltaTime;
+                var t = Mathf.Clamp01(anim.Time / anim.Duration);
+                if (anim.Slide)
+                {
+                    SampleSlide(anim, t);
+                    if (t >= 1f)
+                    {
+                        DestroySnake(anim.View);
+                        mAnims.RemoveAt(i);
+                    }
+                }
+                else if (anim.Crash)
+                {
+                    SampleCrash(anim, t);
+                    if (t >= 1f)
+                    {
+                        Recolor(anim.View, false);
+                        LayoutSnake(anim.View, anim.Home, anim.View.Giant ? mCell * 0.78f : mCell * 0.56f);
+                        mAnims.RemoveAt(i);
+                    }
+                }
+            }
+        }
+
+        private void SampleSlide(SnakeAnim anim, float t)
+        {
+            var path = anim.Path;
+            var count = anim.Count;
+            var travel = (path.Count - count) * t;
+            var thick = anim.View.Giant ? mCell * 0.78f : mCell * 0.56f;
+            anim.View.Points.Clear();
+            for (var i = 0; i < count; i++)
+            {
+                anim.View.Points.Add(SamplePath(path, i + travel));
+            }
+
+            LayoutSnake(anim.View, anim.View.Points, thick);
+        }
+
+        private void SampleCrash(SnakeAnim anim, float t)
+        {
+            var wave = t < 0.45f ? t / 0.45f : 1f - (t - 0.45f) / 0.55f;
+            var thick = anim.View.Giant ? mCell * 0.78f : mCell * 0.56f;
+            anim.View.Points.Clear();
+            for (var i = 0; i < anim.Home.Count; i++)
+            {
+                var push = i == anim.Home.Count - 1 ? 1f : 0.35f;
+                anim.View.Points.Add(anim.Home[i] + anim.Lunge * (wave * push));
+            }
+
+            LayoutSnake(anim.View, anim.View.Points, thick);
+        }
+
+        private static Vector2 SamplePath(List<Vector2> path, float index)
+        {
+            if (path.Count == 0)
+            {
+                return Vector2.zero;
+            }
+
+            if (index <= 0f)
+            {
+                return path[0];
+            }
+
+            var last = path.Count - 1;
+            if (index >= last)
+            {
+                return path[last];
+            }
+
+            var i = Mathf.FloorToInt(index);
+            var f = index - i;
+            return Vector2.Lerp(path[i], path[i + 1], f);
+        }
+
+        private void TickIdle()
+        {
+            mHoleClock += Time.deltaTime;
+            var frame = Mathf.FloorToInt(mHoleClock / 0.12f) % 4;
+            var pulse = 0.92f + 0.08f * Mathf.Sin(Time.unscaledTime * 3.2f);
+            for (var i = 0; i < mHoles.Count; i++)
+            {
+                var hole = mHoles[i];
+                if (hole.Swirl != null && mEntry.Art.HoleFrames[frame] != null)
+                {
+                    hole.Swirl.sprite = mEntry.Art.HoleFrames[frame];
+                    hole.Swirl.rectTransform.localEulerAngles = new Vector3(0f, 0f, mHoleClock * 40f);
+                }
+
+                if (hole.Glow != null)
+                {
+                    hole.Glow.rectTransform.localScale = new Vector3(pulse, pulse, 1f);
+                }
+            }
+
+            var portalPulse = 1f + 0.06f * Mathf.Sin(Time.unscaledTime * 4.4f);
+            for (var i = 0; i < mPortals.Count; i++)
+            {
+                mPortals[i].rectTransform.localScale = new Vector3(portalPulse, portalPulse, 1f);
+            }
+
+            if (mHintSnake >= 0 && mSnakeViews.TryGetValue(mHintSnake, out var hintView))
+            {
+                LayoutSnake(hintView, hintView.Points, hintView.Giant ? mCell * 0.78f : mCell * 0.56f);
+            }
+        }
+
+        private void DestroySnake(SnakeView view)
+        {
+            for (var i = 0; i < view.Bodies.Count; i++)
+            {
+                Destroy(view.Bodies[i].gameObject);
+            }
+
+            for (var i = 0; i < view.Dots.Count; i++)
+            {
+                Destroy(view.Dots[i].gameObject);
+            }
+
+            if (view.Head != null)
+            {
+                Destroy(view.Head.gameObject);
+            }
+        }
+
+        private bool IsBusy(int snake)
+        {
+            for (var i = 0; i < mAnims.Count; i++)
+            {
+                if (mAnims[i].Crash && mAnims[i].View.Snake == snake)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void RefreshMarks()
@@ -492,6 +883,8 @@ namespace WanBuGuo.Client
             }
 
             mMarks.Clear();
+            mHoles.Clear();
+            mPortals.Clear();
             var board = mEntry.Board;
             var level = board.Level;
             for (var i = 0; i < level.BlockIndex.Count; i++)
@@ -501,12 +894,22 @@ namespace WanBuGuo.Client
                     continue;
                 }
 
-                AddMark(level.BlockIndex[i], mEntry.Art.Block, new Color(0.55f, 0.38f, 0.22f), left.ToString());
+                Sprite sprite = mEntry.Art.Block;
+                if (left <= 1 && mEntry.Art.BlockGlow != null)
+                {
+                    sprite = mEntry.Art.BlockGlow;
+                }
+                else if (left <= 2 && mEntry.Art.BlockRed != null)
+                {
+                    sprite = mEntry.Art.BlockRed;
+                }
+
+                AddMark(level.BlockIndex[i], sprite, new Color(0.22f, 0.22f, 0.24f), left.ToString(), mCell * 0.86f);
             }
 
             for (var i = 0; i < level.Holes.Count; i++)
             {
-                AddMark(level.Holes[i], mEntry.Art.Hole, new Color(0.12f, 0.12f, 0.14f), string.Empty);
+                AddHole(level.Holes[i]);
             }
 
             for (var i = 0; i < level.Pipes.Count; i++)
@@ -516,57 +919,99 @@ namespace WanBuGuo.Client
                     continue;
                 }
 
-                var path = level.Pipes[i];
-                for (var c = 0; c < path.Length; c++)
-                {
-                    AddMark(path[c], mEntry.Art.Pipe, new Color(0.35f, 0.55f, 0.78f), string.Empty);
-                }
+                AddPipe(level.Pipes[i]);
             }
 
             for (var i = 0; i < level.PortalA.Count; i++)
             {
-                AddMark(level.PortalA[i], mEntry.Art.Portal, new Color(0.55f, 0.32f, 0.78f), string.Empty);
-                AddMark(level.PortalB[i], mEntry.Art.PortalB != null ? mEntry.Art.PortalB : mEntry.Art.Portal,
-                    new Color(0.55f, 0.32f, 0.78f), string.Empty);
+                AddPortal(level.PortalA[i], mEntry.Art.Portal);
+                AddPortal(level.PortalB[i], mEntry.Art.PortalB != null ? mEntry.Art.PortalB : mEntry.Art.Portal);
             }
         }
 
-        private void AddMark(int cell, Sprite sprite, Color color, string text)
+        private void AddHole(int cell)
+        {
+            var x = cell % mEntry.Board.Level.Width;
+            var y = cell / mEntry.Board.Level.Width;
+            var hole = new HoleView();
+            if (mEntry.Art.HoleGlow != null)
+            {
+                hole.Glow = WanUi.Picture(mWorld, mEntry.Art.HoleGlow, Color.white);
+                PlaceCell(hole.Glow.rectTransform, x, y, mCell * 1.15f);
+                mMarks.Add(hole.Glow);
+            }
+
+            var swirl = mEntry.Art.HoleFrames[0] != null ? mEntry.Art.HoleFrames[0] : mEntry.Art.Hole;
+            hole.Swirl = WanUi.Picture(mWorld, swirl != null ? swirl : mEntry.Pixel,
+                swirl != null ? Color.white : new Color(0.18f, 0.08f, 0.28f));
+            PlaceCell(hole.Swirl.rectTransform, x, y, mCell * 0.92f);
+            mMarks.Add(hole.Swirl);
+            mHoles.Add(hole);
+        }
+
+        private void AddPipe(int[] path)
+        {
+            var width = mEntry.Board.Level.Width;
+            for (var c = 0; c < path.Length; c++)
+            {
+                var cell = path[c];
+                var x = cell % width;
+                var y = cell / width;
+                var prev = c > 0 ? path[c - 1] : cell;
+                var next = c + 1 < path.Length ? path[c + 1] : cell;
+                var dx1 = c > 0 ? x - prev % width : next % width - x;
+                var dy1 = c > 0 ? y - prev / width : next / width - y;
+                var dx2 = c + 1 < path.Length ? next % width - x : dx1;
+                var dy2 = c + 1 < path.Length ? next / width - y : dy1;
+                var turn = c > 0 && c + 1 < path.Length && (dx1 != dx2 || dy1 != dy2);
+                var sprite = turn
+                    ? (mEntry.Art.PipeL != null ? mEntry.Art.PipeL : mEntry.Art.Pipe)
+                    : mEntry.Art.Pipe;
+                var image = WanUi.Picture(mWorld, sprite != null ? sprite : mEntry.Pixel,
+                    sprite != null ? Color.white : new Color(0.35f, 0.55f, 0.78f));
+                PlaceCell(image.rectTransform, x, y, mCell * 0.92f);
+                image.rectTransform.localEulerAngles = new Vector3(0f, 0f, PipeAngle(dx1, dy1, dx2, dy2, turn));
+                mMarks.Add(image);
+            }
+        }
+
+        private void AddPortal(int cell, Sprite sprite)
+        {
+            var image = WanUi.Picture(mWorld, sprite != null ? sprite : mEntry.Pixel,
+                sprite != null ? Color.white : new Color(0.55f, 0.32f, 0.78f));
+            var x = cell % mEntry.Board.Level.Width;
+            var y = cell / mEntry.Board.Level.Width;
+            PlaceCell(image.rectTransform, x, y, mCell * 0.95f);
+            mMarks.Add(image);
+            mPortals.Add(image);
+        }
+
+        private void AddMark(int cell, Sprite sprite, Color color, string text, float size)
         {
             var image = WanUi.Picture(mWorld, sprite != null ? sprite : mEntry.Pixel,
                 sprite != null ? Color.white : color);
             var x = cell % mEntry.Board.Level.Width;
             var y = cell / mEntry.Board.Level.Width;
-            PlaceCell(image.rectTransform, x, y, mCell * 0.7f);
+            PlaceCell(image.rectTransform, x, y, size);
             mMarks.Add(image);
             if (!string.IsNullOrEmpty(text))
             {
-                var label = WanUi.Label(image.transform, mEntry.Font, text, 18);
+                var label = WanUi.Label(image.transform, mEntry.Font, text, Mathf.Max(14, Mathf.RoundToInt(mCell * 0.42f)));
                 label.color = Color.white;
                 WanUi.Stretch(label.rectTransform);
             }
         }
 
-        private void ShowRay(int snake)
+        private void ShowRay(int snake, Color color)
         {
-            ClearRay();
-            if (!mEntry.Board.TraceRay(snake, mRay))
+            if (!mGuide)
             {
-                mEntry.Board.CanExit(snake);
+                ClearRay();
             }
 
-            // 挡住时也把已经走出的格子画出来
             mRay.Clear();
             TraceAny(snake, mRay);
-            for (var i = 0; i < mRay.Count; i++)
-            {
-                var image = WanUi.Picture(mWorld, mEntry.Art.Dot != null ? mEntry.Art.Dot : mEntry.Pixel,
-                    mEntry.Art.Dot != null ? new Color(0.95f, 0.55f, 0.20f, 0.85f) : new Color(0.95f, 0.55f, 0.20f, 0.55f));
-                var cell = mRay[i];
-                PlaceCell(image.rectTransform, cell % mEntry.Board.Level.Width, cell / mEntry.Board.Level.Width,
-                    mCell * 0.35f);
-                mRayViews.Add(image);
-            }
+            DrawRay(mRay, color, mCell * 0.28f);
         }
 
         private void DrawGuide()
@@ -582,14 +1027,20 @@ namespace WanBuGuo.Client
 
                 mRay.Clear();
                 TraceAny(s, mRay);
-                for (var i = 0; i < mRay.Count; i++)
-                {
-                    var image = WanUi.Picture(mWorld, mEntry.Art.Dot != null ? mEntry.Art.Dot : mEntry.Pixel,
-                        mEntry.Art.Dot != null ? new Color(0.30f, 0.55f, 0.85f, 0.55f) : new Color(0.30f, 0.55f, 0.85f, 0.28f));
-                    var cell = mRay[i];
-                    PlaceCell(image.rectTransform, cell % board.Level.Width, cell / board.Level.Width, mCell * 0.22f);
-                    mRayViews.Add(image);
-                }
+                DrawRay(mRay, new Color(0.55f, 0.55f, 0.55f, 0.7f), mCell * 0.16f);
+            }
+        }
+
+        private void DrawRay(List<int> ray, Color color, float size)
+        {
+            var mark = mEntry.Art.ArrowMark;
+            for (var i = 0; i < ray.Count; i++)
+            {
+                var sprite = mark != null ? mark : (mEntry.Art.Dot != null ? mEntry.Art.Dot : mEntry.Pixel);
+                var image = WanUi.Picture(mWorld, sprite, mark != null ? color : color);
+                var cell = ray[i];
+                PlaceCell(image.rectTransform, cell % mEntry.Board.Level.Width, cell / mEntry.Board.Level.Width, size);
+                mRayViews.Add(image);
             }
         }
 
@@ -654,12 +1105,18 @@ namespace WanBuGuo.Client
             return mEntry.Board.SnakeAt(y * level.Width + x);
         }
 
-        private void PlaceCell(RectTransform rect, int x, int y, float size)
+        private Vector2 CellPos(int x, int y)
         {
             var level = mEntry.Board.Level;
             var px = (x + 0.5f - level.Width * 0.5f) * mCell;
             var py = (y + 0.5f - level.Height * 0.5f) * mCell;
-            WanUi.Place(rect, px, py, size, size);
+            return new Vector2(px, py);
+        }
+
+        private void PlaceCell(RectTransform rect, int x, int y, float size)
+        {
+            var pos = CellPos(x, y);
+            WanUi.Place(rect, pos.x, pos.y, size, size);
         }
 
         private void Zoom(float factor)
@@ -686,44 +1143,60 @@ namespace WanBuGuo.Client
             }
         }
 
-        private static float Angle(int dx, int dy)
+        private void ShowCombo()
         {
-            if (dx == 0 && dy > 0)
+            if (mCombo < 2)
+            {
+                return;
+            }
+
+            if (mComboPic != null)
+            {
+                mComboPic.enabled = true;
+            }
+
+            mComboText.text = "x" + mCombo;
+            mComboUntil = Time.unscaledTime + 0.9f;
+        }
+
+        private static float PipeAngle(int dx1, int dy1, int dx2, int dy2, bool turn)
+        {
+            if (!turn)
+            {
+                if (dx1 != 0)
+                {
+                    return 0f;
+                }
+
+                return 90f;
+            }
+
+            if ((dx1 > 0 && dy2 > 0) || (dy1 < 0 && dx2 < 0))
             {
                 return 0f;
             }
 
-            if (dx > 0 && dy == 0)
-            {
-                return -90f;
-            }
-
-            if (dx == 0 && dy < 0)
-            {
-                return 180f;
-            }
-
-            if (dx < 0 && dy == 0)
+            if ((dx1 > 0 && dy2 < 0) || (dy1 > 0 && dx2 < 0))
             {
                 return 90f;
             }
 
-            if (dx > 0 && dy > 0)
+            if ((dx1 < 0 && dy2 < 0) || (dy1 > 0 && dx2 > 0))
             {
-                return -45f;
+                return 180f;
             }
 
-            if (dx < 0 && dy > 0)
+            return -90f;
+        }
+
+        private static float AngleVec(float dx, float dy)
+        {
+            if (Mathf.Abs(dx) < 0.01f && Mathf.Abs(dy) < 0.01f)
             {
-                return 45f;
+                return 0f;
             }
 
-            if (dx > 0 && dy < 0)
-            {
-                return -135f;
-            }
-
-            return 135f;
+            return Mathf.Atan2(dy, dx) * Mathf.Rad2Deg - 90f;
         }
 
         private static string FormatTime(float seconds)
@@ -732,6 +1205,35 @@ namespace WanBuGuo.Client
             var m = total / 60;
             var s = total % 60;
             return m + ":" + (s < 10 ? "0" : "") + s;
+        }
+
+        private sealed class SnakeView
+        {
+            public int Snake;
+            public bool Giant;
+            public Image Head;
+            public readonly List<Image> Bodies = new List<Image>();
+            public readonly List<Image> Dots = new List<Image>();
+            public List<Vector2> Points;
+        }
+
+        private sealed class SnakeAnim
+        {
+            public SnakeView View;
+            public List<Vector2> Path;
+            public List<Vector2> Home;
+            public Vector2 Lunge;
+            public int Count;
+            public float Time;
+            public float Duration;
+            public bool Slide;
+            public bool Crash;
+        }
+
+        private sealed class HoleView
+        {
+            public Image Glow;
+            public Image Swirl;
         }
     }
 

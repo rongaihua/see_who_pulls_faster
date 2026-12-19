@@ -72,7 +72,15 @@ ART_MAP = {
     "Prefab/GameZone/GameSnakeZone/PencilSnake/箭头36x36_4": "head.png",
     "Prefab/GameZone/GameSnakeZone/PencilSnake/箭头36x36_4深": "head_dark.png",
     "Prefab/GameZone/GameSnakeZone/PencilSnake/箭头36x36_4 红": "head_red.png",
+    "Prefab/GameZone/GameSnakeZone/PencilSnake/箭头36x36_5": "head_b.png",
+    "Prefab/GameZone/GameSnakeZone/PencilSnake/箭头36x36_6": "head_c.png",
     "Prefab/GameZone/GameSnakeZone/PencilSnake/点": "snake_dot.png",
+    "Resource/Images/浅色的时间底": "time_bg.png",
+    "Resource/Images/玩法界面_蓝道具底": "tool_blue.png",
+    "Resource/Images/圈圈": "circle.png",
+    "Resource/Images/道具数量底": "count_bg.png",
+    "Resource/Images/箭头符号1": "arrow_mark.png",
+    "Resource/Images/箭头符号2": "arrow_mark2.png",
 }
 
 AUDIO_MAP = {
@@ -455,12 +463,25 @@ def extract_art() -> None:
 
 def crop_obstacles(folder: str, cfg: dict) -> int:
     """从原作 Spine 图集裁出木桩、黑洞、管道和传送门。"""
+    # Spine 图集 xy 从左上角起。System.Drawing 也是左上角，不要再按底边换算。
     crops = (
         ("Resource/Spine/阻碍方块/skeleton/texture", "block.png", 2, 2, 80, 80, False),
+        ("Resource/Spine/阻碍方块/skeleton/texture", "block_glow.png", 84, 2, 80, 80, False),
+        ("Resource/Spine/阻碍方块/skeleton/texture", "block_red.png", 166, 2, 80, 80, False),
         ("Resource/Spine/黑洞/skeleton/texture", "hole.png", 313, 48, 88, 88, False),
+        ("Resource/Spine/黑洞/skeleton/texture", "hole_0.png", 403, 73, 67, 63, False),
+        ("Resource/Spine/黑洞/skeleton/texture", "hole_1.png", 224, 38, 87, 98, False),
+        ("Resource/Spine/黑洞/skeleton/texture", "hole_2.png", 313, 48, 88, 88, False),
+        ("Resource/Spine/黑洞/skeleton/texture", "hole_3.png", 132, 38, 90, 98, False),
+        ("Resource/Spine/黑洞/skeleton/texture", "hole_glow.png", 2, 7, 128, 129, False),
         ("Resource/Spine/水管/skeleton/texture", "pipe.png", 2, 59, 106, 84, False),
+        ("Resource/Spine/水管/skeleton/texture", "pipe_l.png", 68, 2, 55, 55, False),
+        ("Resource/Spine/水管/skeleton/texture", "pipe_u.png", 2, 7, 64, 50, False),
         ("Resource/Spine/新机制_传送门/skeleton/texture", "portal.png", 158, 103, 26, 36, False),
         ("Resource/Spine/新机制_传送门/skeleton/texture", "portal_b.png", 2, 5, 36, 26, True),
+        ("Resource/Spine/新机制_传送门/skeleton/texture", "portal_glow.png", 2, 33, 42, 52, False),
+        ("Resource/Spine/新机制_传送门/skeleton/texture", "portal_b_glow.png", 2, 87, 42, 52, False),
+        ("Resource/Spine/新机制_传送门/skeleton/texture", "portal_frame.png", 126, 57, 30, 40, False),
     )
     by_name = {info[0]: int(key) for key, info in cfg["paths"].items()}
     copied = 0
