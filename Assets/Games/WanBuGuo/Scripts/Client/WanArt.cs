@@ -68,6 +68,9 @@ namespace WanBuGuo.Client
         /// <summary>设置。</summary>
         public Sprite Settings;
 
+        /// <summary>浅色设置。</summary>
+        public Sprite SettingsLight;
+
         /// <summary>时钟。</summary>
         public Sprite Clock;
 
@@ -128,6 +131,120 @@ namespace WanBuGuo.Client
         /// <summary>失败钟。</summary>
         public Sprite ResultClock;
 
+        /// <summary>结算底。</summary>
+        public Sprite ResultBg;
+
+        /// <summary>胜利奖杯。</summary>
+        public Sprite ResultTrophy;
+
+        /// <summary>带箭头的胜利奖杯。</summary>
+        public Sprite ResultTrophy2;
+
+        /// <summary>奖杯光。</summary>
+        public Sprite ResultTrophyGlow;
+
+        /// <summary>结算星星。</summary>
+        public Sprite ResultStar;
+
+        /// <summary>没点亮的星星。</summary>
+        public Sprite ResultStarOff;
+
+        /// <summary>新纪录。</summary>
+        public Sprite ResultRecord;
+
+        /// <summary>正确率。</summary>
+        public Sprite ResultAccuracy;
+
+        /// <summary>碰撞次数。</summary>
+        public Sprite ResultCrash;
+
+        /// <summary>提示次数。</summary>
+        public Sprite ResultHint;
+
+        /// <summary>物品底。</summary>
+        public Sprite ResultItemBg;
+
+        /// <summary>撒花。</summary>
+        public Sprite ResultConfetti;
+
+        /// <summary>结算时间底。</summary>
+        public Sprite ResultTimeBg;
+
+        /// <summary>极限踩点。</summary>
+        public Sprite ResultClose;
+
+        /// <summary>过关点赞。</summary>
+        public Sprite ResultLike;
+
+        /// <summary>过关小星。</summary>
+        public Sprite ResultLikeStar;
+
+        /// <summary>失败大心。</summary>
+        public Sprite RebornHeart;
+
+        /// <summary>失败大钟。</summary>
+        public Sprite RebornTime;
+
+        /// <summary>裂开的心。</summary>
+        public Sprite HeartBreak;
+
+        /// <summary>烟花星。</summary>
+        public Sprite FireworkStar;
+
+        /// <summary>黄色烟花星。</summary>
+        public Sprite FireworkStarYellow;
+
+        /// <summary>光球。</summary>
+        public Sprite GlowBall;
+
+        /// <summary>光晕。</summary>
+        public Sprite GlowFade;
+
+        /// <summary>深色时间底。</summary>
+        public Sprite TimeBgDark;
+
+        /// <summary>深色时钟。</summary>
+        public Sprite ClockDark;
+
+        /// <summary>深色按钮。</summary>
+        public Sprite ButtonDark;
+
+        /// <summary>深色设置。</summary>
+        public Sprite SettingsDark;
+
+        /// <summary>蓝道具底。</summary>
+        public Sprite ToolBlue;
+
+        /// <summary>道具数量底。</summary>
+        public Sprite CountBg;
+
+        /// <summary>问号。</summary>
+        public Sprite Help;
+
+        /// <summary>深色问号。</summary>
+        public Sprite HelpDark;
+
+        /// <summary>提示示意图。</summary>
+        public Sprite HintDemo;
+
+        /// <summary>画线示意图。</summary>
+        public Sprite GuideDemo;
+
+        /// <summary>放大缩小底。</summary>
+        public Sprite ZoomBg;
+
+        /// <summary>放大缩小条。</summary>
+        public Sprite ZoomTrack;
+
+        /// <summary>放大缩小滑块。</summary>
+        public Sprite ZoomHandle;
+
+        /// <summary>放大。</summary>
+        public Sprite ZoomPlus;
+
+        /// <summary>缩小。</summary>
+        public Sprite ZoomMinus;
+
         /// <summary>连击字。</summary>
         public Sprite Combo;
 
@@ -167,6 +284,7 @@ namespace WanBuGuo.Client
             GuideOn = LoadSprite("guide_on");
             GuideOff = LoadSprite("guide_off");
             Settings = LoadSprite("settings");
+            SettingsLight = LoadSprite("settings_light");
             Clock = LoadSprite("clock");
             TimeBg = LoadSprite("time_bg");
             Logo = LoadSprite("logo");
@@ -205,6 +323,54 @@ namespace WanBuGuo.Client
             ResultPerfect = LoadSprite("result_perfect");
             ResultHeart = LoadSprite("result_heart");
             ResultClock = LoadSprite("result_clock");
+            ResultBg = LoadSprite("result_bg");
+            ResultTrophy = LoadSprite("result_trophy");
+            ResultTrophy2 = LoadSprite("result_trophy2");
+            ResultTrophyGlow = LoadSprite("result_trophy_glow");
+            ResultStar = LoadSprite("result_star");
+            ResultStarOff = LoadSprite("result_star_off");
+            ResultRecord = LoadSprite("result_record");
+            ResultAccuracy = LoadSprite("result_accuracy");
+            ResultCrash = LoadSprite("result_crash");
+            ResultHint = LoadSprite("result_hint");
+            ResultItemBg = LoadSprite("result_item_bg");
+            ResultConfetti = LoadSprite("result_confetti");
+            ResultTimeBg = LoadSprite("result_time_bg");
+            ResultClose = LoadSprite("result_close");
+            ResultLike = LoadSprite("result_like1");
+            ResultLikeStar = LoadSprite("result_like2");
+            RebornHeart = LoadSprite("reborn_heart");
+            RebornTime = LoadSprite("reborn_time");
+            HeartBreak = LoadSprite("heart_break");
+            FireworkStar = LoadSprite("firework_star");
+            FireworkStarYellow = LoadSprite("firework_star_yellow");
+            GlowBall = LoadSprite("glow_ball");
+            GlowFade = LoadSprite("glow_fade");
+            TimeBgDark = LoadSprite("time_bg_dark");
+            ClockDark = LoadSprite("clock_dark");
+            ButtonDark = LoadSprite("btn_dark1");
+            if (ButtonDark == null)
+            {
+                ButtonDark = LoadSprite("btn_dark");
+            }
+
+            SettingsDark = LoadSprite("settings_dark");
+            ToolBlue = LoadSprite("tool_blue");
+            CountBg = LoadSprite("count_bg");
+            Help = LoadSprite("help");
+            HelpDark = LoadSprite("help2");
+            HintDemo = LoadSprite("hint_demo");
+            GuideDemo = LoadSprite("guide_demo");
+            ZoomBg = LoadSprite("zoom_bg");
+            ZoomTrack = LoadSprite("zoom_size");
+            if (ZoomTrack == null)
+            {
+                ZoomTrack = LoadSprite("zoom_track");
+            }
+
+            ZoomHandle = LoadSprite("zoom_handle");
+            ZoomPlus = LoadSprite("zoom_plus");
+            ZoomMinus = LoadSprite("zoom_minus");
             Combo = LoadSprite("combo");
         }
 

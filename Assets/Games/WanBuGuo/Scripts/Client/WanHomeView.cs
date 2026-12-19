@@ -63,9 +63,10 @@ namespace WanBuGuo.Client
             BuildList(root, font, sprite);
 
             var settings = WanUi.Button(root, sprite, font, "设置", 34, Color.white, ShowSettings);
-            if (entry.Art.Settings != null)
+            var settingsIconSprite = entry.Art.SettingsLight != null ? entry.Art.SettingsLight : entry.Art.Settings;
+            if (settingsIconSprite != null)
             {
-                var settingsIcon = WanUi.Picture(settings.transform, entry.Art.Settings, Color.white);
+                var settingsIcon = WanUi.Picture(settings.transform, settingsIconSprite, Color.white);
                 WanUi.Place(settingsIcon.rectTransform, -90f, 0f, 40f, 40f);
             }
             WanUi.Place((RectTransform)settings.transform, -200f, -860f, 280f, 84f);
@@ -159,8 +160,9 @@ namespace WanBuGuo.Client
             image.sprite = mEntry.Pixel;
             image.color = new Color(0f, 0f, 0f, 0.45f);
 
-            var panel = WanUi.Picture(mask.transform, mEntry.Art.Button != null ? mEntry.Art.Button : mEntry.Pixel,
-                new Color(0.98f, 0.96f, 0.90f));
+            var panelSprite = mEntry.Art.ResultItemBg != null ? mEntry.Art.ResultItemBg : (mEntry.Art.Button != null ? mEntry.Art.Button : mEntry.Pixel);
+            var panel = WanUi.Picture(mask.transform, panelSprite,
+                mEntry.Art.ResultItemBg != null ? Color.white : new Color(0.98f, 0.96f, 0.90f));
             panel.raycastTarget = true;
             panel.preserveAspect = false;
             WanUi.Place(panel.rectTransform, 0f, 40f, 720f, 520f);

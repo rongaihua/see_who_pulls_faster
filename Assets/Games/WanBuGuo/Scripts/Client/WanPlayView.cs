@@ -24,10 +24,12 @@ namespace WanBuGuo.Client
         private RectTransform mWorld;
         private Text mStatus;
         private Text mTimer;
+        private Text mLeft;
         private Text mComboText;
         private Image mComboPic;
         private Image[] mHearts;
         private Image mGuideIcon;
+        private GameObject mHelp;
         private readonly Dictionary<int, SnakeView> mSnakeViews = new Dictionary<int, SnakeView>();
         private readonly List<SnakeAnim> mAnims = new List<SnakeAnim>();
         private readonly List<Image> mMarks = new List<Image>();
@@ -38,8 +40,13 @@ namespace WanBuGuo.Client
         private readonly List<Vector2> mPath = new List<Vector2>(64);
         private float mCell = 28f;
         private float mTime;
+        private float mTimeLimit;
         private int mHeartsLeft;
         private int mHeartMax;
+        private int mCrash;
+        private int mHintUsed;
+        private int mMoves;
+        private bool mFirstClear;
         private int mCombo;
         private float mComboUntil;
         private bool mGuide;
@@ -69,14 +76,22 @@ namespace WanBuGuo.Client
             var ease = !WanSave.IsCleared(entry.Index, WanLevels.Count);
             mHeartMax = ease ? level.Hearts * 3 : level.Hearts;
             mTime = ease ? level.TimeLimit * 3 : level.TimeLimit;
+            mTimeLimit = mTime;
             mHeartsLeft = mHeartMax;
+            mFirstClear = !WanSave.IsCleared(entry.Index, WanLevels.Count);
             var root = (RectTransform)transform;
             WanUi.Stretch(root);
             var font = entry.Font;
-            var sprite = entry.Art.Button != null ? entry.Art.Button : entry.Pixel;
+            var sprite = entry.Art.ButtonDark != null ? entry.Art.ButtonDark : (entry.Art.Button != null ? entry.Art.Button : entry.Pixel);
             var backdrop = WanUi.Picture(root, entry.Pixel, new Color(0.24f, 0.27f, 0.38f), false);
             backdrop.raycastTarget = false;
             WanUi.Stretch(backdrop.rectTransform);
+
+            if (entry.Art.Board != null)
+            {
+                var top = WanUi.Picture(root, entry.Art.Board, Color.white, false);
+                WanUi.Place(top.rectTransform, 0f, 860f, 1080f, 220f);
+            }
 
             var title = WanUi.Label(root, font, "关卡" + level.Stage + (level.Hard != 0 ? "  困难" : ""), 42);
             title.color = Color.white;
@@ -94,15 +109,17 @@ namespace WanBuGuo.Client
                 mHearts[i] = heart;
             }
 
-            if (entry.Art.TimeBg != null)
+            var timeBgSprite = entry.Art.TimeBgDark != null ? entry.Art.TimeBgDark : entry.Art.TimeBg;
+            if (timeBgSprite != null)
             {
-                var timeBg = WanUi.Picture(root, entry.Art.TimeBg, Color.white, false);
+                var timeBg = WanUi.Picture(root, timeBgSprite, Color.white, false);
                 WanUi.Place(timeBg.rectTransform, 340f, 812f, 210f, 56f);
             }
 
-            if (entry.Art.Clock != null)
+            var clockSprite = entry.Art.ClockDark != null ? entry.Art.ClockDark : entry.Art.Clock;
+            if (clockSprite != null)
             {
-                var clock = WanUi.Picture(root, entry.Art.Clock, Color.white);
+                var clock = WanUi.Picture(root, clockSprite, Color.white);
                 WanUi.Place(clock.rectTransform, 268f, 812f, 42f, 42f);
             }
 
@@ -110,20 +127,30 @@ namespace WanBuGuo.Client
             mTimer.color = Color.white;
             WanUi.Place(mTimer.rectTransform, 360f, 812f, 140f, 46f);
 
+            if (entry.Art.CountBg != null)
+            {
+                var countBg = WanUi.Picture(root, entry.Art.CountBg, Color.white);
+                WanUi.Place(countBg.rectTransform, -40f, 748f, 44f, 44f);
+            }
+
+            mLeft = WanUi.Label(root, font, "剩余 " + entry.Board.Left, 28);
+            mLeft.color = Color.white;
+            WanUi.Place(mLeft.rectTransform, 70f, 748f, 180f, 40f);
+
             mStatus = WanUi.Label(root, font, string.Empty, 28);
             mStatus.color = new Color(0.85f, 0.88f, 0.94f);
-            WanUi.Place(mStatus.rectTransform, 0f, 748f, 800f, 40f);
+            WanUi.Place(mStatus.rectTransform, 0f, 708f, 800f, 40f);
 
             if (entry.Art.Combo != null)
             {
                 mComboPic = WanUi.Picture(root, entry.Art.Combo, Color.white);
-                WanUi.Place(mComboPic.rectTransform, -40f, 690f, 160f, 56f);
+                WanUi.Place(mComboPic.rectTransform, -40f, 668f, 160f, 56f);
                 mComboPic.enabled = false;
             }
 
             mComboText = WanUi.Label(root, font, string.Empty, 40);
             mComboText.color = new Color(0.92f, 0.42f, 0.18f);
-            WanUi.Place(mComboText.rectTransform, 90f, 690f, 120f, 50f);
+            WanUi.Place(mComboText.rectTransform, 90f, 668f, 120f, 50f);
 
             var boardGo = new GameObject("Board", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
                 typeof(RectMask2D));
@@ -161,30 +188,52 @@ namespace WanBuGuo.Client
                 entry.ShowHome();
             });
             WanUi.Place((RectTransform)home.transform, 430f, 880f, 150f, 64f);
+
+            var helpSprite = entry.Art.HelpDark != null ? entry.Art.HelpDark : entry.Art.Help;
+            if (helpSprite != null)
+            {
+                var help = WanUi.Button(root, helpSprite, font, string.Empty, 22, Color.white, ToggleHelp);
+                WanUi.Place((RectTransform)help.transform, 430f, 748f, 64f, 64f);
+            }
         }
 
         private void BuildZoom(RectTransform root, Font font)
         {
-            var minus = WanUi.Button(root, mEntry.Pixel, font, "－", 36, new Color(0.35f, 0.40f, 0.52f), () => SetZoom(mWorld.localScale.x - 0.25f));
+            if (mEntry.Art.ZoomBg != null)
+            {
+                var zoomBg = WanUi.Picture(root, mEntry.Art.ZoomBg, Color.white, false);
+                WanUi.Place(zoomBg.rectTransform, 0f, -800f, 520f, 104f);
+            }
+
+            var minusSprite = mEntry.Art.ZoomMinus != null ? mEntry.Art.ZoomMinus : mEntry.Pixel;
+            var minus = WanUi.Button(root, minusSprite, font, mEntry.Art.ZoomMinus != null ? string.Empty : "－", 36,
+                mEntry.Art.ZoomMinus != null ? Color.white : new Color(0.35f, 0.40f, 0.52f),
+                () => SetZoom(mWorld.localScale.x - 0.25f));
             WanUi.Place((RectTransform)minus.transform, -210f, -800f, 64f, 64f);
-            var plus = WanUi.Button(root, mEntry.Pixel, font, "＋", 36, new Color(0.35f, 0.40f, 0.52f), () => SetZoom(mWorld.localScale.x + 0.25f));
+            var plusSprite = mEntry.Art.ZoomPlus != null ? mEntry.Art.ZoomPlus : mEntry.Pixel;
+            var plus = WanUi.Button(root, plusSprite, font, mEntry.Art.ZoomPlus != null ? string.Empty : "＋", 36,
+                mEntry.Art.ZoomPlus != null ? Color.white : new Color(0.35f, 0.40f, 0.52f),
+                () => SetZoom(mWorld.localScale.x + 0.25f));
             WanUi.Place((RectTransform)plus.transform, 210f, -800f, 64f, 64f);
 
             var go = new GameObject("Zoom", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Slider));
             go.transform.SetParent(root, false);
-            WanUi.Place((RectTransform)go.transform, 0f, -800f, 280f, 36f);
+            WanUi.Place((RectTransform)go.transform, 0f, -800f, 280f, 28f);
             var track = go.GetComponent<Image>();
-            track.sprite = mEntry.Pixel;
-            track.color = new Color(0.18f, 0.20f, 0.28f);
+            track.sprite = mEntry.Art.ZoomTrack != null ? mEntry.Art.ZoomTrack : mEntry.Pixel;
+            track.color = mEntry.Art.ZoomTrack != null ? Color.white : new Color(0.18f, 0.20f, 0.28f);
             track.raycastTarget = true;
+            track.type = Image.Type.Simple;
+            track.preserveAspect = false;
             var fillArea = new GameObject("Fill", typeof(RectTransform));
             fillArea.transform.SetParent(go.transform, false);
             WanUi.Stretch((RectTransform)fillArea.transform);
-            var fill = WanUi.Picture(fillArea.transform, mEntry.Pixel, new Color(0.45f, 0.82f, 0.72f), false);
+            var fill = WanUi.Picture(fillArea.transform, mEntry.Pixel, new Color(0.45f, 0.82f, 0.72f, 0.35f), false);
             WanUi.Stretch(fill.rectTransform);
-            var handle = WanUi.Picture(go.transform, mEntry.Pixel, Color.white, false);
+            var handleSprite = mEntry.Art.ZoomHandle != null ? mEntry.Art.ZoomHandle : mEntry.Pixel;
+            var handle = WanUi.Picture(go.transform, handleSprite, Color.white, false);
             handle.raycastTarget = true;
-            WanUi.Place(handle.rectTransform, 0f, 0f, 28f, 28f);
+            WanUi.Place(handle.rectTransform, 0f, 0f, 38f, 38f);
             mZoom = go.GetComponent<Slider>();
             mZoom.targetGraphic = handle;
             mZoom.fillRect = fill.rectTransform;
@@ -198,7 +247,7 @@ namespace WanBuGuo.Client
 
         private Image MakeTool(RectTransform root, Font font, float x, string title, Sprite icon, UnityEngine.Events.UnityAction click)
         {
-            var bgSprite = mEntry.Art.ToolBg != null ? mEntry.Art.ToolBg : mEntry.Pixel;
+            var bgSprite = mEntry.Art.ToolBlue != null ? mEntry.Art.ToolBlue : (mEntry.Art.ToolBg != null ? mEntry.Art.ToolBg : mEntry.Pixel);
             var go = new GameObject(title, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
             go.transform.SetParent(root, false);
             var bg = go.GetComponent<Image>();
@@ -217,8 +266,56 @@ namespace WanBuGuo.Client
             }
 
             var label = WanUi.Label(go.transform, font, title, 22);
+            label.color = Color.white;
             WanUi.Place(label.rectTransform, 0f, -78f, 140f, 32f);
             return iconImage;
+        }
+
+        private void ToggleHelp()
+        {
+            mEntry.Audio.Click();
+            if (mHelp != null)
+            {
+                Destroy(mHelp);
+                mHelp = null;
+                return;
+            }
+
+            var root = (RectTransform)transform;
+            var mask = new GameObject("Help", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+            mask.transform.SetParent(root, false);
+            WanUi.Stretch((RectTransform)mask.transform);
+            var image = mask.GetComponent<Image>();
+            image.sprite = mEntry.Pixel;
+            image.color = new Color(0f, 0f, 0f, 0.55f);
+            mask.GetComponent<Button>().onClick.AddListener(ToggleHelp);
+            mHelp = mask;
+
+            var panelSprite = mEntry.Art.ResultItemBg != null ? mEntry.Art.ResultItemBg : (mEntry.Art.ResultBg != null ? mEntry.Art.ResultBg : mEntry.Pixel);
+            var panel = WanUi.Picture(mask.transform, panelSprite, Color.white, false);
+            panel.raycastTarget = true;
+            WanUi.Place(panel.rectTransform, 0f, 40f, 760f, 760f);
+
+            var title = WanUi.Label(panel.transform, mEntry.Font, "玩法", 44);
+            WanUi.Place(title.rectTransform, 0f, 300f, 400f, 56f);
+
+            if (mEntry.Art.HintDemo != null)
+            {
+                var hint = WanUi.Picture(panel.transform, mEntry.Art.HintDemo, Color.white);
+                WanUi.Place(hint.rectTransform, 0f, 140f, 280f, 220f);
+            }
+
+            var hintText = WanUi.Label(panel.transform, mEntry.Font, "提示会标出一条现在能走的箭头", 28);
+            WanUi.Place(hintText.rectTransform, 0f, 10f, 640f, 40f);
+
+            if (mEntry.Art.GuideDemo != null)
+            {
+                var guide = WanUi.Picture(panel.transform, mEntry.Art.GuideDemo, Color.white);
+                WanUi.Place(guide.rectTransform, 0f, -140f, 280f, 220f);
+            }
+
+            var guideText = WanUi.Label(panel.transform, mEntry.Font, "辅助线画出各条箭头的前方", 28);
+            WanUi.Place(guideText.rectTransform, 0f, -280f, 640f, 40f);
         }
 
         private void Update()
@@ -381,6 +478,7 @@ namespace WanBuGuo.Client
                 }
 
                 mCombo++;
+                mMoves++;
                 if (giant)
                 {
                     mEntry.Audio.GiantMove();
@@ -403,6 +501,7 @@ namespace WanBuGuo.Client
                     DrawGuide();
                 }
 
+                RefreshLeft();
                 mStatus.text = "剩余 " + board.Left;
                 if (board.Left == 0)
                 {
@@ -412,6 +511,7 @@ namespace WanBuGuo.Client
             else
             {
                 mCombo = 0;
+                mCrash++;
                 mHeartsLeft--;
                 mEntry.Audio.Error();
                 RefreshHearts();
@@ -439,6 +539,7 @@ namespace WanBuGuo.Client
                 return;
             }
 
+            mHintUsed++;
             mHintSnake = hint;
             mHintUntil = Time.unscaledTime + 1.4f;
             ShowRay(hint, new Color(0.25f, 0.55f, 0.92f, 0.9f));
@@ -484,6 +585,7 @@ namespace WanBuGuo.Client
 
             mEnded = true;
             mStatus.text = text;
+            var firstClear = win && mFirstClear;
             if (win)
             {
                 mEntry.Audio.Win();
@@ -500,32 +602,126 @@ namespace WanBuGuo.Client
             WanUi.Stretch((RectTransform)mask.transform);
             var image = mask.GetComponent<Image>();
             image.sprite = mEntry.Pixel;
-            image.color = new Color(0f, 0f, 0f, 0.45f);
-            var sprite = mEntry.Art.Button != null ? mEntry.Art.Button : mEntry.Pixel;
-            if (win && mHeartsLeft >= mHeartMax && mEntry.Art.ResultPerfect != null)
+            image.color = new Color(0f, 0f, 0f, 0.55f);
+
+            if (win)
             {
-                var perfect = WanUi.Picture(mask.transform, mEntry.Art.ResultPerfect, Color.white);
-                WanUi.Place(perfect.rectTransform, 0f, 220f, 560f, 140f);
+                PlaceScatter(mask.transform);
+            }
+
+            var panelSprite = mEntry.Art.ResultBg != null ? mEntry.Art.ResultBg : (mEntry.Art.ResultItemBg != null ? mEntry.Art.ResultItemBg : mEntry.Pixel);
+            var panel = WanUi.Picture(mask.transform, panelSprite, mEntry.Art.ResultBg != null ? Color.white : new Color(0.93f, 0.95f, 0.98f), false);
+            panel.raycastTarget = true;
+            WanUi.Place(panel.rectTransform, 0f, 90f, 820f, 628f);
+
+            var closeCall = win && mTime <= Mathf.Max(15f, mTimeLimit * 0.1f);
+            var perfect = win && mHeartsLeft >= mHeartMax;
+            Sprite titleBadge = null;
+            if (perfect)
+            {
+                titleBadge = mEntry.Art.ResultPerfect;
+            }
+            else if (closeCall)
+            {
+                titleBadge = mEntry.Art.ResultClose;
+            }
+
+            if (titleBadge != null)
+            {
+                var badge = WanUi.Picture(mask.transform, titleBadge, Color.white);
+                WanUi.Place(badge.rectTransform, 0f, 470f, 560f, 140f);
             }
             else
             {
-                Sprite badge = null;
-                if (!win)
-                {
-                    badge = text.IndexOf("时间") >= 0 ? mEntry.Art.ResultClock : mEntry.Art.ResultHeart;
-                }
-
-                if (badge != null)
-                {
-                    var pic = WanUi.Picture(mask.transform, badge, Color.white);
-                    WanUi.Place(pic.rectTransform, 0f, 240f, 160f, 160f);
-                }
-
-                var title = WanUi.Label(mask.transform, mEntry.Font, win ? "胜利" : text, 56);
+                var title = WanUi.Label(mask.transform, mEntry.Font, win ? "胜利" : text, 52);
                 title.color = Color.white;
-                WanUi.Place(title.rectTransform, 0f, 120f, 600f, 70f);
+                WanUi.Place(title.rectTransform, 0f, 470f, 600f, 64f);
             }
 
+            if (win && mEntry.Art.ResultTrophyGlow != null)
+            {
+                var glow = WanUi.Picture(panel.transform, mEntry.Art.ResultTrophyGlow, new Color(1f, 1f, 1f, 0.9f));
+                WanUi.Place(glow.rectTransform, 0f, 70f, 280f, 280f);
+            }
+            else if (win && mEntry.Art.GlowBall != null)
+            {
+                var glow = WanUi.Picture(panel.transform, mEntry.Art.GlowBall, Color.white);
+                WanUi.Place(glow.rectTransform, 0f, 70f, 260f, 260f);
+            }
+
+            Sprite center = null;
+            if (win)
+            {
+                center = perfect && mEntry.Art.ResultTrophy2 != null ? mEntry.Art.ResultTrophy2 : mEntry.Art.ResultTrophy;
+            }
+            else if (text.IndexOf("时间") >= 0)
+            {
+                center = mEntry.Art.RebornTime != null ? mEntry.Art.RebornTime : mEntry.Art.ResultClock;
+            }
+            else
+            {
+                center = mEntry.Art.RebornHeart != null ? mEntry.Art.RebornHeart : mEntry.Art.ResultHeart;
+            }
+
+            if (center != null)
+            {
+                var pic = WanUi.Picture(panel.transform, center, Color.white);
+                WanUi.Place(pic.rectTransform, 0f, 78f, win ? 250f : 180f, win ? 200f : 180f);
+            }
+
+            if (firstClear && mEntry.Art.ResultRecord != null)
+            {
+                var record = WanUi.Picture(panel.transform, mEntry.Art.ResultRecord, Color.white);
+                WanUi.Place(record.rectTransform, 250f, 210f, 150f, 56f);
+            }
+
+            if (win && mEntry.Art.ResultLike != null)
+            {
+                var like = WanUi.Picture(panel.transform, mEntry.Art.ResultLike, Color.white);
+                WanUi.Place(like.rectTransform, -250f, 200f, 78f, 74f);
+            }
+
+            var stars = 0;
+            if (win)
+            {
+                stars = perfect ? 3 : (mHeartsLeft * 2 >= mHeartMax ? 2 : 1);
+            }
+
+            for (var i = 0; i < 3; i++)
+            {
+                var on = i < stars;
+                var starSprite = on ? mEntry.Art.ResultStar : mEntry.Art.ResultStarOff;
+                if (starSprite == null)
+                {
+                    continue;
+                }
+
+                var star = WanUi.Picture(panel.transform, starSprite, Color.white);
+                WanUi.Place(star.rectTransform, (i - 1) * 92f, -168f, 64f, 62f);
+            }
+
+            var attempts = mMoves + mCrash;
+            var accuracy = attempts <= 0 ? 100 : Mathf.RoundToInt(100f * mMoves / attempts);
+            PlaceStat(panel.transform, -220f, -70f, mEntry.Art.ResultAccuracy, accuracy + "%");
+            PlaceStat(panel.transform, 0f, -70f, mEntry.Art.ResultCrash, mCrash.ToString());
+            PlaceStat(panel.transform, 220f, -70f, mEntry.Art.ResultHint, mHintUsed.ToString());
+
+            if (win)
+            {
+                var timeSprite = mEntry.Art.ResultTimeBg != null ? mEntry.Art.ResultTimeBg : mEntry.Art.TimeBgDark;
+                if (timeSprite != null)
+                {
+                    var timeBg = WanUi.Picture(panel.transform, timeSprite, Color.white, false);
+                    WanUi.Place(timeBg.rectTransform, 0f, 230f, 180f, 48f);
+                }
+
+                var leftTime = WanUi.Label(panel.transform, mEntry.Font, "剩余 " + FormatTime(mTime), 26);
+                leftTime.color = Color.white;
+                WanUi.Place(leftTime.rectTransform, 0f, 230f, 170f, 40f);
+            }
+
+            var sprite = mEntry.Art.Button != null ? mEntry.Art.Button : mEntry.Pixel;
+            var buttonY = win && mEntry.HasNext() ? -280f : -320f;
             if (win && mEntry.HasNext())
             {
                 var next = WanUi.Button(mask.transform, sprite, mEntry.Font, "下一关", 36, Color.white,
@@ -534,7 +730,8 @@ namespace WanBuGuo.Client
                         mEntry.Audio.Click();
                         mEntry.StartLevel(mEntry.Index + 1);
                     });
-                WanUi.Place((RectTransform)next.transform, 0f, 20f, 360f, 84f);
+                WanUi.Place((RectTransform)next.transform, 0f, buttonY, 360f, 84f);
+                buttonY -= 100f;
             }
 
             var again = WanUi.Button(mask.transform, sprite, mEntry.Font, "重玩本关", 36, Color.white,
@@ -543,14 +740,64 @@ namespace WanBuGuo.Client
                     mEntry.Audio.Click();
                     mEntry.Restart();
                 });
-            WanUi.Place((RectTransform)again.transform, 0f, -80f, 360f, 84f);
+            WanUi.Place((RectTransform)again.transform, 0f, buttonY, 360f, 84f);
             var home = WanUi.Button(mask.transform, sprite, mEntry.Font, "返回主页", 36, Color.white,
                 () =>
                 {
                     mEntry.Audio.Click();
                     mEntry.ShowHome();
                 });
-            WanUi.Place((RectTransform)home.transform, 0f, -180f, 360f, 84f);
+            WanUi.Place((RectTransform)home.transform, 0f, buttonY - 100f, 360f, 84f);
+        }
+
+        private void PlaceScatter(Transform parent)
+        {
+            var confetti = mEntry.Art.ResultConfetti;
+            if (confetti != null)
+            {
+                var left = WanUi.Picture(parent, confetti, Color.white);
+                WanUi.Place(left.rectTransform, -280f, 520f, 180f, 122f);
+                var right = WanUi.Picture(parent, confetti, Color.white);
+                WanUi.Place(right.rectTransform, 280f, 500f, 180f, 122f);
+                right.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
+            }
+
+            PlaceSpark(parent, mEntry.Art.FireworkStarYellow, -360f, 360f, 54f);
+            PlaceSpark(parent, mEntry.Art.FireworkStar, 350f, 340f, 48f);
+            PlaceSpark(parent, mEntry.Art.ResultLikeStar, -300f, 180f, 36f);
+            PlaceSpark(parent, mEntry.Art.GlowBall, 320f, 200f, 42f);
+            PlaceSpark(parent, mEntry.Art.GlowFade, 0f, 560f, 160f);
+        }
+
+        private static void PlaceSpark(Transform parent, Sprite sprite, float x, float y, float size)
+        {
+            if (sprite == null)
+            {
+                return;
+            }
+
+            var pic = WanUi.Picture(parent, sprite, Color.white);
+            WanUi.Place(pic.rectTransform, x, y, size, size);
+        }
+
+        private void PlaceStat(Transform parent, float x, float y, Sprite icon, string value)
+        {
+            if (icon != null)
+            {
+                var pic = WanUi.Picture(parent, icon, Color.white);
+                WanUi.Place(pic.rectTransform, x - 36f, y, 36f, 36f);
+            }
+
+            var label = WanUi.Label(parent, mEntry.Font, value, 28);
+            WanUi.Place(label.rectTransform, x + 28f, y, 90f, 36f);
+        }
+
+        private void RefreshLeft()
+        {
+            if (mLeft != null)
+            {
+                mLeft.text = "剩余 " + mEntry.Board.Left;
+            }
         }
 
         private void FitBoard(WanLevel level)
@@ -1264,8 +1511,9 @@ namespace WanBuGuo.Client
                 }
                 else
                 {
-                    mHearts[i].sprite = mEntry.Art.HeartOff != null ? mEntry.Art.HeartOff : mEntry.Pixel;
-                    mHearts[i].color = mEntry.Art.HeartOff != null ? Color.white : new Color(0.55f, 0.52f, 0.48f);
+                    var off = mEntry.Art.HeartBreak != null ? mEntry.Art.HeartBreak : mEntry.Art.HeartOff;
+                    mHearts[i].sprite = off != null ? off : mEntry.Pixel;
+                    mHearts[i].color = off != null ? Color.white : new Color(0.55f, 0.52f, 0.48f);
                 }
             }
         }
