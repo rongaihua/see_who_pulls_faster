@@ -39,6 +39,7 @@ namespace WanBuGuo.Client
         private float mCell = 28f;
         private float mTime;
         private int mHeartsLeft;
+        private int mHeartMax;
         private int mCombo;
         private float mComboUntil;
         private bool mGuide;
@@ -65,8 +66,10 @@ namespace WanBuGuo.Client
             mEntry = entry;
             mEpoch = entry.Epoch;
             var level = entry.Board.Level;
-            mTime = level.TimeLimit;
-            mHeartsLeft = level.Hearts;
+            var ease = !WanSave.IsCleared(entry.Index, WanLevels.Count);
+            mHeartMax = ease ? level.Hearts * 3 : level.Hearts;
+            mTime = ease ? level.TimeLimit * 3 : level.TimeLimit;
+            mHeartsLeft = mHeartMax;
             var root = (RectTransform)transform;
             WanUi.Stretch(root);
             var font = entry.Font;
@@ -79,12 +82,15 @@ namespace WanBuGuo.Client
             title.color = Color.white;
             WanUi.Place(title.rectTransform, 0f, 880f, 700f, 52f);
 
-            mHearts = new Image[level.Hearts];
+            mHearts = new Image[mHeartMax];
+            var heartSize = mHeartMax > 5 ? 36f : 50f;
+            var heartGap = mHeartMax > 5 ? 40f : 58f;
+            var heartStart = mHeartMax > 5 ? -500f : -430f;
             for (var i = 0; i < mHearts.Length; i++)
             {
                 var heart = WanUi.Picture(root, entry.Art.Heart != null ? entry.Art.Heart : entry.Pixel,
                     entry.Art.Heart != null ? Color.white : new Color(0.86f, 0.28f, 0.32f));
-                WanUi.Place(heart.rectTransform, -430f + i * 58f, 812f, 50f, 50f);
+                WanUi.Place(heart.rectTransform, heartStart + i * heartGap, 812f, heartSize, heartSize);
                 mHearts[i] = heart;
             }
 
@@ -496,7 +502,7 @@ namespace WanBuGuo.Client
             image.sprite = mEntry.Pixel;
             image.color = new Color(0f, 0f, 0f, 0.45f);
             var sprite = mEntry.Art.Button != null ? mEntry.Art.Button : mEntry.Pixel;
-            if (win && mHeartsLeft >= mEntry.Board.Level.Hearts && mEntry.Art.ResultPerfect != null)
+            if (win && mHeartsLeft >= mHeartMax && mEntry.Art.ResultPerfect != null)
             {
                 var perfect = WanUi.Picture(mask.transform, mEntry.Art.ResultPerfect, Color.white);
                 WanUi.Place(perfect.rectTransform, 0f, 220f, 560f, 140f);
