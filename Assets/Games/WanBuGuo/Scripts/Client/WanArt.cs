@@ -131,14 +131,14 @@ namespace WanBuGuo.Client
         /// <summary>读 Resources 里的图。</summary>
         public void Load()
         {
-            Head = LoadSprite("head");
-            HeadB = LoadSprite("head_b");
-            HeadC = LoadSprite("head_c");
+            Head = MakeTintable(LoadSprite("head"));
+            HeadB = MakeTintable(LoadSprite("head_b"));
+            HeadC = MakeTintable(LoadSprite("head_c"));
             HeadRed = LoadSprite("head_red");
-            Body = LoadSprite("body");
+            Body = MakeTintable(LoadSprite("body"));
             BodyRed = LoadSprite("body_red");
             SnakeDot = LoadSprite("snake_dot");
-            Giant = LoadSprite("giant");
+            Giant = MakeTintable(LoadSprite("giant"));
             Dot = LoadSprite("dot");
             ArrowMark = LoadSprite("arrow_mark");
             Heart = LoadSprite("heart_on");
@@ -207,6 +207,73 @@ namespace WanBuGuo.Client
         private static Sprite LoadSprite(string name)
         {
             return Resources.Load<Sprite>("WanBuGuo/Art/" + name);
+        }
+
+        /// <summary>黑箭头染不上色。把不透明像素改成白，整条才能跟着颜色走。</summary>
+        private static Sprite MakeTintable(Sprite src)
+        {
+            if (src == null || src.texture == null)
+            {
+                return src;
+            }
+
+            var srcTex = src.texture;
+            var width = srcTex.width;
+            var height = srcTex.height;
+            var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Bilinear;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            Color32[] pixels;
+            if (srcTex.isReadable)
+            {
+                pixels = srcTex.GetPixels32();
+            }
+            else
+            {
+                var rt = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32);
+                var prev = RenderTexture.active;
+                Graphics.Blit(srcTex, rt);
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0f, 0f, width, height), 0, 0);
+                RenderTexture.active = prev;
+                RenderTexture.ReleaseTemporary(rt);
+                pixels = tex.GetPixels32();
+            }
+            var dark = 0;
+            var light = 0;
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                if (pixels[i].a < 8)
+                {
+                    continue;
+                }
+
+                if (pixels[i].r + pixels[i].g + pixels[i].b < 40)
+                {
+                    dark++;
+                }
+                else
+                {
+                    light++;
+                }
+            }
+
+            if (dark > light)
+            {
+                for (var i = 0; i < pixels.Length; i++)
+                {
+                    pixels[i].r = 255;
+                    pixels[i].g = 255;
+                    pixels[i].b = 255;
+                }
+
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, false);
+            var rect = src.rect;
+            var pivot = new Vector2(src.pivot.x / rect.width, src.pivot.y / rect.height);
+            return Sprite.Create(tex, rect, pivot, src.pixelsPerUnit);
         }
     }
 }

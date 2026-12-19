@@ -21,7 +21,7 @@ namespace WanBuGuo.Editor
         /// <summary>导入规则版本。</summary>
         public override uint GetVersion()
         {
-            return 1;
+            return 2;
         }
 
         private void OnPreprocessTexture()
@@ -40,6 +40,7 @@ namespace WanBuGuo.Editor
             importer.alphaIsTransparency = true;
             importer.spritePixelsPerUnit = 100f;
             importer.maxTextureSize = 2048;
+            importer.isReadable = true;
         }
     }
 }
