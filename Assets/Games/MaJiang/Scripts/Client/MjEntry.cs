@@ -293,9 +293,18 @@ namespace MaJiang.Client
             mScreen = 3;
             var title = MjUi.Label(mHome.transform, mFont, mLan.IsHost ? "房间" : "等待开局", 64);
             MjUi.Place(title.rectTransform, 0f, 400f, 800f, 80f);
-            var ip = mLan.IsHost ? mLan.Address : "已经坐下";
+            var ip = mLan.IsHost ? "地址 " + mLan.Address : "已经坐下";
             var line = MjUi.Label(mHome.transform, mFont, ip, 32);
             MjUi.Place(line.rectTransform, 0f, 300f, 1000f, 44f);
+            if (mLan.IsHost)
+            {
+                var tipText = mLan.Address.StartsWith("127.")
+                    ? "没找到 WiFi 地址，先连上 WiFi 再建房"
+                    : "两台手机连同一个 WiFi，关掉 VPN；连不上多为路由器开了 AP 隔离";
+                var tip = MjUi.Label(mHome.transform, mFont, tipText, 24);
+                MjUi.Place(tip.rectTransform, 0f, 248f, 1500f, 36f);
+            }
+
             for (var seat = 0; seat < MjTile.SeatCount; seat++)
             {
                 var who = MjUi.Label(mHome.transform, mFont, mLan.SeatLine(seat), 32);

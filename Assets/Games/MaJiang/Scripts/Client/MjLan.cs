@@ -6,9 +6,6 @@
 //---
 
 using System;
-using System.Net;
-using System.Net.NetworkInformation;
-using System.Net.Sockets;
 using MaJiang.Common;
 using MyGame;
 
@@ -74,48 +71,7 @@ namespace MaJiang.Client
 
         public bool AllowAgain => IsHost && mTable != null && mTable.Phase == MjTable.PhaseOver;
 
-        /// <summary>本机局域网地址。没有就写回环。</summary>
-        public static string LocalIp()
-        {
-            try
-            {
-                var nics = NetworkInterface.GetAllNetworkInterfaces();
-                for (var i = 0; i < nics.Length; i++)
-                {
-                    var nic = nics[i];
-                    if (nic.OperationalStatus != OperationalStatus.Up ||
-                        nic.NetworkInterfaceType == NetworkInterfaceType.Loopback)
-                    {
-                        continue;
-                    }
-
-                    var addresses = nic.GetIPProperties().UnicastAddresses;
-                    for (var j = 0; j < addresses.Count; j++)
-                    {
-                        var address = addresses[j].Address;
-                        if (address.AddressFamily != AddressFamily.InterNetwork)
-                        {
-                            continue;
-                        }
-
-                        var text = address.ToString();
-                        if (text.StartsWith("169.254."))
-                        {
-                            continue;
-                        }
-
-                        return text;
-                    }
-                }
-            }
-            catch (Exception)
-            {
-            }
-
-            return "127.0.0.1";
-        }
-
-        public string Address => LocalIp() + ":" + MjWire.Port;
+        public string Address => LanAddress.LocalAddress(MjWire.Port);
 
         /// <summary>局面变了就刷新，房主掉线就结束。</summary>
         public void Bind(System.Random random, Action changed, Action<string> dead)
@@ -166,16 +122,7 @@ namespace MaJiang.Client
         /// <summary>连向房主。地址可以带端口。</summary>
         public bool Join(string text, string name)
         {
-            var ip = text == null ? "" : text.Trim();
-            var port = MjWire.Port;
-            var colon = ip.LastIndexOf(':');
-            if (colon > 0 && int.TryParse(ip.Substring(colon + 1), out var parsed) && parsed > 0 && parsed < 65536)
-            {
-                port = parsed;
-                ip = ip.Substring(0, colon).Trim();
-            }
-
-            if (ip.Length == 0)
+            if (!LanAddress.Parse(text, MjWire.Port, out var ip, out var port))
             {
                 Note = "先填房主的地址";
                 return false;
