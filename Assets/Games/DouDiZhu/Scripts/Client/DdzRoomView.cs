@@ -6,6 +6,7 @@
 //---
 
 using UnityEngine;
+using MyGame;
 
 namespace DouDiZhu.Client
 {
@@ -27,11 +28,16 @@ namespace DouDiZhu.Client
             var sprite = entry.Sprite;
             var title = DdzUi.Label(root, font, entry.IsHost ? "房间" : "等待开局", 64);
             DdzUi.Place(title.rectTransform, 0f, 400f, 800f, 80f);
-            var ip = DdzUi.Label(root, font, DdzEntry.LocalIp() + ":" + DouDiZhu.Common.DdzWire.Port, 32);
+            var address = LanAddress.LocalAddress(DouDiZhu.Common.DdzWire.Port);
+            var ip = DdzUi.Label(root, font, entry.IsHost ? "地址 " + address : "已经坐下", 32);
             DdzUi.Place(ip.rectTransform, 0f, 300f, 1000f, 44f);
-            if (!entry.IsHost)
+            if (entry.IsHost)
             {
-                ip.text = "已经坐下";
+                var tipText = address.StartsWith("127.")
+                    ? "没找到 WiFi 地址，先连上 WiFi 再建房"
+                    : "两台手机连同一个 WiFi，关掉 VPN；连不上多为路由器开了 AP 隔离";
+                var tip = DdzUi.Label(root, font, tipText, 22);
+                DdzUi.Place(tip.rectTransform, 0f, 240f, 1500f, 36f);
             }
 
             for (var seat = 0; seat < 3; seat++)

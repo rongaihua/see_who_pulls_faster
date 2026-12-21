@@ -6,8 +6,6 @@
 //---
 
 using System;
-using System.Net.NetworkInformation;
-using System.Net.Sockets;
 using System.Text;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -105,47 +103,6 @@ namespace DouDiZhu.Client
 
         /// <summary>这一手已经想了多久。牌桌不在这台机器上时是 0。</summary>
         public float TurnElapsed => mThink;
-
-        /// <summary>本机局域网地址。没有就写回环。</summary>
-        public static string LocalIp()
-        {
-            try
-            {
-                var nics = NetworkInterface.GetAllNetworkInterfaces();
-                for (var i = 0; i < nics.Length; i++)
-                {
-                    var nic = nics[i];
-                    if (nic.OperationalStatus != OperationalStatus.Up ||
-                        nic.NetworkInterfaceType == NetworkInterfaceType.Loopback)
-                    {
-                        continue;
-                    }
-
-                    var addresses = nic.GetIPProperties().UnicastAddresses;
-                    for (var j = 0; j < addresses.Count; j++)
-                    {
-                        var address = addresses[j].Address;
-                        if (address.AddressFamily != AddressFamily.InterNetwork)
-                        {
-                            continue;
-                        }
-
-                        var text = address.ToString();
-                        if (text.StartsWith("169.254."))
-                        {
-                            continue;
-                        }
-
-                        return text;
-                    }
-                }
-            }
-            catch (Exception)
-            {
-            }
-
-            return "127.0.0.1";
-        }
 
         /// <summary>房间里这一座怎么显示。</summary>
         public string SeatLine(int seat)
@@ -303,16 +260,7 @@ namespace DouDiZhu.Client
         /// <summary>连向房主。地址可以带端口。</summary>
         public void JoinRoom(string text)
         {
-            var ip = text == null ? "" : text.Trim();
-            var port = DdzWire.Port;
-            var colon = ip.LastIndexOf(':');
-            if (colon > 0 && int.TryParse(ip.Substring(colon + 1), out var parsed))
-            {
-                port = parsed;
-                ip = ip.Substring(0, colon);
-            }
-
-            if (ip.Length == 0)
+            if (!LanAddress.Parse(text, DdzWire.Port, out var ip, out var port))
             {
                 SetJoin("先填房主的地址");
                 return;
