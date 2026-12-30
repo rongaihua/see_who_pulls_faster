@@ -147,10 +147,7 @@ def main():
     built = [build_level(levels[n]) for n in sorted(levels)]
     out_path = os.path.join(assets_dir, "Games", "TiaoZhanXiaoChu", "Res", "Levels.bytes")
     size = write_pack(built, palette, out_path)
-    # 构建时 Resources 里的副本负责兜底（Res/ 走 ResMgr，打包后读不到）
-    res_path = os.path.join(assets_dir, "Games", "TiaoZhanXiaoChu", "Resources", "Tzxc", "Levels.bytes")
-    write_pack(built, palette, res_path)
-    print("levels %d -> %s + %s (%.1f KB)" % (len(built), out_path, res_path, size / 1024.0))
+    print("levels %d -> %s (%.1f KB)" % (len(built), out_path, size / 1024.0))
     return 0
 
 

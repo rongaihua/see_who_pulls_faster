@@ -44,7 +44,7 @@ namespace LaoHuoGuo.Client
             HuoUi.Place(progress.rectTransform, 0f, 740f, 800f, 46f);
 
             var resume = HuoSave.ResumeIndex(HuoLevels.Count);
-            var stage = HuoLevels.Get(resume).Stage;
+            var stage = resume + 1;
             var startSprite = entry.Art.Start != null ? entry.Art.Start : entry.Pixel;
             var cont = HuoUi.Button(root, startSprite, font, entry.Art.Start != null ? string.Empty : "继续  第 " + stage + " 关",
                 40, entry.Art.Start != null ? Color.white : PlayColor, () =>
@@ -122,7 +122,7 @@ namespace LaoHuoGuo.Client
                 var unlocked = HuoSave.IsUnlocked(i);
                 var cleared = HuoSave.IsCleared(i, count);
                 var color = !unlocked ? LockedColor : (cleared ? ClearedColor : Color.white);
-                var button = HuoUi.Button(content, mEntry.Pixel, font, HuoLevels.Get(i).Stage.ToString(), 32, color, () =>
+                var button = HuoUi.Button(content, mEntry.Pixel, font, (i + 1).ToString(), 32, color, () =>
                 {
                     if (!HuoSave.IsUnlocked(index))
                     {

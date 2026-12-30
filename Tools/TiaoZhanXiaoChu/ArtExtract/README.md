@@ -76,8 +76,7 @@ python export_levels.py <解包后的 22 目录> <local/wx5ec96ed7ce300187> <工
 
 会同时写：
 
-- `Assets/Games/TiaoZhanXiaoChu/Res/Levels.bytes`（编辑器走 ResMgr）
-- `Assets/Games/TiaoZhanXiaoChu/Resources/Tzxc/Levels.bytes`（构建时兜底）
+- `Assets/Games/TiaoZhanXiaoChu/Res/Levels.bytes`（编辑器走 ResMgr，真机走资源包）
 
 关卡包里现在 830 关（1–50 离线 + 51 起线上清单），每关都校验“盒子总容量 == 像素总数”。
 

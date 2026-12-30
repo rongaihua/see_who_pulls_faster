@@ -612,17 +612,6 @@ namespace Tzxc.Client
             content.anchoredPosition = Vector2.zero;
             content.sizeDelta = new Vector2(0f, 0f);
 
-            var grid = content.gameObject.AddComponent<GridLayoutGroup>();
-            grid.cellSize = new Vector2(190f, 260f);
-            grid.spacing = new Vector2(14f, 16f);
-            grid.padding = new RectOffset(8, 8, 8, 8);
-            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            grid.constraintCount = 4;
-            grid.childAlignment = TextAnchor.UpperCenter;
-
-            var fitter = content.gameObject.AddComponent<ContentSizeFitter>();
-            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
             scroll.viewport = viewport;
             scroll.content = content;
 
@@ -632,67 +621,8 @@ namespace Tzxc.Client
                 return;
             }
 
-            var palette = TzxcGameEntry.Pack.PaletteRgb;
-            for (var i = 0; i < levels.Count; i++)
-            {
-                var level = levels[i];
-                var unlocked = mEntry.IsLevelUnlocked(i);
-                var cleared = TzxcPlayerData.Cleared.Contains(level.Number);
-                var item = TzxcUi.Image("Level" + level.Number, content, "land",
-                    unlocked ? new Color(1f, 0.95f, 0.86f) : new Color(0.72f, 0.68f, 0.64f));
-                item.raycastTarget = true;
-
-                var button = item.gameObject.AddComponent<Button>();
-                button.targetGraphic = item;
-                button.transition = Selectable.Transition.None;
-                var capturedLevel = level;
-                var canOpen = unlocked;
-                var seen = cleared;
-                button.onClick.AddListener(() =>
-                {
-                    if (!canOpen)
-                    {
-                        mEntry.Toast("还没解锁");
-                        return;
-                    }
-
-                    if (seen)
-                    {
-                        ShowPicture(capturedLevel);
-                        return;
-                    }
-
-                    CloseOverlay();
-                    mEntry.StartLevel(capturedLevel.Number);
-                });
-
-                var number = TzxcUi.OutlinedText("Number", item.transform, level.Number.ToString(), 30, Color.white);
-                TzxcUi.Center(number.rectTransform, 95f, 232f, 160f, 44f);
-
-                if (cleared)
-                {
-                    var square = level.Width == level.Height;
-                    var thumb = TzxcLevelTexture.Get(level, palette);
-                    var raw = new GameObject("Thumb", typeof(RectTransform), typeof(RawImage));
-                    var rawRect = (RectTransform)raw.transform;
-                    rawRect.SetParent(item.transform, false);
-                    var image = raw.GetComponent<RawImage>();
-                    image.texture = thumb;
-                    image.raycastTarget = false;
-                    TzxcUi.Center(rawRect, 95f, 112f, square ? 160f : 160f, square ? 160f : 200f);
-                }
-                else if (unlocked)
-                {
-                    var play = TzxcUi.Text("Play", item.transform, "开始", 28, new Color(0.2f, 0.45f, 0.2f));
-                    TzxcUi.Center(play.rectTransform, 95f, 120f, 160f, 40f);
-                }
-                else
-                {
-                    var lockLabel = TzxcUi.Text("LockLabel", item.transform, "未解锁", 24, new Color(0.35f, 0.28f, 0.22f));
-                    TzxcUi.Center(lockLabel.rectTransform, 95f, 120f, 160f, 40f);
-                }
-            }
-
+            var gallery = content.gameObject.AddComponent<TzxcGalleryGrid>();
+            gallery.Bind(this, mEntry, scroll, viewport, content, levels, TzxcGameEntry.Pack.PaletteRgb);
             SetActiveTab(1);
         }
 
@@ -777,10 +707,17 @@ namespace Tzxc.Client
             }
         }
 
+        /// <summary>图鉴点未通关的格子，关掉弹窗再开这一关。</summary>
+        public void CloseGalleryAndStart(int number)
+        {
+            CloseOverlay();
+            mEntry.StartLevel(number);
+        }
+
         /// <summary>
         /// 看一关已经通关的图，也可以从这里再玩一次。
         /// </summary>
-        private void ShowPicture(Tzxc.Common.TzxcLevel level)
+        public void ShowPicture(Tzxc.Common.TzxcLevel level)
         {
             var overlay = CreateOverlay();
             var panel = CreatePanel(overlay, 860f, 1280f);

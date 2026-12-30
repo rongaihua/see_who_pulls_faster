@@ -98,13 +98,21 @@ namespace LaoHuoGuo.Client
             mCircle.Apply(false, true);
             Circle = Sprite.Create(mCircle, new Rect(0f, 0f, 64f, 64f), new Vector2(0.5f, 0.5f), 64f);
             mArt.Load();
-            mBoard = new HuoBoard(12, 7);
+            mBoard = new HuoBoard(16, 7);
             SetupCamera();
             SetupCanvas();
             mAudio.Bind(gameObject);
             HuoSave.Load(HuoLevels.Count);
             mAudio.ApplyMusic();
             ShowHome();
+        }
+
+        private void Update()
+        {
+            if (MyGame.G.IsReady)
+            {
+                MyGame.G.App.Update(Mathf.RoundToInt(Time.deltaTime * 1000f));
+            }
         }
 
         private void OnDestroy()

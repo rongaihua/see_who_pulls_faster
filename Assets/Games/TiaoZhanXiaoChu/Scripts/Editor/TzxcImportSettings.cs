@@ -22,11 +22,11 @@ namespace Tzxc.Editor
         /// </summary>
         public override uint GetVersion()
         {
-            return 3;
+            return 4;
         }
 
         /// <summary>
-        /// 挑战消除 Resources 下的图改成无压缩 Sprite。会拉大的框按九宫切。
+        /// 挑战消除 Resources 下的图改成压缩 Sprite。会拉大的框按九宫切。
         /// </summary>
         private void OnPreprocessTexture()
         {
@@ -40,7 +40,7 @@ namespace Tzxc.Editor
             importer.spriteImportMode = SpriteImportMode.Single;
             importer.mipmapEnabled = false;
             importer.filterMode = FilterMode.Bilinear;
-            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.textureCompression = TextureImporterCompression.Compressed;
             importer.alphaIsTransparency = true;
             importer.spritePixelsPerUnit = 100f;
             importer.maxTextureSize = 2048;

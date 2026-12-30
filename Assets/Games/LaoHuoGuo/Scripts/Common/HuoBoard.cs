@@ -2,7 +2,7 @@
 // Copyright (c) WithMe8 2023-2030
 // Author: rongaihua
 // Date: 2026-12-29
-// Desc: 捞火锅啊盘面。点盘子面上的食材，对上订单进锅，其余进空位，三个相同就消掉
+// Desc: 捞火锅啊盘面。点盘子上的食材，对上订单进锅，其余进空位。空位里对上新订单的会自动进锅
 //---
 
 using System.Collections.Generic;
@@ -16,7 +16,6 @@ namespace LaoHuoGuo.Common
         None = 0,
         ToPot = 1,
         ToHole = 2,
-        Triple = 3,
         Win = 4,
         Lose = 5
     }
@@ -30,6 +29,7 @@ namespace LaoHuoGuo.Common
         private readonly int[] mOrderFood;
         private readonly int[] mOrderNeed;
         private readonly int[] mOrderGot;
+        private readonly int[] mPotOrder;
         private int mPlateCount;
         private int mHoleCount;
         private int mHoleUsed;
@@ -58,6 +58,7 @@ namespace LaoHuoGuo.Common
             mOrderFood = new int[24];
             mOrderNeed = new int[24];
             mOrderGot = new int[24];
+            mPotOrder = new int[4];
         }
 
         /// <summary>当前关。</summary>
@@ -96,7 +97,7 @@ namespace LaoHuoGuo.Common
         /// <summary>清空空位还剩几次。</summary>
         public int ClearLeft => mClearLeft;
 
-        /// <summary>重新上菜还剩几次。</summary>
+        /// <summary>重新随机还剩几次。</summary>
         public int ShuffleLeft => mShuffleLeft;
 
         /// <summary>完成订单还剩几次。</summary>
@@ -132,6 +133,11 @@ namespace LaoHuoGuo.Common
                 mVisible = mOrderCount;
             }
 
+            if (mVisible > mPotOrder.Length)
+            {
+                mVisible = mPotOrder.Length;
+            }
+
             mDoneOrders = 0;
             mUnlockLeft = 1;
             mClearLeft = 1;
@@ -162,7 +168,23 @@ namespace LaoHuoGuo.Common
                 mOrderGot[i] = 0;
             }
 
+            for (var pot = 0; pot < mPotOrder.Length; pot++)
+            {
+                mPotOrder[pot] = pot < mVisible && pot < mOrderCount ? pot : -1;
+            }
+
             return true;
+        }
+
+        /// <summary>这口锅上的订单。没有是 -1。</summary>
+        public int PotOrder(int pot)
+        {
+            if (pot < 0 || pot >= mPotOrder.Length)
+            {
+                return -1;
+            }
+
+            return mPotOrder[pot];
         }
 
         /// <summary>盘子上还剩几份。</summary>
@@ -234,7 +256,7 @@ namespace LaoHuoGuo.Common
             return left < 0 ? 0 : left;
         }
 
-        /// <summary>这张订单现在亮着。</summary>
+        /// <summary>这张订单现在亮着。只看它占着哪一口锅，完成了也不把右边的挪过来。</summary>
         public bool OrderVisible(int index)
         {
             if (index < 0 || index >= mOrderCount || OrderLeft(index) <= 0)
@@ -242,27 +264,30 @@ namespace LaoHuoGuo.Common
                 return false;
             }
 
-            var shown = 0;
-            for (var i = 0; i < mOrderCount; i++)
+            for (var pot = 0; pot < mPotOrder.Length; pot++)
             {
-                if (OrderLeft(i) <= 0)
+                if (mPotOrder[pot] == index)
                 {
-                    continue;
+                    return true;
                 }
-
-                if (i == index)
-                {
-                    return shown < mVisible;
-                }
-
-                shown++;
             }
 
             return false;
         }
 
-        /// <summary>点盘子。只能拿面上那一份。</summary>
+        /// <summary>点盘子。求解仍拿面上那一份。</summary>
         public HuoClickResult ClickPlate(int plate)
+        {
+            if (plate < 0 || plate >= mPlateCount)
+            {
+                return HuoClickResult.None;
+            }
+
+            return ClickFood(plate, mPlates[plate].Count - 1);
+        }
+
+        /// <summary>点盘子上指定的一份。前面挡住的那一份由画面决定点不点得到。</summary>
+        public HuoClickResult ClickFood(int plate, int foodIndex)
         {
             if (mWon || mLost || plate < 0 || plate >= mPlateCount)
             {
@@ -270,19 +295,19 @@ namespace LaoHuoGuo.Common
             }
 
             var list = mPlates[plate];
-            if (list.Count <= 0)
+            if (foodIndex < 0 || foodIndex >= list.Count)
             {
                 return HuoClickResult.None;
             }
 
-            var food = list[list.Count - 1];
+            var food = list[foodIndex];
             var order = FindVisibleOrder(food);
             if (order < 0 && mHoleUsed >= mSlotCount)
             {
                 return HuoClickResult.None;
             }
 
-            list.RemoveAt(list.Count - 1);
+            list.RemoveAt(foodIndex);
             HuoClickResult result;
             if (order >= 0)
             {
@@ -290,6 +315,7 @@ namespace LaoHuoGuo.Common
                 if (mOrderGot[order] >= mOrderNeed[order])
                 {
                     mDoneOrders++;
+                    RefillPots();
                 }
 
                 result = HuoClickResult.ToPot;
@@ -299,10 +325,11 @@ namespace LaoHuoGuo.Common
                 mHoles[mHoleUsed] = food;
                 mHoleUsed++;
                 result = HuoClickResult.ToHole;
-                if (ClearTriples() > 0)
-                {
-                    result = HuoClickResult.Triple;
-                }
+            }
+
+            if (DrainHolesToOrders() > 0 && result != HuoClickResult.ToPot)
+            {
+                result = HuoClickResult.ToPot;
             }
 
             if (mDoneOrders >= mOrderCount)
@@ -311,7 +338,7 @@ namespace LaoHuoGuo.Common
                 return HuoClickResult.Win;
             }
 
-            if (mHoleUsed >= mSlotCount && !HasTriple())
+            if (mHoleUsed >= mSlotCount)
             {
                 mLost = true;
                 return HuoClickResult.Lose;
@@ -456,7 +483,8 @@ namespace LaoHuoGuo.Common
 
             mOrderGot[order] = mOrderNeed[order];
             mDoneOrders++;
-            ClearTriples();
+            RefillPots();
+            DrainHolesToOrders();
             if (mDoneOrders >= mOrderCount)
             {
                 mWon = true;
@@ -477,6 +505,10 @@ namespace LaoHuoGuo.Common
             copy.mOrderCount = mOrderCount;
             copy.mVisible = mVisible;
             copy.mDoneOrders = mDoneOrders;
+            for (var pot = 0; pot < mPotOrder.Length; pot++)
+            {
+                copy.mPotOrder[pot] = mPotOrder[pot];
+            }
             copy.mUnlockLeft = mUnlockLeft;
             copy.mClearLeft = mClearLeft;
             copy.mShuffleLeft = mShuffleLeft;
@@ -517,74 +549,95 @@ namespace LaoHuoGuo.Common
             return -1;
         }
 
-        private int ClearTriples()
+        private void RefillPots()
         {
-            var cleared = 0;
-            var again = true;
-            while (again)
+            for (var pot = 0; pot < mVisible; pot++)
             {
-                again = false;
+                var order = mPotOrder[pot];
+                if (order >= 0 && OrderLeft(order) > 0)
+                {
+                    continue;
+                }
+
+                mPotOrder[pot] = NextFreeOrder();
+            }
+        }
+
+        private int NextFreeOrder()
+        {
+            for (var i = 0; i < mOrderCount; i++)
+            {
+                if (OrderLeft(i) <= 0)
+                {
+                    continue;
+                }
+
+                var used = false;
+                for (var pot = 0; pot < mPotOrder.Length; pot++)
+                {
+                    if (mPotOrder[pot] == i)
+                    {
+                        used = true;
+                        break;
+                    }
+                }
+
+                if (!used)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private int DrainHolesToOrders()
+        {
+            var moved = 0;
+            var guard = 0;
+            while (guard < 32)
+            {
+                guard++;
+                var found = -1;
+                var order = -1;
                 for (var i = 0; i < mHoleUsed; i++)
                 {
-                    var food = mHoles[i];
-                    var count = 0;
-                    for (var k = 0; k < mHoleUsed; k++)
+                    order = FindVisibleOrder(mHoles[i]);
+                    if (order >= 0)
                     {
-                        if (mHoles[k] == food)
-                        {
-                            count++;
-                        }
+                        found = i;
+                        break;
                     }
+                }
 
-                    if (count < 3)
+                if (found < 0)
+                {
+                    break;
+                }
+
+                var write = 0;
+                for (var i = 0; i < mHoleUsed; i++)
+                {
+                    if (i == found)
                     {
                         continue;
                     }
 
-                    var removed = 0;
-                    var write = 0;
-                    for (var k = 0; k < mHoleUsed; k++)
-                    {
-                        if (mHoles[k] == food && removed < 3)
-                        {
-                            removed++;
-                            continue;
-                        }
-
-                        mHoles[write++] = mHoles[k];
-                    }
-
-                    mHoleUsed = write;
-                    cleared++;
-                    again = true;
-                    break;
+                    mHoles[write++] = mHoles[i];
                 }
+
+                mHoleUsed = write;
+                mOrderGot[order]++;
+                if (mOrderGot[order] >= mOrderNeed[order])
+                {
+                    mDoneOrders++;
+                    RefillPots();
+                }
+
+                moved++;
             }
 
-            return cleared;
-        }
-
-        private bool HasTriple()
-        {
-            for (var i = 0; i < mHoleUsed; i++)
-            {
-                var food = mHoles[i];
-                var count = 0;
-                for (var k = 0; k < mHoleUsed; k++)
-                {
-                    if (mHoles[k] == food)
-                    {
-                        count++;
-                    }
-                }
-
-                if (count >= 3)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return moved;
         }
 
         private int TakeFromHoles(int food, int need)

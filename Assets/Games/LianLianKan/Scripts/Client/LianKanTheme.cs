@@ -21,7 +21,8 @@ namespace LianLianKan.Client
 
         private readonly Color[] mColors;
         private readonly Color[] mTiles;
-        private readonly Sprite[] mSprites;
+        private Sprite[] mSprites;
+        private bool mSpritesLoaded;
 
         /// <summary>目录名，也是存档里记的 id。</summary>
         public string Id { get; }
@@ -96,6 +97,7 @@ namespace LianLianKan.Client
         /// </summary>
         public Sprite TileSprite(int type, int shift)
         {
+            EnsureSprites();
             var count = mSprites.Length;
             if (count == 0 || type <= 0)
             {
@@ -118,7 +120,20 @@ namespace LianLianKan.Client
             Order = order;
             mColors = colors;
             mTiles = tiles;
-            mSprites = sprites ?? System.Array.Empty<Sprite>();
+            mSprites = sprites;
+            mSpritesLoaded = sprites != null;
+        }
+
+        /// <summary>牌面图第一次用到才读。主页只看配色，不把全部主题图一次拉进来。</summary>
+        private void EnsureSprites()
+        {
+            if (mSpritesLoaded)
+            {
+                return;
+            }
+
+            mSpritesLoaded = true;
+            mSprites = LianKanThemes.LoadSprites(Id) ?? System.Array.Empty<Sprite>();
         }
     }
 
@@ -321,10 +336,10 @@ namespace LianLianKan.Client
                 }
             }
 
-            return new LianKanTheme(asset.name, name, order, colors, tiles, LoadSprites(asset.name));
+            return new LianKanTheme(asset.name, name, order, colors, tiles, null);
         }
 
-        private static Sprite[] LoadSprites(string id)
+        internal static Sprite[] LoadSprites(string id)
         {
             var loaded = Resources.LoadAll<Sprite>(Root + "/" + id);
             var count = 0;

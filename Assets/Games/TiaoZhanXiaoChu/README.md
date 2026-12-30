@@ -34,8 +34,7 @@ Assets/Games/TiaoZhanXiaoChu/
   Resources/Tzxc/
     Art/                            墙框、logo、罐子、蚂蚁、按钮、金币、体力等
     Fonts/HYYouYuan.ttf             中文圆体
-    Levels.bytes                    关卡包副本（构建时兜底）
-  Res/Levels.bytes                  关卡包（编辑器走 ResMgr，构建走 Resources 副本）
+  Res/Levels.bytes                  关卡包（编辑器走 ResMgr，真机走 tiaozhanxiaochu.ab）
 ```
 
 ## 界面与音频

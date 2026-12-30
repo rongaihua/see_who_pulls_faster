@@ -16,6 +16,45 @@ namespace LaoHuoGuo.Common
 
         private const int NodeCap = 12000;
 
+        /// <summary>按当前最高分一直点，看能不能过。打开游戏时用这一条，不走整棵搜索。</summary>
+        public static bool GreedyClear(HuoLevel level, HuoBoard scratch)
+        {
+            if (scratch == null || !scratch.Load(level))
+            {
+                return false;
+            }
+
+            var guard = 0;
+            while (!scratch.Won && !scratch.Lost && guard < 256)
+            {
+                var best = -1;
+                var bestScore = -1;
+                for (var i = 0; i < scratch.PlateCount; i++)
+                {
+                    if (scratch.PlateSize(i) <= 0)
+                    {
+                        continue;
+                    }
+
+                    var score = Score(scratch, i);
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        best = i;
+                    }
+                }
+
+                if (best < 0 || scratch.ClickPlate(best) == HuoClickResult.None)
+                {
+                    return false;
+                }
+
+                guard++;
+            }
+
+            return scratch.Won;
+        }
+
         /// <summary>能过就返回一条点盘子的顺序。</summary>
         public static bool CanClear(HuoLevel level, HuoBoard scratch, List<int> path)
         {
@@ -124,20 +163,6 @@ namespace LaoHuoGuo.Common
                 {
                     return 30 + board.OrderLeft(i);
                 }
-            }
-
-            var same = 0;
-            for (var i = 0; i < board.HoleUsed; i++)
-            {
-                if (board.HoleFood(i) == food)
-                {
-                    same++;
-                }
-            }
-
-            if (same >= 2)
-            {
-                return 20;
             }
 
             if (board.PlateSize(plate) == 1)

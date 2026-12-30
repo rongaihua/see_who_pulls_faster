@@ -442,6 +442,7 @@ namespace Tzxc.Client
             sAssetOutlineCount = 0;
             sOutlinesLoaded = false;
             sFont = null;
+            Sprites.Clear();
         }
 
         /// <summary>

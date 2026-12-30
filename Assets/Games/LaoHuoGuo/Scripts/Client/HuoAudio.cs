@@ -21,6 +21,8 @@ namespace LaoHuoGuo.Client
         private AudioClip mItem;
         private AudioClip mPot;
         private AudioClip mPlate;
+        private AudioClip mPlateClear;
+        private AudioClip mPlateHit;
         private AudioClip mClear;
         private AudioClip mNewPlate;
         private AudioClip mWin;
@@ -56,6 +58,8 @@ namespace LaoHuoGuo.Client
             mItem = Load("item");
             mPot = Load("pot");
             mPlate = Load("plate");
+            mPlateClear = Load("plateclear");
+            mPlateHit = Load("platehit");
             mClear = Load("clear");
             mNewPlate = Load("newplate");
             mWin = Load("win");
@@ -138,6 +142,18 @@ namespace LaoHuoGuo.Client
         public void Plate()
         {
             Play(mPlate);
+        }
+
+        /// <summary>空盘消失。</summary>
+        public void PlateClear()
+        {
+            Play(mPlateClear != null ? mPlateClear : mClear);
+        }
+
+        /// <summary>盘子相撞。</summary>
+        public void PlateHit()
+        {
+            Play(mPlateHit != null ? mPlateHit : mPlate);
         }
 
         /// <summary>清空或三消。</summary>

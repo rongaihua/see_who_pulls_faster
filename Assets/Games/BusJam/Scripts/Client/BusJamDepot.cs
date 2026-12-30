@@ -65,6 +65,9 @@ namespace BusJam.Client
         private float mJamBottom;
         private Mesh mArrowMesh;
         private bool mReady;
+        private int mFitWidth;
+        private int mFitHeight;
+        private float mFitJam;
 
         /// <summary>当前关卡的相机。点选和徽章用它把屏幕和世界对上。</summary>
         public Camera BoardCamera
@@ -228,7 +231,11 @@ namespace BusJam.Client
                 return;
             }
 
-            Fit();
+            if (Screen.width != mFitWidth || Screen.height != mFitHeight || mJamBottom != mFitJam)
+            {
+                Fit();
+            }
+
             Draw(mStaticBox, sCube, mLit, true);
             Draw(mStaticCylinder, sCylinder, mLit, true);
             Draw(mBox, sCube, mLit, true);
@@ -558,13 +565,16 @@ namespace BusJam.Client
 
         private void Fit()
         {
-            var camera = Camera.main;
+            var camera = mCamera != null ? mCamera : Camera.main;
             if (camera == null)
             {
                 return;
             }
 
             mCamera = camera;
+            mFitWidth = Screen.width;
+            mFitHeight = Screen.height;
+            mFitJam = mJamBottom;
             camera.orthographic = true;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.80f, 0.88f, 0.95f);

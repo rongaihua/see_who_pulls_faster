@@ -240,6 +240,10 @@ x86/
 !/Packages/manifest.json
 !/Packages/packages-lock.json
 
+# AVPro Video 是商店授权插件，只留本机，不要提交或推送
+/Packages/com.renderheads.avpro.video-trial/
+/Packages/com.renderheads.avpro.video-trial.meta
+
 # Tools 下的工程文件不是 Unity 生成的，要提交
 !Tools/**/*.csproj
 

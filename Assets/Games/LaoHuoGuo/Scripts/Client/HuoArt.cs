@@ -39,6 +39,18 @@ namespace LaoHuoGuo.Client
         /// <summary>普通锅。</summary>
         public Sprite PotPlain;
 
+        /// <summary>灶炉。</summary>
+        public Sprite Stove;
+
+        /// <summary>红汤。</summary>
+        public Sprite BrothHot;
+
+        /// <summary>白汤。</summary>
+        public Sprite BrothWhite;
+
+        /// <summary>锅盖。</summary>
+        public Sprite PotLid;
+
         /// <summary>订单牌。</summary>
         public readonly Sprite[] Orders = new Sprite[4];
 
@@ -48,8 +60,14 @@ namespace LaoHuoGuo.Client
         /// <summary>空位。</summary>
         public readonly Sprite[] Holes = new Sprite[3];
 
-        /// <summary>盘子。</summary>
+        /// <summary>圆盘。</summary>
         public readonly Sprite[] Plates = new Sprite[5];
+
+        /// <summary>方盘。</summary>
+        public readonly Sprite[] SquarePlates = new Sprite[5];
+
+        /// <summary>长盘。</summary>
+        public readonly Sprite[] WidePlates = new Sprite[5];
 
         /// <summary>解锁空位。</summary>
         public Sprite PropUnlock;
@@ -57,17 +75,35 @@ namespace LaoHuoGuo.Client
         /// <summary>清空空位。</summary>
         public Sprite PropClear;
 
-        /// <summary>重新上菜。</summary>
+        /// <summary>重新随机。</summary>
         public Sprite PropShuffle;
 
         /// <summary>完成订单。</summary>
         public Sprite PropFinish;
+
+        /// <summary>解锁空位字。</summary>
+        public Sprite PropUnlockTxt;
+
+        /// <summary>清空空位字。</summary>
+        public Sprite PropClearTxt;
+
+        /// <summary>重新随机字。</summary>
+        public Sprite PropShuffleTxt;
+
+        /// <summary>完成订单字。</summary>
+        public Sprite PropFinishTxt;
+
+        /// <summary>解锁字。</summary>
+        public Sprite UnlockTxt;
 
         /// <summary>对局设置。</summary>
         public Sprite PlaySettings;
 
         /// <summary>关卡底。</summary>
         public Sprite StageBg;
+
+        /// <summary>进度条。</summary>
+        public Sprite StageFill;
 
         /// <summary>返回。</summary>
         public Sprite Back;
@@ -108,10 +144,14 @@ namespace LaoHuoGuo.Client
         /// <summary>胜利图标。</summary>
         public Sprite WinIcon;
 
+        /// <summary>完成闪光。</summary>
+        public Sprite Star;
+
         /// <summary>加载底。</summary>
         public Sprite Loading;
 
         private readonly Sprite[] mFood = new Sprite[1004];
+        private readonly bool[] mFoodTried = new bool[1004];
 
         /// <summary>读 Resources 里的图。</summary>
         public void Load()
@@ -119,7 +159,7 @@ namespace LaoHuoGuo.Client
             HomeBg = LoadSprite("hgzjm_bg1");
             Start = LoadSprite("hgzjm_ksan");
             HomeSettings = LoadSprite("hgzjm_sz_icon");
-            PlayBg = LoadSprite("hgxc_yxjm_bg2");
+            PlayBg = LoadSprite("hgxc_yxjm_bg");
             if (PlayBg == null)
             {
                 PlayBg = LoadSprite("hgxc_yxjm_bg1");
@@ -127,7 +167,7 @@ namespace LaoHuoGuo.Client
 
             if (PlayBg == null)
             {
-                PlayBg = LoadSprite("hgxc_yxjm_bg");
+                PlayBg = LoadSprite("hgxc_yxjm_bg2");
             }
 
             Pot = LoadSprite("02_鸳鸯锅_无灶炉_透明");
@@ -139,10 +179,26 @@ namespace LaoHuoGuo.Client
                 PotPlain = LoadSprite("hgxc_yxjm_hg1");
             }
 
-            Orders[0] = LoadSprite("hgxc_yxjm_dd1");
-            Orders[1] = LoadSprite("hgxc_yxjm_dd2");
-            Orders[2] = LoadSprite("hgxc_yxjm_dd3");
+            Stove = LoadSprite("hgxc_yxjm_xhgrqz");
+            BrothHot = LoadSprite("hgxc_yxjm_xhg_ht");
+            BrothWhite = LoadSprite("hgxc_yxjm_xhg_bt");
+            PotLid = LoadSprite("hgxc_yxjm_xhg_gz");
+            if (PotLid == null)
+            {
+                PotLid = LoadSprite("Closed");
+            }
+
+            Orders[0] = LoadSprite("hgxc_yxjm_dd4");
+            Orders[1] = LoadSprite("hgxc_yxjm_dd4");
+            Orders[2] = LoadSprite("hgxc_yxjm_dd4");
             Orders[3] = LoadSprite("hgxc_yxjm_dd4");
+            if (Orders[0] == null)
+            {
+                Orders[0] = LoadSprite("hgxc_yxjm_dd1");
+                Orders[1] = Orders[0];
+                Orders[2] = Orders[0];
+                Orders[3] = Orders[0];
+            }
             OrderDone = LoadSprite("hgxc_yxjm_ddwc");
             Holes[0] = LoadSprite("hgxc_yxjm_kw1");
             Holes[1] = LoadSprite("hgxc_yxjm_kw2");
@@ -150,14 +206,22 @@ namespace LaoHuoGuo.Client
             for (var i = 0; i < Plates.Length; i++)
             {
                 Plates[i] = LoadSprite("hgxc_yxjm_pz" + (i + 1));
+                SquarePlates[i] = LoadSprite("hgxc_yxjm_fpz" + (i + 1));
+                WidePlates[i] = LoadSprite("hgxc_yxjm_cpz" + (i + 1));
             }
 
             PropUnlock = LoadSprite("hgxc_yxjm_jskw_icon");
             PropClear = LoadSprite("hgxc_yxjm_qkkw_icon");
             PropShuffle = LoadSprite("hgxc_yxjm_cxsj_icon");
             PropFinish = LoadSprite("hgxc_yxjm_wcdd_icon");
+            PropUnlockTxt = LoadSprite("hgxc_yxjm_jskw_txt");
+            PropClearTxt = LoadSprite("hgxc_yxjm_qkkw_txt");
+            PropShuffleTxt = LoadSprite("hgxc_yxjm_cxsj_txt");
+            PropFinishTxt = LoadSprite("hgxc_yxjm_wcdd_txt");
+            UnlockTxt = LoadSprite("hgxc_yxjm_js_txt");
             PlaySettings = LoadSprite("hgxc_yxjm_sz_icon");
             StageBg = LoadSprite("hgxc_yxjm_gqdb");
+            StageFill = LoadSprite("hgxc_yxjm_gqdb1");
             Back = LoadSprite("hgxc_yxjm_ht");
             TitleBar = LoadSprite("hgxc_yxjm_bt");
             Win = LoadSprite("hgxc_yxjm_tg");
@@ -171,19 +235,11 @@ namespace LaoHuoGuo.Client
             Cover = LoadSprite("GlassCover");
             LidOpen = LoadSprite("Lid_Open");
             WinIcon = LoadSprite("WinIcon");
+            Star = LoadSprite("fx_star");
             Loading = LoadSprite("loding_bg");
-
-            for (var i = 0; i < HuoFoods.Ids.Length; i++)
-            {
-                var id = HuoFoods.Ids[i];
-                if (id >= 0 && id < mFood.Length)
-                {
-                    mFood[id] = Resources.Load<Sprite>("LaoHuoGuo/Food/" + HuoFoods.SpriteName(id));
-                }
-            }
         }
 
-        /// <summary>食材图。没有就空。</summary>
+        /// <summary>食材图。第一次用到才读，没有就空。</summary>
         public Sprite Food(int id)
         {
             if (id < 0 || id >= mFood.Length)
@@ -191,18 +247,51 @@ namespace LaoHuoGuo.Client
                 return null;
             }
 
+            if (mFoodTried[id])
+            {
+                return mFood[id];
+            }
+
+            mFoodTried[id] = true;
+            mFood[id] = Resources.Load<Sprite>("LaoHuoGuo/Food/" + HuoFoods.SpriteName(id));
             return mFood[id];
         }
 
-        /// <summary>按盘子序号取一张盘子图。</summary>
+        /// <summary>按盘子序号取一张盘子图。圆盘、方盘、长盘轮着来。</summary>
         public Sprite Plate(int index)
         {
-            if (Plates.Length == 0)
+            return PlateByKind(index % 3, index);
+        }
+
+        /// <summary>按形状取盘子。0 圆盘，1 方盘，2 长盘。</summary>
+        public Sprite PlateByKind(int kind, int index)
+        {
+            Sprite sprite;
+            if (kind == 1)
             {
-                return null;
+                sprite = SquarePlates[index % SquarePlates.Length];
+            }
+            else if (kind == 2)
+            {
+                sprite = WidePlates[index % WidePlates.Length];
+            }
+            else
+            {
+                sprite = Plates[index % Plates.Length];
+            }
+
+            if (sprite != null)
+            {
+                return sprite;
             }
 
             return Plates[index % Plates.Length];
+        }
+
+        /// <summary>这张盘子是不是方的或长的。</summary>
+        public bool PlateRect(int index)
+        {
+            return index % 3 != 0;
         }
 
         /// <summary>按订单序号取一张订单牌。</summary>

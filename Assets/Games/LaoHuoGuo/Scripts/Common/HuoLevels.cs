@@ -5,8 +5,6 @@
 // Desc: 捞火锅啊关卡。原作 LevelData 仍是加密表，这里按读到的订单、盘子、空位规则排出能过的关
 //---
 
-using System.Collections.Generic;
-
 namespace LaoHuoGuo.Common
 {
 
@@ -17,69 +15,65 @@ namespace LaoHuoGuo.Common
         /// <summary>关卡数。</summary>
         public const int Count = 60;
 
-        private static readonly HuoLevel[] Levels = BuildAll();
+        private static readonly HuoLevel[] Levels = new HuoLevel[Count];
+        private static readonly HuoBoard Scratch = new HuoBoard(16, 7);
 
-        /// <summary>按下标取。越界返回第一关。</summary>
+        /// <summary>按下标取。越界返回第一关。这一关第一次取时才排盘。</summary>
         public static HuoLevel Get(int index)
         {
-            if (index < 0 || index >= Levels.Length)
+            if (index < 0 || index >= Count)
             {
-                return Levels[0];
+                index = 0;
             }
 
-            return Levels[index];
-        }
-
-        private static HuoLevel[] BuildAll()
-        {
-            var list = new HuoLevel[Count];
-            var scratch = new HuoBoard(12, 7);
-            var path = new List<int>(64);
-            for (var i = 0; i < Count; i++)
+            var level = Levels[index];
+            if (level == null)
             {
-                list[i] = BuildOne(i, scratch, path);
+                level = BuildOne(index);
+                Levels[index] = level;
             }
 
-            return list;
+            return level;
         }
 
-        private static HuoLevel BuildOne(int index, HuoBoard scratch, List<int> path)
+        private static HuoLevel BuildOne(int index)
         {
             var stage = index + 1;
-            for (var attempt = 0; attempt < 24; attempt++)
+            for (var attempt = 0; attempt < 16; attempt++)
             {
-                var level = Deal(stage, 17001 + stage * 97 + attempt * 13, false);
-                if (HuoSolve.CanClear(level, scratch, path))
+                var seed = 17001 + stage * 97 + attempt * 13;
+                var level = Deal(stage, seed, true);
+                if (!HuoSolve.GreedyClear(level, Scratch))
+                {
+                    continue;
+                }
+
+                MixSwaps(level, seed + 99, 280);
+                if (HuoSolve.GreedyClear(level, Scratch))
                 {
                     return level;
                 }
             }
 
-            var fallback = Deal(stage, 17001 + stage * 97, true);
-            return fallback;
+            return Deal(stage, 17001 + stage * 97, true);
         }
 
         private static HuoLevel Deal(int stage, int seed, bool grouped)
         {
-            var types = 3 + (stage - 1) / 6;
-            if (types > 10)
+            var types = 10 + (stage - 1) / 8;
+            if (types > 12)
             {
-                types = 10;
+                types = 12;
             }
 
-            var plates = 6 + (stage - 1) / 10;
-            if (plates > 12)
-            {
-                plates = 12;
-            }
-
-            var visible = stage < 8 ? 2 : (stage < 24 ? 3 : 4);
+            var plates = 13;
+            var visible = stage < 10 ? 2 : (stage < 24 ? 3 : 4);
             if (visible > types)
             {
                 visible = types;
             }
 
-            var extra = stage >= 16 ? 1 : 0;
+            var extra = 0;
             var rng = new HuoRng(seed);
             var foods = new int[types + extra];
             PickFoods(rng, foods);
@@ -96,11 +90,11 @@ namespace LaoHuoGuo.Common
                 bag[at++] = foods[i];
             }
 
-            if (extra > 0)
+            for (var e = 0; e < extra; e++)
             {
-                bag[at++] = foods[types];
-                bag[at++] = foods[types];
-                bag[at++] = foods[types];
+                bag[at++] = foods[types + e];
+                bag[at++] = foods[types + e];
+                bag[at++] = foods[types + e];
             }
 
             var stacks = new int[plates][];
@@ -145,17 +139,32 @@ namespace LaoHuoGuo.Common
         private static void FillMixed(int[] bag, int[][] stacks, int plates, HuoRng rng)
         {
             var counts = new int[plates];
-            for (var i = 0; i < bag.Length; i++)
+            var remain = bag.Length;
+            var minSize = bag.Length >= plates * 2 ? 2 : 1;
+            for (var p = 0; p < plates; p++)
             {
-                counts[i % plates]++;
+                counts[p] = minSize;
+                remain -= minSize;
             }
 
-            for (var i = plates - 1; i > 0; i--)
+            var guard = 0;
+            while (remain > 0 && guard < 200)
             {
-                var j = rng.Next(i + 1);
-                var t = counts[i];
-                counts[i] = counts[j];
-                counts[j] = t;
+                var p = rng.Next(plates);
+                if (counts[p] < 5)
+                {
+                    counts[p]++;
+                    remain--;
+                }
+
+                guard++;
+            }
+
+            while (remain > 0)
+            {
+                var p = rng.Next(plates);
+                counts[p]++;
+                remain--;
             }
 
             var at = 0;
@@ -202,7 +211,6 @@ namespace LaoHuoGuo.Common
                 stacks[p] = new int[0];
             }
 
-            var plate = 0;
             while (at < bag.Length)
             {
                 var food = bag[at];
@@ -212,13 +220,117 @@ namespace LaoHuoGuo.Common
                     n++;
                 }
 
-                stacks[plate] = new int[n];
-                for (var i = 0; i < n; i++)
+                var plate = 0;
+                for (var p = 1; p < plates; p++)
                 {
-                    stacks[plate][i] = bag[at++];
+                    if (stacks[p].Length < stacks[plate].Length)
+                    {
+                        plate = p;
+                    }
                 }
 
-                plate = (plate + 1) % plates;
+                var old = stacks[plate];
+                var next = new int[old.Length + n];
+                for (var i = 0; i < old.Length; i++)
+                {
+                    next[i] = old[i];
+                }
+
+                for (var i = 0; i < n; i++)
+                {
+                    next[old.Length + i] = bag[at++];
+                }
+
+                stacks[plate] = next;
+            }
+
+            for (var p = 0; p < plates; p++)
+            {
+                if (stacks[p].Length > 0)
+                {
+                    continue;
+                }
+
+                var donor = -1;
+                for (var i = 0; i < plates; i++)
+                {
+                    if (stacks[i].Length > 1)
+                    {
+                        donor = i;
+                        break;
+                    }
+                }
+
+                if (donor < 0)
+                {
+                    break;
+                }
+
+                var src = stacks[donor];
+                stacks[p] = new int[] { src[src.Length - 1] };
+                var trimmed = new int[src.Length - 1];
+                for (var i = 0; i < trimmed.Length; i++)
+                {
+                    trimmed[i] = src[i];
+                }
+
+                stacks[donor] = trimmed;
+            }
+        }
+
+        private static void MixSwaps(HuoLevel level, int seed, int swaps)
+        {
+            var plates = level.Plates;
+            var rng = new HuoRng(seed);
+            for (var s = 0; s < swaps; s++)
+            {
+                var total = 0;
+                for (var p = 0; p < plates.Length; p++)
+                {
+                    total += plates[p].Length;
+                }
+
+                if (total < 2)
+                {
+                    return;
+                }
+
+                var a = rng.Next(total);
+                var b = rng.Next(total);
+                if (a == b)
+                {
+                    continue;
+                }
+
+                var pa = 0;
+                var ka = a;
+                while (pa < plates.Length && ka >= plates[pa].Length)
+                {
+                    ka -= plates[pa].Length;
+                    pa++;
+                }
+
+                var pb = 0;
+                var kb = b;
+                while (pb < plates.Length && kb >= plates[pb].Length)
+                {
+                    kb -= plates[pb].Length;
+                    pb++;
+                }
+
+                if (pa >= plates.Length || pb >= plates.Length)
+                {
+                    continue;
+                }
+
+                var t = plates[pa][ka];
+                plates[pa][ka] = plates[pb][kb];
+                plates[pb][kb] = t;
+                if (!HuoSolve.GreedyClear(level, Scratch))
+                {
+                    plates[pb][kb] = plates[pa][ka];
+                    plates[pa][ka] = t;
+                }
             }
         }
     }

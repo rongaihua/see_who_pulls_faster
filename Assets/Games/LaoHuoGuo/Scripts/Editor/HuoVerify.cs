@@ -5,7 +5,6 @@
 // Desc: 编辑器里确认捞火锅啊排出的关都能按同一套规则走完
 //---
 
-using System.Collections.Generic;
 using LaoHuoGuo.Common;
 using UnityEditor;
 using UnityEngine;
@@ -21,15 +20,14 @@ namespace LaoHuoGuo.Editor
         [MenuItem("LaoHuoGuo/验证全部关卡")]
         public static void RunAll()
         {
-            var board = new HuoBoard(12, 7);
-            var path = new List<int>(64);
+            var board = new HuoBoard(16, 7);
             var bad = 0;
             var first = -1;
             var stages = string.Empty;
             for (var i = 0; i < HuoLevels.Count; i++)
             {
                 var level = HuoLevels.Get(i);
-                if (!HuoSolve.CanClear(level, board, path))
+                if (!HuoSolve.GreedyClear(level, board) && !HuoSolve.CanClear(level, board, null))
                 {
                     Debug.LogError("[LaoHuoGuo] 第 " + level.Stage + " 关按当前规则走不完");
                     bad++;

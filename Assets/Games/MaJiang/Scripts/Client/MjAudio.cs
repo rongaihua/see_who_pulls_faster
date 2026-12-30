@@ -323,10 +323,6 @@ namespace MaJiang.Client
             sHu = Resources.Load<AudioClip>("MaJiang/Audio/hu");
             sZimo = Resources.Load<AudioClip>("MaJiang/Audio/zimo");
             sLiuju = Resources.Load<AudioClip>("MaJiang/Audio/liuju");
-            for (var i = 0; i < sCall.Length; i++)
-            {
-                sCall[i] = Resources.Load<AudioClip>("MaJiang/Audio/call" + i);
-            }
         }
 
         private static AudioClip Call(byte tile)
@@ -334,6 +330,11 @@ namespace MaJiang.Client
             if (tile >= sCall.Length)
             {
                 return null;
+            }
+
+            if (sCall[tile] == null)
+            {
+                sCall[tile] = Resources.Load<AudioClip>("MaJiang/Audio/call" + tile);
             }
 
             return sCall[tile];

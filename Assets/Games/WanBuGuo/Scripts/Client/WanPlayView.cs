@@ -40,6 +40,7 @@ namespace WanBuGuo.Client
         private readonly List<Vector2> mPath = new List<Vector2>(64);
         private float mCell = 28f;
         private float mTime;
+        private int mTimerShown = int.MinValue;
         private float mTimeLimit;
         private int mHeartsLeft;
         private int mHeartMax;
@@ -338,7 +339,12 @@ namespace WanBuGuo.Client
                 mTime = 0f;
             }
 
-            mTimer.text = FormatTime(mTime);
+            var shown = Mathf.CeilToInt(mTime);
+            if (shown != mTimerShown)
+            {
+                mTimerShown = shown;
+                mTimer.text = FormatTime(mTime);
+            }
             if (mTime <= 0f)
             {
                 End(false, "没有时间了");

@@ -21,7 +21,7 @@ namespace LaoHuoGuo.Editor
         /// <summary>导入规则版本。</summary>
         public override uint GetVersion()
         {
-            return 1;
+            return 3;
         }
 
         private void OnPreprocessTexture()
@@ -36,11 +36,11 @@ namespace LaoHuoGuo.Editor
             importer.spriteImportMode = SpriteImportMode.Single;
             importer.mipmapEnabled = false;
             importer.filterMode = FilterMode.Bilinear;
-            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.textureCompression = TextureImporterCompression.Compressed;
             importer.alphaIsTransparency = true;
             importer.spritePixelsPerUnit = 100f;
             importer.maxTextureSize = 2048;
-            importer.isReadable = true;
+            importer.isReadable = false;
         }
     }
 }

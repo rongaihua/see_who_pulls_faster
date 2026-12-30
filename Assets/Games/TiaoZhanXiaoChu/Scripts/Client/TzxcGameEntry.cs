@@ -474,7 +474,7 @@ namespace Tzxc.Client
         }
 
         /// <summary>
-        /// 关卡包优先 Resources，再走资源管理器，最后读工程里的 Levels.bytes。
+        /// 关卡包走资源管理器，没有再读工程里的 Levels.bytes。Resources 里不再留一份。
         /// </summary>
         private void LoadPack()
         {
@@ -484,14 +484,8 @@ namespace Tzxc.Client
             }
 
             byte[] bytes = null;
-            var embedded = Resources.Load<TextAsset>("Tzxc/Levels");
-            if (embedded != null)
-            {
-                bytes = embedded.bytes;
-            }
-
             var resMgr = MyGame.G.ResMgr;
-            if (bytes == null && resMgr != null)
+            if (resMgr != null)
             {
                 var handle = resMgr.LoadResSync<TextAsset>("Assets/Games/TiaoZhanXiaoChu/Res/Levels.bytes");
                 var asset = handle != null ? handle.Asset as TextAsset : null;

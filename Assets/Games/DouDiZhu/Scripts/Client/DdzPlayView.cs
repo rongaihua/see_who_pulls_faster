@@ -46,7 +46,11 @@ namespace DouDiZhu.Client
 
         private readonly RectTransform[] mRect = new RectTransform[20];
 
+        private readonly Image[] mHandImage = new Image[20];
+
         private readonly int[] mHandId = new int[20];
+
+        private readonly bool[] mKeep = new bool[DdzCard.Count];
 
         private int mHandN;
 
@@ -184,19 +188,23 @@ namespace DouDiZhu.Client
                 }
             }
 
-            var keep = new bool[DdzCard.Count];
+            for (var i = 0; i < mKeep.Length; i++)
+            {
+                mKeep[i] = false;
+            }
+
             for (var i = 0; i < snap.MineCount; i++)
             {
                 var card = snap.Mine[i];
-                if (card >= 0 && card < keep.Length)
+                if (card >= 0 && card < mKeep.Length)
                 {
-                    keep[card] = true;
+                    mKeep[card] = true;
                 }
             }
 
             for (var i = 0; i < mOn.Length; i++)
             {
-                if (!keep[i])
+                if (!mKeep[i])
                 {
                     mOn[i] = false;
                 }
@@ -441,6 +449,7 @@ namespace DouDiZhu.Client
                 var lift = card >= 0 && card < mOn.Length && mOn[card];
                 var image = Face(root, font, card, origin + i * step, lift ? mLiftY : mRestY, width, height, lift, canPick);
                 mRect[i] = image.rectTransform;
+                mHandImage[i] = image;
                 mHandId[i] = card;
                 if (canPick)
                 {
@@ -738,7 +747,7 @@ namespace DouDiZhu.Client
             }
 
             DdzAudio.Select();
-            Refresh();
+            ApplyLift();
         }
 
         private void LiftRange()
@@ -747,12 +756,7 @@ namespace DouDiZhu.Client
             var hi = mSlideFrom > mSlideTo ? mSlideFrom : mSlideTo;
             for (var i = 0; i < mHandN; i++)
             {
-                if (mRect[i] == null)
-                {
-                    continue;
-                }
-
-                var image = mRect[i].GetComponent<Image>();
+                var image = mHandImage[i];
                 if (image == null)
                 {
                     continue;
@@ -771,7 +775,35 @@ namespace DouDiZhu.Client
 
             mOn[card] = !mOn[card];
             DdzAudio.Select();
-            Refresh();
+            ApplyLift();
+        }
+
+        /// <summary>只改手里牌的抬起和颜色，不拆整桌。</summary>
+        private void ApplyLift()
+        {
+            for (var i = 0; i < mHandN; i++)
+            {
+                var rect = mRect[i];
+                if (rect == null)
+                {
+                    continue;
+                }
+
+                var card = mHandId[i];
+                var lift = card >= 0 && card < mOn.Length && mOn[card];
+                var pos = rect.anchoredPosition;
+                pos.y = lift ? mLiftY : mRestY;
+                rect.anchoredPosition = pos;
+                var image = mHandImage[i];
+                if (image != null && DdzArt.Face(card) == null)
+                {
+                    image.color = lift ? PickColor : CardColor;
+                }
+                else if (image != null)
+                {
+                    image.color = Color.white;
+                }
+            }
         }
 
         private void Hint()
@@ -812,7 +844,7 @@ namespace DouDiZhu.Client
                 }
             }
 
-            Refresh();
+            ApplyLift();
         }
 
         /// <summary>不出。已经抬起的牌先落回原位。</summary>

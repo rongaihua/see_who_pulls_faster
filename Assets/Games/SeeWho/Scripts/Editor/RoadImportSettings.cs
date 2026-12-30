@@ -12,7 +12,7 @@ using UnityEngine;
 namespace SeeWho.Editor
 {
     /// <summary>
-    /// 轨道图在 Roads 目录下。工程默认是 3D 导入，这里改成无压缩 Sprite，透明边才不会发灰。
+    /// 轨道图在 Roads 目录下。工程默认是 3D 导入，这里改成高质量压缩 Sprite，透明边用 CompressedHQ。
     /// </summary>
     public sealed class RoadAssetPostprocessor : AssetPostprocessor
     {
@@ -26,7 +26,7 @@ namespace SeeWho.Editor
         /// </summary>
         public override uint GetVersion()
         {
-            return 1;
+            return 2;
         }
 
         /// <summary>
@@ -45,7 +45,7 @@ namespace SeeWho.Editor
             importer.mipmapEnabled = false;
             importer.filterMode = FilterMode.Bilinear;
             importer.wrapMode = TextureWrapMode.Clamp;
-            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.textureCompression = TextureImporterCompression.CompressedHQ;
             importer.alphaIsTransparency = true;
             importer.spritePixelsPerUnit = 100f;
             importer.maxTextureSize = 2048;
