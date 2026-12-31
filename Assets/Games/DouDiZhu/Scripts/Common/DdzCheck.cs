@@ -637,11 +637,14 @@ namespace DouDiZhu.Common
 
             var names = new[] { "东", "西", "南" };
             var kind = new[] { DdzWire.SeatHuman, DdzWire.SeatHuman, DdzWire.SeatAi };
+            var face = new[] { 2, 9, 4 };
             var roster = new byte[128];
-            var rn = DdzWire.WriteRoster(kind, names, roster);
+            var rn = DdzWire.WriteRoster(kind, face, names, roster);
             var kindBack = new int[3];
+            var faceBack = new int[3];
             var nameBack = new string[3];
-            if (!DdzWire.ReadRoster(roster, rn, kindBack, nameBack) || nameBack[2] != "南" || kindBack[2] != DdzWire.SeatAi)
+            if (!DdzWire.ReadRoster(roster, rn, kindBack, faceBack, nameBack) || nameBack[2] != "南" ||
+                kindBack[2] != DdzWire.SeatAi || faceBack[1] != 9)
             {
                 return "座位名单读不回来";
             }
@@ -696,8 +699,8 @@ namespace DouDiZhu.Common
                     return "连不上房主 " + fail;
                 }
 
-                var join = new byte[8];
-                var jn = DdzWire.WriteJoin("客人", join);
+                var join = new byte[16];
+                var jn = DdzWire.WriteJoin("客人", 5, join);
                 guest.Net.Send(DdzWire.Join, join, jn);
                 if (!Pump(host, guest, () => hostGot) || peer <= 0)
                 {

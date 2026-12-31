@@ -42,8 +42,15 @@ namespace DouDiZhu.Client
 
             for (var seat = 0; seat < 3; seat++)
             {
+                var x = -480f + seat * 480f;
+                var face = entry.FaceOf(seat);
+                if (face >= 0)
+                {
+                    DdzUi.Avatar(root, sprite, face, x, 150f, 96f, false);
+                }
+
                 var label = DdzUi.Label(root, font, entry.SeatLine(seat), 34);
-                DdzUi.Place(label.rectTransform, -480f + seat * 480f, 120f, 400f, 88f);
+                DdzUi.Place(label.rectTransform, x, 70f, 400f, 56f);
             }
 
             if (entry.IsHost)

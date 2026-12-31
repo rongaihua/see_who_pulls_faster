@@ -50,6 +50,8 @@ namespace DouDiZhu.Client
 
         private readonly string[] mName = { "", "", "" };
 
+        private readonly int[] mFace = { -1, -1, -1 };
+
         private readonly byte[] mBody = new byte[192];
 
         private readonly int[] mBuf = new int[20];
@@ -104,6 +106,24 @@ namespace DouDiZhu.Client
         /// <summary>这一手已经想了多久。牌桌不在这台机器上时是 0。</summary>
         public float TurnElapsed => mThink;
 
+        /// <summary>这一座的头像。空位是 -1。</summary>
+        public int FaceOf(int seat)
+        {
+            if (seat < 0 || seat >= 3)
+            {
+                return -1;
+            }
+
+            return mFace[seat];
+        }
+
+        /// <summary>改头像并记住。主页重铺一次。</summary>
+        public void SetFace(int face)
+        {
+            DdzSave.SetFace(face);
+            ShowHome();
+        }
+
         /// <summary>房间里这一座怎么显示。</summary>
         public string SeatLine(int seat)
         {
@@ -130,11 +150,8 @@ namespace DouDiZhu.Client
         {
             HubEntry.UseLandscape();
             G.Init();
-            Font = Resources.Load<Font>("SeeWho/Fonts/AlimamaFangYuanTiVF_Thin");
-            if (Font == null)
-            {
-                Font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            }
+            HubEntry.SweepUnused();
+            Font = HubFont.Get();
 
             mPixel = new Texture2D(4, 4, TextureFormat.RGBA32, false);
             var fill = new Color32(255, 255, 255, 255);
@@ -171,6 +188,13 @@ namespace DouDiZhu.Client
                 G.Events.Off<NetFailed>(OnFailed);
                 G.Events.Off<NetPeerClosed>(OnClosed);
                 G.App.Net.Stop();
+            }
+
+            DdzArt.Clear();
+            DdzAudio.Clear();
+            HubFont.Drop();
+            if (G.IsReady)
+            {
                 G.Destroy();
             }
 
@@ -221,6 +245,7 @@ namespace DouDiZhu.Client
             mKind[0] = DdzWire.SeatHuman;
             mKind[1] = DdzWire.SeatAi;
             mKind[2] = DdzWire.SeatAi;
+            PaintFaces();
             mTable = DdzTable.Start(Environment.TickCount);
             mRecordEpoch = -1;
             OpenPlay();
@@ -245,6 +270,7 @@ namespace DouDiZhu.Client
             ClearSeats();
             mName[0] = DdzSave.Data != null ? DdzSave.Data.name : "玩家";
             mKind[0] = DdzWire.SeatHuman;
+            mFace[0] = DdzSave.Face;
             OpenRoom();
         }
 
@@ -292,6 +318,7 @@ namespace DouDiZhu.Client
                 mName[seat] = seat == 1 ? "电脑甲" : "电脑乙";
             }
 
+            PaintFaces();
             mTable = DdzTable.Start(Environment.TickCount);
             mRecordEpoch = -1;
             mTrustee = false;
@@ -723,6 +750,7 @@ namespace DouDiZhu.Client
             for (var i = 0; i < 3; i++)
             {
                 mSnap.Names[i] = mName[i];
+                mSnap.Face[i] = mFace[i];
             }
 
             mSnap.Note = mNote;
@@ -818,7 +846,8 @@ namespace DouDiZhu.Client
                 return;
             }
 
-            if (!DdzWire.ReadJoin(body, body.Length, out var name) || string.IsNullOrEmpty(name))
+            var face = 0;
+            if (!DdzWire.ReadJoin(body, body.Length, out var name, out face) || string.IsNullOrEmpty(name))
             {
                 name = "玩家";
             }
@@ -826,6 +855,7 @@ namespace DouDiZhu.Client
             mPeer[seat] = peer;
             mKind[seat] = DdzWire.SeatHuman;
             mName[seat] = name;
+            mFace[seat] = FreeFace(face, seat);
             mBody[0] = (byte)seat;
             G.App.Net.SendTo(peer, DdzWire.Seat, mBody, 1);
             SendRoster();
@@ -845,7 +875,7 @@ namespace DouDiZhu.Client
 
             if (packet.Type == DdzWire.Roster)
             {
-                if (DdzWire.ReadRoster(packet.Body, packet.Body.Length, mKind, mName))
+                if (DdzWire.ReadRoster(packet.Body, packet.Body.Length, mKind, mFace, mName))
                 {
                     ShowRoster();
                 }
@@ -881,6 +911,7 @@ namespace DouDiZhu.Client
                 for (var i = 0; i < 3; i++)
                 {
                     mSnap.Names[i] = mName[i];
+                    mSnap.Face[i] = mFace[i];
                 }
 
                 mSnap.Note = mNote;
@@ -912,7 +943,7 @@ namespace DouDiZhu.Client
             }
 
             var name = DdzSave.Data != null ? DdzSave.Data.name : "玩家";
-            var n = DdzWire.WriteJoin(name, mBody);
+            var n = DdzWire.WriteJoin(name, DdzSave.Face, mBody);
             G.App.Net.Send(DdzWire.Join, mBody, n);
             SetJoin("已经连上，等待开局");
         }
@@ -946,6 +977,7 @@ namespace DouDiZhu.Client
             {
                 mKind[seat] = DdzWire.SeatEmpty;
                 mName[seat] = "";
+                mFace[seat] = -1;
                 SendRoster();
                 OpenRoom();
                 return;
@@ -953,6 +985,11 @@ namespace DouDiZhu.Client
 
             mKind[seat] = DdzWire.SeatAi;
             mName[seat] = seat == 1 ? "电脑甲" : "电脑乙";
+            if (mFace[seat] < 0)
+            {
+                mFace[seat] = FreeFace(seat == 1 ? 1 : 9, seat);
+            }
+
             SendRoster();
             Fill(0);
             RefreshPlay();
@@ -960,7 +997,7 @@ namespace DouDiZhu.Client
 
         private void SendRoster()
         {
-            var n = DdzWire.WriteRoster(mKind, mName, mBody);
+            var n = DdzWire.WriteRoster(mKind, mFace, mName, mBody);
             G.App.Net.Send(DdzWire.Roster, mBody, n);
         }
 
@@ -996,6 +1033,7 @@ namespace DouDiZhu.Client
                 for (var i = 0; i < 3; i++)
                 {
                     mSnap.Names[i] = mName[i];
+                    mSnap.Face[i] = mFace[i];
                 }
 
                 mPlay.Refresh();
@@ -1084,7 +1122,33 @@ namespace DouDiZhu.Client
                 mKind[i] = DdzWire.SeatEmpty;
                 mPeer[i] = -1;
                 mName[i] = "";
+                mFace[i] = -1;
             }
+        }
+
+        /// <summary>真人留下自己的头像。电脑从固定的两张起，避开已经坐下的人。</summary>
+        private void PaintFaces()
+        {
+            mFace[0] = DdzSave.Face;
+            for (var seat = 1; seat < 3; seat++)
+            {
+                if (mKind[seat] == DdzWire.SeatHuman && mFace[seat] >= 0)
+                {
+                    mFace[seat] = FreeFace(mFace[seat], seat);
+                    continue;
+                }
+
+                if (mKind[seat] == DdzWire.SeatAi)
+                {
+                    mFace[seat] = FreeFace(seat == 1 ? 1 : 9, seat);
+                }
+            }
+        }
+
+        /// <summary>这一座想用 face。前面的座位已经占了就往后找。</summary>
+        private int FreeFace(int face, int seat)
+        {
+            return DdzArt.FreeFace(mFace, seat, face);
         }
 
         private void OpenView(string name)

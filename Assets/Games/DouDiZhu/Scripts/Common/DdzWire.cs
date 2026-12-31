@@ -89,6 +89,9 @@ namespace DouDiZhu.Common
         /// <summary>三个名字。不进公开包，房间包另发。</summary>
         public readonly string[] Names = new string[3];
 
+        /// <summary>三家的头像编号。不进公开包，房间包另发。</summary>
+        public readonly int[] Face = new int[3];
+
         /// <summary>界面上的一句提示。</summary>
         public string Note;
     }
@@ -379,34 +382,37 @@ namespace DouDiZhu.Common
             return true;
         }
 
-        /// <summary>名字最多八个字。</summary>
-        public static int WriteJoin(string name, byte[] dest)
+        /// <summary>头像编号，再跟名字。名字最多八个字。</summary>
+        public static int WriteJoin(string name, int face, byte[] dest)
         {
             var raw = Clip(name);
-            dest[0] = (byte)raw.Length;
+            dest[0] = (byte)ClipFace(face);
+            dest[1] = (byte)raw.Length;
             for (var i = 0; i < raw.Length; i++)
             {
-                dest[1 + i] = raw[i];
+                dest[2 + i] = raw[i];
             }
 
-            return 1 + raw.Length;
+            return 2 + raw.Length;
         }
 
-        /// <summary>解开名字。</summary>
-        public static bool ReadJoin(byte[] body, int len, out string name)
+        /// <summary>解开名字和头像。</summary>
+        public static bool ReadJoin(byte[] body, int len, out string name, out int face)
         {
             name = "";
-            if (body == null || len < 1 || len < 1 + body[0])
+            face = 0;
+            if (body == null || len < 2 || len < 2 + body[1])
             {
                 return false;
             }
 
-            name = Encoding.UTF8.GetString(body, 1, body[0]);
+            face = ClipFace(body[0]);
+            name = Encoding.UTF8.GetString(body, 2, body[1]);
             return true;
         }
 
-        /// <summary>三个座位。kind 是空位、真人或电脑。</summary>
-        public static int WriteRoster(int[] kind, string[] names, byte[] dest)
+        /// <summary>三个座位。kind 是空位、真人或电脑，后面是头像和名字。</summary>
+        public static int WriteRoster(int[] kind, int[] face, string[] names, byte[] dest)
         {
             dest[0] = 3;
             var i = 1;
@@ -414,6 +420,7 @@ namespace DouDiZhu.Common
             {
                 var raw = Clip(names[seat]);
                 dest[i++] = (byte)kind[seat];
+                dest[i++] = (byte)ClipFace(face != null ? face[seat] : 0);
                 dest[i++] = (byte)raw.Length;
                 for (var c = 0; c < raw.Length; c++)
                 {
@@ -425,7 +432,7 @@ namespace DouDiZhu.Common
         }
 
         /// <summary>解开三个座位。</summary>
-        public static bool ReadRoster(byte[] body, int len, int[] kind, string[] names)
+        public static bool ReadRoster(byte[] body, int len, int[] kind, int[] face, string[] names)
         {
             if (body == null || len < 1 || body[0] != 3)
             {
@@ -435,12 +442,18 @@ namespace DouDiZhu.Common
             var i = 1;
             for (var seat = 0; seat < 3; seat++)
             {
-                if (i + 2 > len)
+                if (i + 3 > len)
                 {
                     return false;
                 }
 
                 kind[seat] = body[i++];
+                var id = ClipFace(body[i++]);
+                if (face != null)
+                {
+                    face[seat] = id;
+                }
+
                 var n = body[i++];
                 if (i + n > len)
                 {
@@ -452,6 +465,16 @@ namespace DouDiZhu.Common
             }
 
             return true;
+        }
+
+        private static int ClipFace(int face)
+        {
+            if (face < 0 || face > 15)
+            {
+                return 0;
+            }
+
+            return face;
         }
 
         private static byte[] Clip(string name)

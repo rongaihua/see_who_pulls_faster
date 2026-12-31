@@ -233,8 +233,8 @@ namespace DouDiZhu.Client
             var me = snap.MySeat >= 0 && snap.MySeat < 3 ? snap.MySeat : 0;
             var right = (me + 1) % 3;
             var left = (me + 2) % 3;
-            SeatBox(root, font, snap, left, -810f, 220f);
-            SeatBox(root, font, snap, right, 810f, 220f);
+            SeatBox(root, font, snap, left, -810f, 250f);
+            SeatBox(root, font, snap, right, 810f, 250f);
 
             var status = DdzUi.Label(root, font, Status(snap, me), 30);
             DdzUi.Place(status.rectTransform, -40f, 470f, 1200f, 48f);
@@ -271,6 +271,9 @@ namespace DouDiZhu.Client
             }
 
             DdzUi.Place(mine.rectTransform, 0f, -145f, mineW, 32f);
+            var mineFace = snap.Face[me];
+            DdzUi.Avatar(root, mEntry.Sprite, mineFace, -mineW * 0.5f - 52f, -145f, 72f,
+                snap.Turn == me && snap.Phase != DdzTable.PhaseOver);
             PlaceClock(root, font, snap, me, left, right, mineW);
             Hand(root, font, snap);
 
@@ -301,12 +304,14 @@ namespace DouDiZhu.Client
                 seatColor.a = on ? 0.55f : 0.28f;
             }
 
+            var face = seat >= 0 && seat < snap.Face.Length ? snap.Face[seat] : 0;
+            DdzUi.Avatar(root, mEntry.Sprite, face, x, y + 28f, 88f, on);
             var box = DdzUi.Block(root, mEntry.Sprite, seatColor);
-            DdzUi.Place(box.rectTransform, x, y, 270f, 120f);
-            var text = NameOf(snap, seat) + "\n" + Role(snap, seat) + "  " + snap.HandCount[seat] + "张";
-            var label = DdzUi.Label(box.transform, font, text, 30);
+            DdzUi.Place(box.rectTransform, x, y - 52f, 250f, 72f);
+            var text = NameOf(snap, seat) + "  " + Role(snap, seat) + "  " + snap.HandCount[seat] + "张";
+            var label = DdzUi.Label(box.transform, font, text, 26);
             DdzUi.Stretch(label.rectTransform);
-            BackColumn(root, font, snap.HandCount[seat], x, y - 60f);
+            BackColumn(root, font, snap.HandCount[seat], x, y - 88f);
         }
 
         /// <summary>这一家剩下的牌，从名字底下往下排，只露背面。top 是名字牌的底边。</summary>
@@ -342,13 +347,13 @@ namespace DouDiZhu.Client
             float y;
             if (snap.Turn == left)
             {
-                x = -810f + 135f + 14f + 44f;
-                y = 220f;
+                x = -810f + 44f + 14f + 44f;
+                y = 278f;
             }
             else if (snap.Turn == right)
             {
-                x = 810f - 135f - 14f - 44f;
-                y = 220f;
+                x = 810f - 44f - 14f - 44f;
+                y = 278f;
             }
             else if (snap.Turn == me)
             {
@@ -905,10 +910,12 @@ namespace DouDiZhu.Client
                     name += "（你）";
                 }
 
+                var face = seat >= 0 && seat < snap.Face.Length ? snap.Face[seat] : 0;
+                DdzUi.Avatar(root, mEntry.Sprite, face, -280f, y, 48f, false);
                 var line = DdzUi.Label(root, font,
                     name + "    " + Role(snap, seat) + "    " + mark + "    " + sign + delta, 36);
                 line.color = delta > 0 ? new Color(1f, 0.86f, 0.35f) : delta < 0 ? new Color(1f, 0.55f, 0.42f) : Color.white;
-                DdzUi.Place(line.rectTransform, 0f, y, 700f, 48f);
+                DdzUi.Place(line.rectTransform, 40f, y, 620f, 48f);
                 y -= 64f;
             }
 

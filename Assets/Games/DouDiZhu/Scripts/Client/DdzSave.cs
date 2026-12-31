@@ -27,6 +27,9 @@ namespace DouDiZhu.Client
 
         /// <summary>桌上显示的名字。</summary>
         public string name = "玩家";
+
+        /// <summary>自己选的头像，0 到 15。</summary>
+        public int face;
     }
 
     /// <summary>进度放在 PlayerPrefs 的一段 JSON 里。入口打开时读一次。</summary>
@@ -64,7 +67,12 @@ namespace DouDiZhu.Client
             {
                 Data.name = "玩家";
             }
+
+            Data.face = DdzArt.ClampFace(Data.face);
         }
+
+        /// <summary>自己选的头像。没有存档就是第一张。</summary>
+        public static int Face => Data == null ? 0 : DdzArt.ClampFace(Data.face);
 
         /// <summary>记下这一局。赢了加胜场，分数照实累加。</summary>
         public static void Add(bool won, int delta)
@@ -112,6 +120,18 @@ namespace DouDiZhu.Client
             }
 
             Data.name = name;
+            Save();
+        }
+
+        /// <summary>改头像。超出范围就回到第一张。</summary>
+        public static void SetFace(int face)
+        {
+            if (Data == null)
+            {
+                return;
+            }
+
+            Data.face = DdzArt.ClampFace(face);
             Save();
         }
 
