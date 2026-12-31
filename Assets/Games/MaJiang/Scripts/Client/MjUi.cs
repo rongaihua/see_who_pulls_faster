@@ -100,6 +100,22 @@ namespace MaJiang.Client
             return button;
         }
 
+        /// <summary>一张头像。图没有就退回色块。turn 为真时加一圈亮边。</summary>
+        public static Image Avatar(Transform parent, Sprite fallback, int face, float x, float y, float size, bool turn)
+        {
+            var frameColor = turn ? new Color(1f, 0.84f, 0.28f) : new Color(0.05f, 0.12f, 0.08f, 0.92f);
+            var frame = Block(parent, fallback, frameColor);
+            Place(frame.rectTransform, x, y, size + 8f, size + 8f);
+            var art = face >= 0 ? MjArt.Avatar(face) : null;
+            var image = Block(frame.transform, art != null ? art : fallback,
+                art != null ? Color.white : new Color(0.18f, 0.32f, 0.22f));
+            image.preserveAspect = art != null;
+            Stretch(image.rectTransform);
+            image.rectTransform.offsetMin = new Vector2(4f, 4f);
+            image.rectTransform.offsetMax = new Vector2(-4f, -4f);
+            return image;
+        }
+
         /// <summary>一行输入。字是深色，底是浅色。</summary>
         public static InputField Field(Transform parent, Sprite sprite, Font font, string text, string hint, int size)
         {

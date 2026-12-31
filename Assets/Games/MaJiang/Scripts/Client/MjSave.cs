@@ -39,6 +39,9 @@ namespace MaJiang.Client
 
         /// <summary>局域网里用的名字。</summary>
         public string name;
+
+        /// <summary>自己选的头像，0 到 15。</summary>
+        public int face;
     }
 
     /// <summary>进度放在 PlayerPrefs 的一段 JSON 里。入口打开时读一次。</summary>
@@ -71,10 +74,15 @@ namespace MaJiang.Client
             {
                 Data = new MjSaveData();
             }
+
+            Data.face = MjArt.ClampFace(Data.face);
         }
 
         /// <summary>局域网名字。没有就用「玩家」。</summary>
         public static string Name => Data == null || string.IsNullOrEmpty(Data.name) ? "玩家" : Data.name;
+
+        /// <summary>自己选的头像。没有存档就是第一张。</summary>
+        public static int Face => Data == null ? 0 : MjArt.ClampFace(Data.face);
 
         /// <summary>记下名字。不记半局的分。</summary>
         public static void SetName(string name)
@@ -90,6 +98,18 @@ namespace MaJiang.Client
                 Data.name = Data.name.Substring(0, 8);
             }
 
+            Save();
+        }
+
+        /// <summary>改头像。超出范围就回到第一张。</summary>
+        public static void SetFace(int face)
+        {
+            if (Data == null)
+            {
+                Data = new MjSaveData();
+            }
+
+            Data.face = MjArt.ClampFace(face);
             Save();
         }
 

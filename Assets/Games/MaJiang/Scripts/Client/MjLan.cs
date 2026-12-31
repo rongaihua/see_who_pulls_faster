@@ -43,6 +43,8 @@ namespace MaJiang.Client
 
         private readonly string[] mName = new string[MjTile.SeatCount];
 
+        private readonly int[] mFace = { -1, -1, -1, -1 };
+
         private readonly int[] mPeer = new int[MjTile.SeatCount];
 
         private readonly byte[] mBody = new byte[MjWire.MaxBody];
@@ -72,6 +74,17 @@ namespace MaJiang.Client
         public bool AllowAgain => IsHost && mTable != null && mTable.Phase == MjTable.PhaseOver;
 
         public string Address => LanAddress.LocalAddress(MjWire.Port);
+
+        /// <summary>这一座的头像。空位是 -1。</summary>
+        public int FaceOf(int seat)
+        {
+            if (seat < 0 || seat >= MjTile.SeatCount)
+            {
+                return -1;
+            }
+
+            return mFace[seat];
+        }
 
         /// <summary>局面变了就刷新，房主掉线就结束。</summary>
         public void Bind(System.Random random, Action changed, Action<string> dead)
@@ -111,10 +124,12 @@ namespace MaJiang.Client
             Mode = ModeHost;
             ClearSeats();
             mName[0] = MjWire.Clip(name);
+            mFace[0] = MjSave.Face;
             mKind[0] = MjWire.SeatHuman;
             mReady[0] = MjWire.ReadyOn;
             mPeer[0] = -1;
             Look.Self = 0;
+            Look.Face[0] = mFace[0];
             Note = "";
             return true;
         }
@@ -132,6 +147,7 @@ namespace MaJiang.Client
             Mode = ModeGuest;
             ClearSeats();
             mName[0] = MjWire.Clip(name);
+            mFace[0] = MjSave.Face;
             Note = "正在连接";
             G.App.Net.Connect(ip, port);
             return true;
@@ -267,7 +283,7 @@ namespace MaJiang.Client
                 return;
             }
 
-            var n = MjWire.WriteJoin(mName[0], mBody);
+            var n = MjWire.WriteJoin(mName[0], MjSave.Face, mBody);
             G.App.Net.Send(MjWire.Join, mBody, n);
             Note = "已经连上，等待开局";
             mChanged?.Invoke();
@@ -304,6 +320,7 @@ namespace MaJiang.Client
             {
                 mKind[seat] = MjWire.SeatEmpty;
                 mName[seat] = "";
+                mFace[seat] = -1;
                 mReady[seat] = 0;
                 SendRoster();
                 mChanged?.Invoke();
@@ -467,7 +484,14 @@ namespace MaJiang.Client
 
         private void TakeJoin(int peer, byte[] body)
         {
-            var name = MjWire.ReadJoin(body, body == null ? 0 : body.Length);
+            string name;
+            int face;
+            if (!MjWire.ReadJoin(body, body == null ? 0 : body.Length, out name, out face))
+            {
+                name = "玩家";
+                face = 0;
+            }
+
             if (mTable != null)
             {
                 var seat = FindAway(name);
@@ -479,6 +503,7 @@ namespace MaJiang.Client
                 }
 
                 mPeer[seat] = peer;
+                mFace[seat] = FreeFace(face, seat);
                 SendRoster();
                 SendSnap(seat);
                 SendTurn(seat);
@@ -506,6 +531,7 @@ namespace MaJiang.Client
             mPeer[empty] = peer;
             mKind[empty] = MjWire.SeatHuman;
             mName[empty] = name;
+            mFace[empty] = FreeFace(face, empty);
             mReady[empty] = 0;
             SendRoster();
             mChanged?.Invoke();
@@ -517,7 +543,7 @@ namespace MaJiang.Client
             {
                 string reject;
                 if (!MjWire.ReadRoster(packet.Body, packet.Body == null ? 0 : packet.Body.Length, out var self, mKind,
-                        mReady, mName, out reject))
+                        mReady, mFace, mName, out reject))
                 {
                     Stop();
                     Note = string.IsNullOrEmpty(reject) ? "没能坐下" : reject;
@@ -529,6 +555,7 @@ namespace MaJiang.Client
                 for (var i = 0; i < mName.Length; i++)
                 {
                     Look.Names[i] = mName[i];
+                    Look.Face[i] = mFace[i];
                 }
 
                 mChanged?.Invoke();
@@ -545,6 +572,7 @@ namespace MaJiang.Client
                     for (var i = 0; i < mName.Length; i++)
                     {
                         Look.Names[i] = mName[i];
+                        Look.Face[i] = mFace[i];
                     }
 
                     mChanged?.Invoke();
@@ -715,7 +743,7 @@ namespace MaJiang.Client
                     continue;
                 }
 
-                var n = MjWire.WriteRoster(seat, mKind, mReady, mName, mBody);
+                var n = MjWire.WriteRoster(seat, mKind, mReady, mFace, mName, mBody);
                 G.App.Net.SendTo(mPeer[seat], MjWire.Roster, mBody, n);
             }
         }
@@ -733,6 +761,7 @@ namespace MaJiang.Client
                 }
 
                 Look.Names[seat] = name;
+                Look.Face[seat] = mFace[seat];
             }
 
             if (mTable.Phase == MjTable.PhaseOver)
@@ -754,6 +783,7 @@ namespace MaJiang.Client
 
                 mKind[seat] = MjWire.SeatAi;
                 mName[seat] = seat == 1 ? "电脑下家" : seat == 2 ? "电脑对家" : "电脑上家";
+                mFace[seat] = FreeFace(seat == 1 ? 1 : seat == 2 ? 9 : 4, seat);
                 mReady[seat] = 0;
                 mPeer[seat] = -1;
             }
@@ -797,8 +827,28 @@ namespace MaJiang.Client
                 mKind[seat] = MjWire.SeatEmpty;
                 mReady[seat] = 0;
                 mName[seat] = "";
+                mFace[seat] = -1;
                 mPeer[seat] = -1;
             }
+        }
+
+        /// <summary>这一座想用 face。前面的座位已经占了就往后找。</summary>
+        private int FreeFace(int face, int seat)
+        {
+            if (seat <= 0)
+            {
+                return MjArt.ClampFace(face);
+            }
+
+            for (var i = 0; i < seat; i++)
+            {
+                if (mKind[i] == MjWire.SeatHuman && mFace[i] >= 0)
+                {
+                    mFace[i] = MjArt.FreeFace(mFace, i, mFace[i]);
+                }
+            }
+
+            return MjArt.FreeFace(mFace, seat, face);
         }
     }
 }

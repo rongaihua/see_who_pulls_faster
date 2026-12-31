@@ -101,6 +101,9 @@ namespace MaJiang.Common
 
         public readonly string[] Names = new string[MjTile.SeatCount];
 
+        /// <summary>四家的头像编号。不进牌局包，名单另发。</summary>
+        public readonly int[] Face = new int[MjTile.SeatCount];
+
         private readonly byte[] mActHand = new byte[MjTile.DealerCount + 1];
 
         private readonly bool[] mSeen = new bool[MjTile.KindCount];
@@ -669,9 +672,11 @@ namespace MaJiang.Common
         private bool CommitSnap()
         {
             var names = new string[MjTile.SeatCount];
+            var faces = new int[MjTile.SeatCount];
             for (var i = 0; i < names.Length; i++)
             {
                 names[i] = Names[i];
+                faces[i] = Face[i];
             }
 
             var self = Self;
@@ -680,6 +685,7 @@ namespace MaJiang.Common
             for (var i = 0; i < names.Length; i++)
             {
                 Names[i] = names[i];
+                Face[i] = faces[i];
             }
 
             var p = mSnapHead;
@@ -1191,23 +1197,26 @@ namespace MaJiang.Common
             return name;
         }
 
-        public static int WriteJoin(string name, byte[] dest)
+        public static int WriteJoin(string name, int face, byte[] dest)
         {
             var raw = Encoding.UTF8.GetBytes(Clip(name));
-            if (dest == null || dest.Length < raw.Length)
+            if (dest == null || dest.Length < 1 + raw.Length)
             {
                 return 0;
             }
 
-            Buffer.BlockCopy(raw, 0, dest, 0, raw.Length);
-            return raw.Length;
+            dest[0] = (byte)ClipFace(face);
+            Buffer.BlockCopy(raw, 0, dest, 1, raw.Length);
+            return 1 + raw.Length;
         }
 
-        public static string ReadJoin(byte[] body, int len)
+        public static bool ReadJoin(byte[] body, int len, out string name, out int face)
         {
+            name = "玩家";
+            face = 0;
             if (body == null || len < 1)
             {
-                return "玩家";
+                return false;
             }
 
             if (len > body.Length)
@@ -1215,10 +1224,16 @@ namespace MaJiang.Common
                 len = body.Length;
             }
 
-            return Clip(Encoding.UTF8.GetString(body, 0, len));
+            face = ClipFace(body[0]);
+            if (len > 1)
+            {
+                name = Clip(Encoding.UTF8.GetString(body, 1, len - 1));
+            }
+
+            return true;
         }
 
-        public static int WriteRoster(int self, byte[] kind, byte[] ready, string[] names, byte[] dest)
+        public static int WriteRoster(int self, byte[] kind, byte[] ready, int[] face, string[] names, byte[] dest)
         {
             if (dest == null || dest.Length < 16)
             {
@@ -1231,19 +1246,30 @@ namespace MaJiang.Common
             {
                 var text = Clip(names != null ? names[seat] : "");
                 var raw = Encoding.UTF8.GetBytes(text);
-                if (i + 3 + raw.Length > MaxBody)
+                if (i + 4 + raw.Length > MaxBody)
                 {
                     return 0;
                 }
 
                 dest[i++] = kind != null ? kind[seat] : SeatEmpty;
                 dest[i++] = ready != null ? ready[seat] : (byte)0;
+                dest[i++] = (byte)ClipFace(face != null ? face[seat] : 0);
                 dest[i++] = (byte)raw.Length;
                 Buffer.BlockCopy(raw, 0, dest, i, raw.Length);
                 i += raw.Length;
             }
 
             return i;
+        }
+
+        private static int ClipFace(int face)
+        {
+            if (face < 0 || face > 15)
+            {
+                return 0;
+            }
+
+            return face;
         }
 
         public static int WriteReject(string reason, byte[] dest)
@@ -1265,8 +1291,8 @@ namespace MaJiang.Common
             return 2 + raw.Length;
         }
 
-        public static bool ReadRoster(byte[] body, int len, out int self, byte[] kind, byte[] ready, string[] names,
-            out string reject)
+        public static bool ReadRoster(byte[] body, int len, out int self, byte[] kind, byte[] ready, int[] face,
+            string[] names, out string reject)
         {
             self = -1;
             reject = "";
@@ -1291,7 +1317,7 @@ namespace MaJiang.Common
             self = body[i++];
             for (var seat = 0; seat < MjTile.SeatCount; seat++)
             {
-                if (i + 3 > len)
+                if (i + 4 > len)
                 {
                     return false;
                 }
@@ -1306,8 +1332,13 @@ namespace MaJiang.Common
                     ready[seat] = body[i + 1];
                 }
 
-                var n = body[i + 2];
-                i += 3;
+                if (face != null)
+                {
+                    face[seat] = ClipFace(body[i + 2]);
+                }
+
+                var n = body[i + 3];
+                i += 4;
                 if (i + n > len)
                 {
                     return false;
@@ -1861,24 +1892,26 @@ namespace MaJiang.Common
             var kind = new byte[] { SeatHuman, SeatHuman, SeatAi, SeatEmpty };
             var ready = new byte[] { ReadyOn, ReadyOn, 0, 0 };
             var names = new[] { "房主", "东边", "电脑", "" };
+            var faces = new[] { 1, 8, 3, 0 };
             var buf = new byte[MaxBody];
-            var n = WriteRoster(1, kind, ready, names, buf);
+            var n = WriteRoster(1, kind, ready, faces, names, buf);
             var backKind = new byte[4];
             var backReady = new byte[4];
+            var backFace = new int[4];
             var backNames = new string[4];
             string reject;
-            if (!ReadRoster(buf, n, out var self, backKind, backReady, backNames, out reject) || self != 1)
+            if (!ReadRoster(buf, n, out var self, backKind, backReady, backFace, backNames, out reject) || self != 1)
             {
                 return "名单";
             }
 
-            if (backNames[1] != "东边" || backKind[2] != SeatAi)
+            if (backNames[1] != "东边" || backKind[2] != SeatAi || backFace[1] != 8)
             {
                 return "名单内容";
             }
 
             n = WriteReject("已经开局", buf);
-            if (ReadRoster(buf, n, out self, backKind, backReady, backNames, out reject) || reject != "已经开局")
+            if (ReadRoster(buf, n, out self, backKind, backReady, backFace, backNames, out reject) || reject != "已经开局")
             {
                 return "拒绝";
             }

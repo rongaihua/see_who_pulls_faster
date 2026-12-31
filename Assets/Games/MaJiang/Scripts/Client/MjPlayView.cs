@@ -86,6 +86,10 @@ namespace MaJiang.Client
             DrawRivers(sprite, font, look);
             DrawMelds(sprite, font, look, look.Self, -800f, -300f, true);
             DrawHand(sprite, font, look, busy, deal);
+            var mineTurn = look.Turn == look.Self && look.Phase != MjTable.PhaseOver;
+            MjUi.Avatar(mBoard, sprite, FaceOf(look, look.Self), -860f, -280f, 80f, mineTurn);
+            var mine = MjUi.Label(mBoard, font, Who(look, look.Self), 26);
+            MjUi.Place(mine.rectTransform, -740f, -280f, 140f, 32f);
             DrawClock(sprite, font, look, deal, clockSeat);
             DrawResult(sprite, font, look, hand);
             DrawActions(sprite, font, look, busy, allowAgain);
@@ -172,10 +176,11 @@ namespace MaJiang.Client
                 var seat = (look.Self + screen) % MjTile.SeatCount;
                 var delta = hand[seat];
                 var mark = delta > 0 ? "胜" : delta < 0 ? "负" : "平";
+                MjUi.Avatar(mBoard, sprite, FaceOf(look, seat), -300f, y, 44f, false);
                 var line = MjUi.Label(mBoard, font, Who(look, seat) + "   " + mark + "   " + Money(delta), 40);
                 line.color = delta > 0 ? new Color(1f, 0.84f, 0.28f) : delta < 0 ? new Color(1f, 0.55f, 0.45f) :
                     Color.white;
-                MjUi.Place(line.rectTransform, 0f, y, 720f, 52f);
+                MjUi.Place(line.rectTransform, 40f, y, 640f, 52f);
                 y -= 58f;
             }
         }
@@ -183,8 +188,10 @@ namespace MaJiang.Client
         private void DrawSeat(Sprite sprite, Font font, MjLook look, int seat, float x, float y, bool horizontal,
             int deal)
         {
+            var turn = look.Turn == seat && look.Phase != MjTable.PhaseOver;
+            MjUi.Avatar(mBoard, sprite, FaceOf(look, seat), x - 250f, y + 82f, 72f, turn);
             var name = MjUi.Label(mBoard, font, Who(look, seat), 30);
-            MjUi.Place(name.rectTransform, x, y + 82f, 480f, 44f);
+            MjUi.Place(name.rectTransform, x + 20f, y + 82f, 400f, 44f);
             DrawMelds(sprite, font, look, seat, x - 420f, y - 90f, horizontal);
             if (look.ShowOpen)
             {
@@ -213,6 +220,8 @@ namespace MaJiang.Client
             var rowH = 44f;
             var colW = 60f;
             var top = y + (rows - 1) * rowH * 0.5f;
+            var acting = look.Turn == seat && look.Phase != MjTable.PhaseOver;
+            MjUi.Avatar(mBoard, sprite, FaceOf(look, seat), x, top + 96f, 72f, acting);
             var name = MjUi.Label(mBoard, font, Who(look, seat), 26);
             MjUi.Place(name.rectTransform, x, top + 40f, 200f, 36f);
             var turn = x > 0f ? 90f : -90f;
@@ -698,6 +707,16 @@ namespace MaJiang.Client
             }
 
             return Who(look, look.Turn) + "  剩" + look.WallLeft + "  你" + you;
+        }
+
+        private static int FaceOf(MjLook look, int seat)
+        {
+            if (look == null || seat < 0 || seat >= look.Face.Length)
+            {
+                return 0;
+            }
+
+            return look.Face[seat];
         }
 
         private static string Who(MjLook look, int seat)

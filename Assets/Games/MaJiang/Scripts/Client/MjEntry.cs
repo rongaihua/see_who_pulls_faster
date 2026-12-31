@@ -95,6 +95,7 @@ namespace MaJiang.Client
         {
             HubEntry.UseLandscape();
             G.Init();
+            HubEntry.SweepUnused();
             MjSave.Load();
             mRandom = new System.Random();
             mLan = new MjLan();
@@ -106,11 +107,7 @@ namespace MaJiang.Client
                 G.Events.On<NetFailed>(OnFailed);
                 G.Events.On<NetPeerClosed>(OnClosed);
             }
-            mFont = Resources.Load<Font>("SeeWho/Fonts/AlimamaFangYuanTiVF_Thin");
-            if (mFont == null)
-            {
-                mFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            }
+            mFont = HubFont.Get();
 
             mPixel = new Texture2D(4, 4, TextureFormat.RGBA32, false);
             var fill = new Color32(255, 255, 255, 255);
@@ -157,6 +154,9 @@ namespace MaJiang.Client
                 Destroy(mPixel);
             }
 
+            MjArt.Clear();
+            MjAudio.Clear();
+            HubFont.Drop();
             G.Destroy();
         }
 
@@ -224,23 +224,24 @@ namespace MaJiang.Client
             MjUi.Stretch((RectTransform)mHome.transform);
             var data = MjSave.Data;
             var title = MjUi.Label(mHome.transform, mFont, "大众麻将", 72);
-            MjUi.Place(title.rectTransform, 0f, 380f, 800f, 96f);
+            MjUi.Place(title.rectTransform, 0f, 430f, 800f, 80f);
             var record = "胜 " + data.wins + "    负 " + data.losses + "    流局 " + data.draws;
             var line = MjUi.Label(mHome.transform, mFont, record, 36);
-            MjUi.Place(line.rectTransform, 0f, 270f, 900f, 52f);
-            var score = MjUi.Label(mHome.transform, mFont, "累计 " + data.score0, 44);
-            MjUi.Place(score.rectTransform, 0f, 180f, 900f, 60f);
+            MjUi.Place(line.rectTransform, 0f, 350f, 900f, 44f);
+            var score = MjUi.Label(mHome.transform, mFont, "累计 " + data.score0, 40);
+            MjUi.Place(score.rectTransform, 0f, 300f, 900f, 44f);
+            PaintFaces(ShowHome);
             var solo = MjUi.Button(mHome.transform, mSprite, mFont, "单机", 60, new Color(0.16f, 0.42f, 0.28f),
                 StartSolo);
-            MjUi.Place(solo.GetComponent<RectTransform>(), 0f, 40f, 780f, 144f);
+            MjUi.Place(solo.GetComponent<RectTransform>(), 0f, -40f, 780f, 100f);
             var lan = MjUi.Button(mHome.transform, mSprite, mFont, "局域网", 60, new Color(0.18f, 0.32f, 0.42f),
                 ShowNet);
-            MjUi.Place(lan.GetComponent<RectTransform>(), 0f, -140f, 780f, 144f);
+            MjUi.Place(lan.GetComponent<RectTransform>(), 0f, -160f, 780f, 100f);
             var note = MjUi.Label(mHome.transform, mFont, mHomeNote, 30);
-            MjUi.Place(note.rectTransform, 0f, -270f, 900f, 48f);
+            MjUi.Place(note.rectTransform, 0f, -260f, 900f, 44f);
             var back = MjUi.Button(mHome.transform, mSprite, mFont, "返回", 54, new Color(0.22f, 0.32f, 0.26f),
                 HubEntry.OpenHub);
-            MjUi.Place(back.GetComponent<RectTransform>(), 0f, -420f, 540f, 126f);
+            MjUi.Place(back.GetComponent<RectTransform>(), 0f, -400f, 540f, 100f);
         }
 
         private void ShowNet()
@@ -254,16 +255,17 @@ namespace MaJiang.Client
             OpenPage();
             mScreen = 1;
             var title = MjUi.Label(mHome.transform, mFont, "局域网", 64);
-            MjUi.Place(title.rectTransform, 0f, 360f, 800f, 88f);
+            MjUi.Place(title.rectTransform, 0f, 420f, 800f, 72f);
             mNameField = MjUi.Field(mHome.transform, mSprite, mFont, MjSave.Name, "你的名字", 36);
-            MjUi.Place(mNameField.GetComponent<RectTransform>(), 0f, 200f, 640f, 88f);
+            MjUi.Place(mNameField.GetComponent<RectTransform>(), 0f, 330f, 640f, 72f);
+            PaintFaces(ShowNet);
             var host = MjUi.Button(mHome.transform, mSprite, mFont, "创建房间", 60, new Color(0.16f, 0.42f, 0.28f),
                 CreateRoom);
-            MjUi.Place(host.GetComponent<RectTransform>(), 0f, 40f, 780f, 138f);
+            MjUi.Place(host.GetComponent<RectTransform>(), 0f, -20f, 780f, 108f);
             var join = MjUi.Button(mHome.transform, mSprite, mFont, "加入", 60, new Color(0.18f, 0.32f, 0.42f), ShowJoin);
-            MjUi.Place(join.GetComponent<RectTransform>(), 0f, -140f, 780f, 138f);
+            MjUi.Place(join.GetComponent<RectTransform>(), 0f, -150f, 780f, 108f);
             var back = MjUi.Button(mHome.transform, mSprite, mFont, "返回", 54, new Color(0.22f, 0.32f, 0.26f), Leave);
-            MjUi.Place(back.GetComponent<RectTransform>(), 0f, -360f, 540f, 126f);
+            MjUi.Place(back.GetComponent<RectTransform>(), 0f, -340f, 540f, 108f);
         }
 
         private void ShowJoin()
@@ -307,8 +309,15 @@ namespace MaJiang.Client
 
             for (var seat = 0; seat < MjTile.SeatCount; seat++)
             {
+                var x = -540f + seat * 360f;
+                var face = mLan.FaceOf(seat);
+                if (face >= 0)
+                {
+                    MjUi.Avatar(mHome.transform, mSprite, face, x, 175f, 88f, false);
+                }
+
                 var who = MjUi.Label(mHome.transform, mFont, mLan.SeatLine(seat), 32);
-                MjUi.Place(who.rectTransform, -540f + seat * 360f, 150f, 320f, 80f);
+                MjUi.Place(who.rectTransform, x, 100f, 320f, 56f);
             }
 
             if (mLan.IsHost)
@@ -373,6 +382,34 @@ namespace MaJiang.Client
             if (mNameField != null)
             {
                 MjSave.SetName(mNameField.text);
+            }
+        }
+
+        /// <summary>十六张头像。点一张就记下，再回到刚才那一页。</summary>
+        private void PaintFaces(UnityEngine.Events.UnityAction again)
+        {
+            var pick = MjSave.Face;
+            const int cols = 8;
+            const float size = 64f;
+            const float gap = 12f;
+            var span = cols * size + (cols - 1) * gap;
+            var origin = -span * 0.5f + size * 0.5f;
+            var top = mScreen == 1 ? 230f : 220f;
+            for (var i = 0; i < MjArt.AvatarCount; i++)
+            {
+                var col = i % cols;
+                var row = i / cols;
+                var x = origin + col * (size + gap);
+                var y = top - row * (size + gap);
+                var face = i;
+                var button = MjUi.Button(mHome.transform, mSprite, mFont, "", 8, new Color(0f, 0f, 0f, 0f), () =>
+                {
+                    RememberName();
+                    MjSave.SetFace(face);
+                    again();
+                }, false);
+                MjUi.Place(button.GetComponent<RectTransform>(), x, y, size + 8f, size + 8f);
+                MjUi.Avatar(button.transform, mSprite, face, 0f, 0f, size, face == pick);
             }
         }
 
@@ -1076,7 +1113,21 @@ namespace MaJiang.Client
             }
 
             mLook.Copy(mTable, 0, mShown);
+            PaintSoloFaces();
             return mLook;
+        }
+
+        /// <summary>单机四家的名字和头像。电脑避开你选的那一张。</summary>
+        private void PaintSoloFaces()
+        {
+            mLook.Names[0] = MjSave.Name;
+            mLook.Face[0] = MjSave.Face;
+            mLook.Names[1] = "电脑下家";
+            mLook.Names[2] = "电脑对家";
+            mLook.Names[3] = "电脑上家";
+            mLook.Face[1] = MjArt.FreeFace(mLook.Face, 1, 1);
+            mLook.Face[2] = MjArt.FreeFace(mLook.Face, 2, 9);
+            mLook.Face[3] = MjArt.FreeFace(mLook.Face, 3, 4);
         }
 
         private static bool IsOpening(MjLook look)
